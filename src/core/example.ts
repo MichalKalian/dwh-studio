@@ -514,10 +514,10 @@ WHERE NOT EXISTS (
     ),
     mapping(
       table('F_ACC_BAL'),
-      'Denní snímek zůstatků účtů; za jeden den se účet zapíše jen jednou.',
+      'Denní snímek zůstatků účtů k datu načtení ({{LOAD_TS}}); za jeden den se účet zapíše jen jednou.',
       `SELECT
   DC.CUST_KEY,
-  CURRENT_DATE AS SNAP_DT,
+  CAST({{LOAD_TS}} AS DATE) AS SNAP_DT,
   A.ACC_NUM,
   A.BAL_AMT,
   Y.CCY_CD
@@ -536,7 +536,7 @@ WHERE A.DEL_FLG = FALSE
       1
     FROM MART.F_ACC_BAL F
     WHERE F.ACC_NUM = A.ACC_NUM
-      AND F.SNAP_DT = CURRENT_DATE
+      AND F.SNAP_DT = CAST({{LOAD_TS}} AS DATE)
   )
 `,
     ),

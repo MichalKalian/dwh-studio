@@ -24,6 +24,7 @@ jobs:
       - name: Check version matches tag
         run: test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
       - run: npm run build
+      - run: npm run test:e2e
       - name: Release notes from CHANGELOG
         run: |
           VERSION="${GITHUB_REF_NAME#v}"

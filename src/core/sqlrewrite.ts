@@ -13,10 +13,13 @@ export type Rename =
   /** `table` is the current code of the table whose column was renamed. */
   | { kind: 'column'; table: string; from: string; to: string };
 
-/** Splits SQL into code and the parts that must stay as they are: string literals, quoted identifiers, comments. */
+/**
+ * Splits SQL into code and the parts that must stay as they are: string literals, quoted
+ * identifiers, comments and run parameters such as `{{LOAD_TS}}`.
+ */
 export function scanSql(sql: string): { code: boolean; text: string }[] {
   const parts: { code: boolean; text: string }[] = [];
-  const re = /'(?:[^']|'')*'?|"(?:[^"]|"")*"?|`[^`]*`?|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g;
+  const re = /'(?:[^']|'')*'?|"(?:[^"]|"")*"?|`[^`]*`?|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|\{\{\w+\}\}/g;
   let last = 0;
   for (const m of sql.matchAll(re)) {
     if (m.index > last) parts.push({ code: true, text: sql.slice(last, m.index) });

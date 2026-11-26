@@ -60,6 +60,8 @@ interface Location {
 /** Two locations that look the same on screen are one step of the navigation history. */
 const sameScreen = (a: Location, b: Location) => a.view === b.view && (a.view !== 'tables' || a.table === b.table) && (a.view !== 'mappings' || a.mapping === b.mapping);
 
+const DISK_KIND = { changed: 'změněný', removed: 'smazaný', added: 'nový' } as const;
+
 const START: { at: Location; back: Location[]; forward: Location[] } = { at: { view: 'diagram' }, back: [], forward: [] };
 
 export function App() {
@@ -106,7 +108,7 @@ export function App() {
       const key = e.key.toLowerCase();
       if (key === 's') {
         e.preventDefault();
-        if (dirty) store.save().catch(report);
+        if (dirty) saveModel();
       } else if (key === 'k') {
         e.preventDefault();
         setDialog((d) => (d === 'search' ? undefined : 'search'));
@@ -131,6 +133,26 @@ export function App() {
       window.removeEventListener('beforeunload', onUnload);
     };
   }, [dirty, store, session, goBack, goForward]);
+
+  /** Saves; when files changed on disk meanwhile, asks before overwriting them. */
+  const saveModel = useCallback(() => {
+    store
+      .save()
+      .then((changes) => {
+        if (changes.length === 0) return;
+        const list = changes.slice(0, 8).map((c) => `  ${c.path} (${DISK_KIND[c.kind]})`).join('\n');
+        const more = changes.length > 8 ? `\n  …a dalších ${changes.length - 8}` : '';
+        if (confirm(`Ve složce se mezitím změnily soubory modelu:\n${list}${more}\n\nUložením je přepíšete svou verzí (nové soubory zůstanou). Uložit přesto?`)) return store.save(true);
+      })
+      .catch(report);
+  }, [store]);
+
+  // Coming back to the app (from git, from an editor) is the moment files may have changed under it.
+  useEffect(() => {
+    const onFocus = () => void store.checkDisk().catch(() => undefined);
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [store]);
 
   const counts = countIssues(issues);
   const renames = session?.renames ?? [];
@@ -227,7 +249,7 @@ export function App() {
                 >
                   Znovu načíst
                 </button>
-                <button className="primary" disabled={!dirty || busy} onClick={() => store.save().catch(report)} title={dirtyFiles.join('\n')}>
+                <button className="primary" disabled={!dirty || busy} onClick={saveModel} title={dirtyFiles.join('\n')}>
                   {dirty ? `Uložit (${dirtyFiles.length})` : 'Uloženo'}
                 </button>
               </>
@@ -244,6 +266,23 @@ export function App() {
               Zavřít
             </button>
           </header>
+          {session.disk && (
+            <div className="rename-banner">
+              <span>
+                Ve složce se změnily soubory modelu ({session.disk.length}): {session.disk.slice(0, 4).map((c) => c.path).join(', ')}
+                {session.disk.length > 4 ? '…' : ''}. Například po přepnutí větve nebo úpravě v jiném editoru.
+              </span>
+              <button
+                className="primary"
+                onClick={() => {
+                  if (!dirty || confirm('Načtením ze složky zahodíte své neuložené změny. Pokračovat?')) store.reload().catch(report);
+                }}
+              >
+                Načíst ze složky
+              </button>
+              <span className="small">Uložením je přepíšete svou verzí.</span>
+            </div>
+          )}
           {session.recovery && (
             <div className="rename-banner">
               <span>
@@ -272,7 +311,7 @@ export function App() {
             </div>
           )}
           {dialog === 'changes' && (
-            <ChangesDialog model={model} snapshot={session.snapshot} canSave={!isDemo} onSave={() => store.save().catch(report)} onClose={() => setDialog(undefined)} />
+            <ChangesDialog model={model} snapshot={session.snapshot} canSave={!isDemo} onSave={saveModel} onClose={() => setDialog(undefined)} />
           )}
           {dialog === 'renames' && <RenamesDialog model={model} renames={renames} onResolve={store.resolveRenames} onClose={() => setDialog(undefined)} />}
           {dialog === 'search' && <SearchPalette model={model} views={VIEWS} onPick={openHit} onReplace={() => setDialog('replace')} onClose={() => setDialog((d) => (d === 'search' ? undefined : d))} />}

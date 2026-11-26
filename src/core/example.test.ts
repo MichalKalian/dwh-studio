@@ -136,8 +136,13 @@ describe('full example model', () => {
       ['Prémiový účet', 'false'],
       ['Prémiový účet Gold', 'true'],
     ]);
-    // The balance snapshot is taken once a day, however many times the load runs.
-    expect(await db.rows('SELECT COUNT(*), COUNT(DISTINCT ACC_NUM) FROM MART.F_ACC_BAL')).toEqual([['6', '6']]);
+    // The balance snapshot is taken once a day ({{LOAD_TS}}), however many times the load runs:
+    // six accounts on the first day, the five remaining ones on the second.
+    const snapshots = 'SELECT COUNT(*), COUNT(DISTINCT ACC_NUM), COUNT(DISTINCT SNAP_DT) FROM MART.F_ACC_BAL';
+    expect(await db.rows(snapshots)).toEqual([['11', '6', '2']]);
+    const again = await runModelTest(db, next, { batch: 3, loadTs: "TIMESTAMP '2026-01-02 18:00:00'" });
+    expect(again.filter((s) => !s.ok)).toEqual([]);
+    expect(await db.rows(snapshots)).toEqual([['11', '6', '2']]);
   });
 
   it('survives saving to files and loading back', async () => {

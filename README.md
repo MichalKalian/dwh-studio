@@ -78,7 +78,10 @@ samostatně stáhnout z [Releases](../../releases) a zkopírovat kamkoli, třeba
 ### Test v DuckDB a připojení k internetu
 
 Databáze DuckDB (asi 36 MB) není součástí `dwh-studio.html`. Při prvním spuštění testu ji prohlížeč stáhne
-z `cdn.jsdelivr.net` a uloží do mezipaměti. Model ani testovací data se nikam neodesílají.
+z `cdn.jsdelivr.net` a uloží do mezipaměti. Před spuštěním se stažené soubory porovnají s otiskem SHA-256
+uloženým v aplikaci, takže pozměněný soubor se nespustí. Model ani testovací data se nikam neodesílají a
+DuckDB si sama nic dalšího nestahuje: dotaz, který potřebuje rozšíření (například `CURRENT_DATE` vyžaduje
+rozšíření ICU), skončí chybou. Pro datum načtení použijte `CAST({{LOAD_TS}} AS DATE)`.
 
 V síti, která tento server blokuje, lze DuckDB spustit z lokální složky: na záložce Test rozbalte řádek
 „DuckDB“, stáhněte na jiném počítači dva uvedené soubory (`duckdb-browser-eh.worker.js` a `duckdb-eh.wasm`),
@@ -126,9 +129,9 @@ Logické datové typy sloupců: `string(n)`, `text`, `integer`, `bigint`, `decim
 Výrazy sloupců mappingu se počítají nad výsledkem Source SQL (alias `SRC`). Standardní sloupce bez výrazu
 doplní vzor plnění podle jejich role ve standardech: časová razítka a platnost od dostanou `{{LOAD_TS}}`,
 ID dávky `{{BATCH_ID}}`, platnost do `9999-12-31`, hash se spočítá ze sledovaných atributů a surrogate klíč
-generuje databáze (identity nebo sekvence). Oba zástupné symboly nahraďte při spuštění, typicky
-v orchestraci. Merge a SCD2 párují řádky podle sloupců označených jako BK. Smazání ve zdroji se generuje u mappingů
-označených jako úplný zdroj: merge nastaví příznak smazání, SCD2 uzavře aktuální verzi. Ověřeno spuštěním je SQL pro DuckDB; ostatní dialekty vznikají ze stejných šablon, ale před
+generuje databáze (identity nebo sekvence). Oba zástupné symboly lze použít i v Source SQL a ve výrazech
+sloupců. Nahraďte je při spuštění, typicky v orchestraci. Merge a SCD2 párují řádky podle sloupců označených jako BK. Smazání ve zdroji se generuje u mappingů
+označených jako úplný zdroj: merge nastaví příznak smazání, SCD2 uzavře aktuální verzi. Ověřeno spuštěním je SQL pro DuckDB a PostgreSQL; ostatní dialekty vznikají ze stejných šablon, ale před
 nasazením je vyzkoušejte v cílové databázi.
 
 ## Vývoj
@@ -138,7 +141,8 @@ Pro vývoj je potřeba Node.js 24+. Uživatelé aplikace Node nepotřebují.
 ```bash
 npm install
 npm run dev            # vývojový server
-npm test               # unit testy jádra
+npm test               # unit testy jádra (včetně běhu v DuckDB a ve vestavěném PostgreSQL)
+npm run test:e2e       # testy hotového dwh-studio.html v Chromu nebo Edge (nejdřív npm run build)
 npm run build          # sestaví aplikaci do dwh-studio.html (commitujte ho spolu se změnami)
 npm run example-model  # znovu vygeneruje example-model/
 ```

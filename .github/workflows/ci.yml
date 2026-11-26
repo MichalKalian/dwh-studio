@@ -17,5 +17,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Browser tests of the built dwh-studio.html
+        run: npm run test:e2e
       - name: dwh-studio.html must be rebuilt and committed
         run: git diff --exit-code -- dwh-studio.html || (echo "::error::dwh-studio.html is out of date. Run npm run build and commit it." && exit 1)

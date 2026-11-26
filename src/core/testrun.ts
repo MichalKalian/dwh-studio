@@ -2,7 +2,7 @@ import { isDatabaseGenerated, loadSql, modelDdl, orderMappings, qualifiedName } 
 import { allSchemas, schemaOf } from './layers.ts';
 import { columnRoles } from './tables.ts';
 import { expectationSql, testDataSql } from './testdata.ts';
-import type { Model, Table } from './types.ts';
+import type { Model, SqlDialect, Table } from './types.ts';
 
 /** Test run of the model in DuckDB: create the tables, load the test data, run the mappings. */
 
@@ -37,6 +37,11 @@ export interface TestRunOptions {
   /** SQL timestamp expression used as the load time of this batch. */
   loadTs: string;
   onStep?: (step: TestStep) => void;
+  /**
+   * Dialect of the database behind the engine; DuckDB by default. Other dialects are used to try the
+   * generated SQL in the real database (the hand-written Source SQL has to suit it, of course).
+   */
+  dialect?: SqlDialect;
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e)).trim();
@@ -69,13 +74,14 @@ export async function runModelTest(engine: SqlEngine, model: Model, options: Tes
     return step.ok;
   };
   const first = options.batch <= 1;
+  const dialect = options.dialect ?? 'duckdb';
 
   if (first) {
     // Schemas of every layer scheme: the scheme may have been switched since the last run.
     const schemas = allSchemas(model);
     const unqualified = model.tables.filter((t) => !schemaOf(t, model));
     const drop = [...schemas.map((s) => `DROP SCHEMA IF EXISTS ${s} CASCADE;`), ...unqualified.map((t) => `DROP TABLE IF EXISTS ${t.code};`)].join('\n');
-    const ddl = modelDdl(model, 'duckdb', { schemas: true });
+    const ddl = modelDdl(model, dialect, { schemas: true });
     const sql = `${drop}\n\n${ddl.sql}`;
     try {
       await engine.run(sql);
@@ -93,7 +99,7 @@ export async function runModelTest(engine: SqlEngine, model: Model, options: Tes
       continue;
     }
     if (!first && !reloadedEachBatch(table, model)) continue;
-    const generated = testDataSql(table, model, data.csv);
+    const generated = testDataSql(table, model, data.csv, dialect);
     const errors = generated.problems.filter((p) => p.level === 'error');
     if (!generated.sql) {
       if (errors.length) add({ kind: 'data', name: table.code, ok: false, message: errors.map((p) => p.message).join(' ') });
@@ -109,7 +115,7 @@ export async function runModelTest(engine: SqlEngine, model: Model, options: Tes
   }
 
   for (const mapping of orderMappings(model)) {
-    const generated = loadSql(mapping, model, { dialect: 'duckdb', params: { batchId: String(options.batch), loadTs: options.loadTs } });
+    const generated = loadSql(mapping, model, { dialect, params: { batchId: String(options.batch), loadTs: options.loadTs } });
     if (!generated.sql) {
       add({ kind: 'mapping', name: mapping.id, ok: false, message: generated.problems.filter((p) => p.level === 'error').map((p) => p.message).join(' ') });
       continue;
@@ -130,7 +136,7 @@ export async function runModelTest(engine: SqlEngine, model: Model, options: Tes
       add({ kind: 'check', name: expectation.table, ok: false, message: 'Tabulka v modelu neexistuje.' });
       continue;
     }
-    const sql = expectationSql(table, model, expectation.csv);
+    const sql = expectationSql(table, model, expectation.csv, dialect);
     if (!sql) continue;
     if (sql.problems.length) {
       add({ kind: 'check', name: table.code, ok: false, message: sql.problems.map((p) => p.message).join(' ') });

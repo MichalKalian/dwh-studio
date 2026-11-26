@@ -1,3 +1,4 @@
+import { DUCKDB_FILES, DUCKDB_WASM_VERSION, mismatchedEngineFiles } from '../core/engine.ts';
 import { checkMappingSql, type SqlCheck } from '../core/sqlcheck.ts';
 import { modelDdl } from '../core/sqlgen.ts';
 import type { QueryResult, SqlEngine } from '../core/testrun.ts';
@@ -9,15 +10,28 @@ import type { Mapping, Model } from '../core/types.ts';
  * from a local folder where the network blocks the CDN. Only the small JavaScript API is bundled.
  * Model data never leaves the browser; only the public library is downloaded.
  */
-export const DUCKDB_WASM_VERSION = '1.33.1-dev57.0';
+export { DUCKDB_FILES, DUCKDB_WASM_VERSION };
 const CDN = `https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@${DUCKDB_WASM_VERSION}/`;
 export const DUCKDB_SOURCE = 'cdn.jsdelivr.net';
-/** The two files of the engine; a local folder has to hold them under these names. */
-export const DUCKDB_FILES = { worker: 'duckdb-browser-eh.worker.js', wasm: 'duckdb-eh.wasm' };
 export const DUCKDB_FILE_URLS = [`${CDN}dist/${DUCKDB_FILES.worker}`, `${CDN}dist/${DUCKDB_FILES.wasm}`];
 
+interface EngineFiles {
+  /** Name of the local folder the files come from; undefined for the CDN. */
+  folder?: string;
+  worker: string;
+  wasm: ArrayBuffer;
+}
+
 /** Engine files read from a local folder; when set, nothing is downloaded. */
-let local: { folder: string; worker: string; wasm: ArrayBuffer } | undefined;
+let local: (EngineFiles & { folder: string }) | undefined;
+
+/** Refuses engine files that are not exactly the pinned ones (a tampered CDN, a wrong version in a folder). */
+async function verified(worker: ArrayBuffer, wasm: ArrayBuffer, origin: string): Promise<{ worker: string; wasm: ArrayBuffer }> {
+  if (!globalThis.crypto?.subtle) throw new Error('Prohlížeč neumí ověřit otisk souborů DuckDB, proto je nespustím.');
+  const bad = await mismatchedEngineFiles({ worker, wasm });
+  if (bad.length) throw new Error(`Soubory DuckDB ${origin} neodpovídají očekávané verzi ${DUCKDB_WASM_VERSION} (${bad.join(', ')}). Z bezpečnostních důvodů je nespustím.`);
+  return { worker: new TextDecoder().decode(worker), wasm };
+}
 
 /** Name of the local folder DuckDB is (or will be) started from; undefined = from the CDN. */
 export const localDuckDbFolder = () => local?.folder;
@@ -30,21 +44,55 @@ export async function useLocalDuckDb(folder: FileSystemDirectoryHandle): Promise
   try {
     const read = async (name: string) => (await folder.getFileHandle(name)).getFile();
     const [worker, wasm] = await Promise.all([read(DUCKDB_FILES.worker), read(DUCKDB_FILES.wasm)]);
-    local = { folder: folder.name, worker: await worker.text(), wasm: await wasm.arrayBuffer() };
+    let files: { worker: ArrayBuffer; wasm: ArrayBuffer };
+    try {
+      files = { worker: await worker.arrayBuffer(), wasm: await wasm.arrayBuffer() };
+    } catch {
+      return `Soubory ve složce „${folder.name}“ se nepodařilo přečíst.`;
+    }
+    try {
+      local = { folder: folder.name, ...(await verified(files.worker, files.wasm, `ve složce „${folder.name}“`)) };
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
     return undefined;
   } catch {
     return `Ve složce „${folder.name}“ chybí soubory ${DUCKDB_FILES.worker} a ${DUCKDB_FILES.wasm} (verze ${DUCKDB_WASM_VERSION}).`;
   }
 }
 
+/**
+ * DuckDB would otherwise fetch extensions from extensions.duckdb.org on its own when a query needs
+ * one (ICU for CURRENT_DATE and time zones, for instance). The app promises that nothing but the
+ * engine is downloaded, so a query that needs an extension fails with DuckDB's message instead.
+ */
+const OFFLINE = 'SET autoinstall_known_extensions = false; SET autoload_known_extensions = false;';
+
 /** URL the worker "downloads" the binary from when it is handed over from a local file. */
 const LOCAL_WASM = 'https://duckdb.invalid/duckdb.wasm';
 
+/** Downloads the engine from the CDN and checks it before anything of it runs. */
+async function download(): Promise<EngineFiles> {
+  let buffers: ArrayBuffer[];
+  try {
+    buffers = await Promise.all(
+      [DUCKDB_FILES.worker, DUCKDB_FILES.wasm].map(async (name) => {
+        const response = await fetch(`${CDN}dist/${name}`);
+        if (!response.ok) throw new Error(String(response.status));
+        return response.arrayBuffer();
+      }),
+    );
+  } catch {
+    throw new Error(`DuckDB se nepodařilo stáhnout z ${DUCKDB_SOURCE}. Zkontrolujte připojení k internetu; pokud síť tento server blokuje, použijte DuckDB z lokální složky.`);
+  }
+  return verified(buffers[0], buffers[1], `z ${DUCKDB_SOURCE}`);
+}
+
 /**
- * A worker for local files. A page opened from disk may not let its worker fetch a blob: URL, so
- * the binary is posted to the worker and its fetch of LOCAL_WASM is answered with it.
+ * A worker made from verified engine files. A page opened from disk may not let its worker fetch
+ * a blob: URL, so the binary is posted to the worker and its fetch of LOCAL_WASM is answered with it.
  */
-function localWorker(files: NonNullable<typeof local>): Worker {
+function engineWorker(files: EngineFiles): Worker {
   const prelude = `
     let __resolve; const __wasm = new Promise((r) => (__resolve = r));
     self.addEventListener('message', (e) => { if (e.data && e.data.__dwhWasm) { e.stopImmediatePropagation(); __resolve(e.data.__dwhWasm); } });
@@ -125,30 +173,19 @@ function toResult(table: ArrowTable): QueryResult {
 async function start(): Promise<{ db: DuckDbDatabase; engine: SqlEngine }> {
   // The JavaScript API (with Apache Arrow) is a part of the app; only the engine itself is loaded at run time.
   const duckdb = (await import('@duckdb/duckdb-wasm')) as unknown as DuckDbModule;
-  let worker: Worker;
-  if (local) worker = localWorker(local);
-  else {
-    // A worker cannot be started from another origin directly, so a local stub imports it.
-    const stub = URL.createObjectURL(new Blob([`importScripts("${CDN}dist/${DUCKDB_FILES.worker}");`], { type: 'text/javascript' }));
-    worker = new Worker(stub);
-    setTimeout(() => URL.revokeObjectURL(stub), 60_000);
-  }
+  // Both sources go the same way: the files are read here, verified, and only then handed to a worker.
+  const files = local ?? (await download());
+  const worker = engineWorker(files);
   const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
-  // A worker that cannot load its script (blocked CDN, no connection) never answers; do not wait forever.
+  // A worker that fails to start never answers; do not wait forever.
   const failed = new Promise<never>((_, reject) => {
-    const fail = () =>
-      reject(
-        new Error(
-          local
-            ? `DuckDB se ze složky „${local.folder}“ nepodařilo spustit. Zkontrolujte, že soubory mají verzi ${DUCKDB_WASM_VERSION}.`
-            : `DuckDB se nepodařilo stáhnout z ${DUCKDB_SOURCE}. Zkontrolujte připojení k internetu; pokud síť tento server blokuje, použijte DuckDB z lokální složky.`,
-        ),
-      );
+    const fail = () => reject(new Error('DuckDB se nepodařilo spustit.'));
     worker.addEventListener('error', fail);
     setTimeout(fail, 90_000);
   });
-  await Promise.race([db.instantiate(local ? LOCAL_WASM : `${CDN}dist/${DUCKDB_FILES.wasm}`), failed]);
+  await Promise.race([db.instantiate(LOCAL_WASM), failed]);
   const connection = await db.connect();
+  await connection.query(OFFLINE);
   const engine: SqlEngine = {
     run: async (sql) => {
       await connection.query(sql);
@@ -188,7 +225,11 @@ let shadowDdl: string | undefined;
 let queue: Promise<unknown> = Promise.resolve();
 
 async function checkOnce(model: Model, mapping: Mapping): Promise<SqlCheck> {
-  checker ??= database().then((d) => d.db.connect());
+  checker ??= database().then(async (d) => {
+    const connection = await d.db.connect();
+    await connection.query(OFFLINE);
+    return connection;
+  });
   const connection = await checker;
   const ddl = modelDdl(model, 'duckdb', { schemas: true }).sql;
   if (ddl !== shadowDdl) {

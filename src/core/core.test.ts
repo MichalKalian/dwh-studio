@@ -768,3 +768,45 @@ describe('diagram by areas with a table in each of its areas', () => {
     expect(renameDiagramTable(diagrams, 'CUST', 'CLNT')[0].nodes[1]).toEqual({ table: 'CLNT', area: 'account', x: 2, y: 2 });
   });
 });
+
+describe('engine pins and files changed on disk', () => {
+  it('pins the DuckDB engine of the installed package', async () => {
+    const { DUCKDB_DIGESTS, DUCKDB_FILES, DUCKDB_WASM_VERSION, mismatchedEngineFiles } = await import('./engine.ts');
+    const { readFileSync } = await import('node:fs');
+    const dist = new URL('../../node_modules/@duckdb/duckdb-wasm/', import.meta.url);
+    const pkg = JSON.parse(readFileSync(new URL('package.json', dist), 'utf8')) as { version: string };
+    // The bundled JavaScript API and the engine loaded at run time have to be the same version.
+    expect(DUCKDB_WASM_VERSION).toBe(pkg.version);
+    const read = (name: string) => {
+      const b = readFileSync(new URL(`dist/${name}`, dist));
+      return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+    };
+    const files = { worker: read(DUCKDB_FILES.worker), wasm: read(DUCKDB_FILES.wasm) };
+    expect(await mismatchedEngineFiles(files)).toEqual([]);
+    expect(Object.values(DUCKDB_DIGESTS).every((d) => /^[0-9a-f]{64}$/.test(d))).toBe(true);
+    // One changed byte is enough to refuse the file.
+    const tampered = new Uint8Array(files.worker.slice(0));
+    tampered[10] ^= 1;
+    expect(await mismatchedEngineFiles({ ...files, worker: tampered.buffer })).toEqual([DUCKDB_FILES.worker]);
+  });
+
+  it('notices files changed, removed or added in the folder since loading', async () => {
+    const { externalChanges } = await import('./yamlio.ts');
+    const model = defaultModel();
+    const ctx = createContext(model);
+    const storage = new MemoryStorage();
+    const snapshot = await saveModel(storage, { ...model, tables: [createTable('Customer', 'domain', ctx), createTable('Account', 'domain', ctx)] }, {});
+    expect(await externalChanges(storage, snapshot)).toEqual([]);
+    storage.files.set('tables/CUST.yaml', `${storage.files.get('tables/CUST.yaml')}# edited elsewhere\n`);
+    storage.files.delete('tables/ACC.yaml');
+    storage.files.set('tables/PROD.yaml', 'name: Product\n');
+    storage.files.set('testdata/CUST.csv', 'A\n1\n');
+    storage.files.set('notes.txt', 'not a part of the model');
+    expect(await externalChanges(storage, snapshot)).toEqual([
+      { path: 'tables/ACC.yaml', kind: 'removed' },
+      { path: 'tables/CUST.yaml', kind: 'changed' },
+      { path: 'tables/PROD.yaml', kind: 'added' },
+      { path: 'testdata/CUST.csv', kind: 'added' },
+    ]);
+  });
+});

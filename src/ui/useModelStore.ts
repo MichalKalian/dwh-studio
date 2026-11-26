@@ -8,7 +8,7 @@ import { deleteTableType, regenerateModel, saveTableType } from '../core/rebuild
 import { applyRenames, detectRenames, mergeRenames, type Rename } from '../core/sqlrewrite.ts';
 import { followTestData, setTestData } from '../core/testdata.ts';
 import { releaseFromAreaDiagram, renameDiagramArea, renameDiagramTable, setDiagramNodes } from '../core/diagram.ts';
-import { changedFiles, loadModel, saveModel, type FileMap, type ModelStorage } from '../core/yamlio.ts';
+import { changedFiles, diskState, externalChanges, loadModel, saveModel, type DiskChange, type FileMap, type ModelStorage } from '../core/yamlio.ts';
 import { MemoryStorage } from '../storage/memoryStorage.ts';
 import { validateModel } from '../core/validate.ts';
 
@@ -24,6 +24,8 @@ export interface Session {
   snapshot: FileMap;
   /** The model as it was loaded or last saved: the baseline of change scripts. */
   saved: Model;
+  /** Files that changed in the folder behind the app's back (another editor, a git checkout). */
+  disk?: DiskChange[];
   /** Unsaved work found in the browser from an earlier session, waiting for the user's decision. */
   recovery?: Draft;
   /** Renamed tables and columns whose references in hand-written Source SQL were not rewritten yet. */
@@ -195,18 +197,43 @@ export function useModelStore() {
     });
   }, []);
 
-  const save = useCallback(async () => {
-    if (!session) return;
+  /**
+   * Looks whether files of the model changed in the folder since they were loaded or saved.
+   * Returns the changes (also kept in the session for the warning in the UI).
+   */
+  const checkDisk = useCallback(async (): Promise<DiskChange[]> => {
+    if (!session || session.storage instanceof MemoryStorage) return [];
+    const changes = await externalChanges(session.storage, session.snapshot);
+    setSession((s) => (s && s.snapshot === session.snapshot && JSON.stringify(s.disk ?? []) !== JSON.stringify(changes) ? { ...s, disk: changes.length ? changes : undefined } : s));
+    return changes;
+  }, [session]);
+
+  /**
+   * Saves the model. When files changed in the folder meanwhile, nothing is written and the
+   * changes are returned, unless `overwrite` says the user has seen them and wants to save anyway.
+   */
+  const save = useCallback(async (overwrite = false): Promise<DiskChange[]> => {
+    if (!session) return [];
     setBusy(true);
     try {
-      const snapshot = await saveModel(session.storage, session.model, session.snapshot, __APP_VERSION__);
+      if (!overwrite && !(session.storage instanceof MemoryStorage)) {
+        const changes = await externalChanges(session.storage, session.snapshot);
+        if (changes.length) {
+          setSession({ ...session, disk: changes });
+          return changes;
+        }
+      }
+      // Overwriting compares with what is really in the folder, so that files changed there get the model's version back.
+      const baseline = overwrite && !(session.storage instanceof MemoryStorage) ? await diskState(session.storage, session.snapshot) : session.snapshot;
+      const snapshot = await saveModel(session.storage, session.model, baseline, __APP_VERSION__);
       const model = { ...session.model, manifest: { ...session.model.manifest, savedWith: __APP_VERSION__ } };
       // Generated SQL is kept next to the model when the model asks for it.
       if (model.manifest.autoSaveSql) {
         const dialect = model.manifest.sqlDialect;
         await syncGeneratedSql(session.storage, dialect, generatedSqlFiles(model, dialect, { schemas: true }));
       }
-      setSession({ ...session, model, saved: model, snapshot, recovery: undefined });
+      setSession({ ...session, model, saved: model, snapshot, recovery: undefined, disk: undefined });
+      return [];
     } finally {
       setBusy(false);
     }
@@ -454,7 +481,7 @@ export function useModelStore() {
     [mutate],
   );
 
-  return { session, model, busy, dirtyFiles, issues, open, create, close, save, reload, undo, redo, resolveRenames, resolveRecovery, actions };
+  return { session, model, busy, dirtyFiles, issues, open, create, close, save, checkDisk, reload, undo, redo, resolveRenames, resolveRecovery, actions };
 }
 
 export type ModelStore = ReturnType<typeof useModelStore>;

@@ -349,6 +349,11 @@ export function isDatabaseGenerated(c: Column, role: ColumnRole | undefined): bo
   return isGeneratedKey(c, role);
 }
 
+/** Puts the values of the run parameters in place of their placeholders. */
+export function withParams(sql: string, params: SqlParams): string {
+  return sql.split(PARAM_PLACEHOLDERS.batchId).join(params.batchId).split(PARAM_PLACEHOLDERS.loadTs).join(params.loadTs);
+}
+
 /** Load statements of one mapping for its load pattern. */
 export function loadSql(mapping: Mapping, model: Model, options: { dialect?: SqlDialect; params?: Partial<SqlParams> } = {}): GeneratedSql {
   const problems: Problem[] = [];
@@ -369,7 +374,8 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
   const target = model.tables.find((t) => t.code === mapping.target);
   if (!target) return fail(`Cílová tabulka ${mapping.target || '(nezadána)'} neexistuje.`);
   if (!spec) return fail(`Neznámý SQL dialekt „${dialect}“.`);
-  const source = mapping.sourceSql.trim().replace(/;\s*$/, '');
+  // Hand-written SQL may use the run parameters too, e.g. CAST({{LOAD_TS}} AS DATE) for a snapshot date.
+  const source = withParams(mapping.sourceSql.trim().replace(/;\s*$/, ''), params);
   if (!source) return fail('Chybí Source SQL.');
   if (dialect !== own) warn(`Source SQL a výrazy jsou psané pro ${dialectLabel(own)}; do ${dialectLabel(dialect)} se nepřekládají.`);
 
@@ -377,7 +383,7 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
   const roles = columnRoles(target, model);
   const roleOf = (c: Column) => roles.get(c.code);
   const byRole = (role: ColumnRole) => target.columns.find((c) => roleOf(c) === role);
-  const expressions = new Map(mapping.columns.filter((c) => c.expression.trim()).map((c) => [c.target, c.expression.trim()]));
+  const expressions = new Map(mapping.columns.filter((c) => c.expression.trim()).map((c) => [c.target, withParams(c.expression.trim(), params)]));
   const isMapped = (c: Column) => expressions.has(c.code);
   const mapped = target.columns.filter(isMapped);
   if (mapped.length === 0) return fail('Žádný cílový sloupec nemá výraz.');

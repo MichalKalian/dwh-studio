@@ -3,6 +3,15 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.18.0 – 2026-11-26
+
+- Ochrana před přepsáním cizích změn: když se soubory modelu na disku změní mimo aplikaci (přepnutí větve, `git pull`, ruční úprava), aplikace na to po návratu do okna upozorní a před uložením se zeptá, zda je přepsat. Nabídne také znovunačtení.
+- Ověření DuckDB: stažené i lokální soubory databáze se před spuštěním porovnají s otiskem (SHA-256) pevně daným v aplikaci. Pozměněný nebo jiný soubor se nespustí.
+- DuckDB si už sama nestahuje rozšíření z internetu. Dotaz, který rozšíření potřebuje (například `CURRENT_DATE` vyžaduje ICU), skončí srozumitelnou chybou. Kromě samotné databáze tak aplikace nic nestahuje.
+- Parametry běhu `{{LOAD_TS}}` a `{{BATCH_ID}}` lze použít i v Source SQL a ve výrazech sloupců, například `CAST({{LOAD_TS}} AS DATE)` pro datum snímku. Ukázkový model tak počítá denní snímek zůstatků místo `CURRENT_DATE`.
+- Vygenerované SQL pro PostgreSQL je nově ověřené spuštěním ve skutečné databázi (DDL s cizími klíči, celý ukázkový model ve třech dávkách, změnový skript).
+- Automatické testy hotové aplikace v prohlížeči (otevření složky, uložení, obnova konceptu, Zpět/Znovu, test v DuckDB bez přístupu k síti), spouštěné i v CI.
+
 ## 0.17.0 – 2026-11-26
 
 - Rozšířený ukázkový model: 26 tabulek místo 13 (účty, transakce, karty, pobočky a produkty se stagingem, historií, dimenzemi a dvěma fakty) v šesti oblastech.

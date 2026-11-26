@@ -319,3 +319,50 @@ export function fileChanges(model: Model, previous: FileMap): FileChange[] {
   }
   return changes.sort((a, b) => a.path.localeCompare(b.path));
 }
+
+/**
+ * What the storage holds right now for the files of a snapshot. Used as the baseline of a save
+ * that has to make the folder match the model although files changed there meanwhile: files that
+ * differ from the model are rewritten, files of the snapshot the model no longer has are removed.
+ * Files somebody added (they are in no snapshot) are left alone.
+ */
+export async function diskState(storage: ModelStorage, snapshot: FileMap): Promise<FileMap> {
+  const state: FileMap = {};
+  for (const path of Object.keys(snapshot)) {
+    const now = await storage.read(path);
+    if (now !== undefined) state[path] = now;
+  }
+  return state;
+}
+
+export interface DiskChange {
+  path: string;
+  kind: 'changed' | 'removed' | 'added';
+}
+
+/**
+ * Files of the model that are different in the storage than when the model was loaded or last
+ * saved: somebody edited them, switched a git branch or pulled. Saving would overwrite them.
+ */
+export async function externalChanges(storage: ModelStorage, snapshot: FileMap): Promise<DiskChange[]> {
+  const changes: DiskChange[] = [];
+  for (const [path, known] of Object.entries(snapshot)) {
+    const now = await storage.read(path);
+    if (now === undefined) changes.push({ path, kind: 'removed' });
+    else if (now !== known) changes.push({ path, kind: 'changed' });
+  }
+  const dirs: [string, RegExp][] = [
+    [AREAS_DIR, /\.ya?ml$/i],
+    [TABLES_DIR, /\.ya?ml$/i],
+    [DIAGRAMS_DIR, /\.ya?ml$/i],
+    [MAPPINGS_DIR, /\.ya?ml$/i],
+    [TESTDATA_DIR, /\.csv$/i],
+  ];
+  for (const [dir, pattern] of dirs) {
+    for (const name of await storage.list(dir, pattern)) {
+      const path = `${dir}/${name}`;
+      if (!(path in snapshot)) changes.push({ path, kind: 'added' });
+    }
+  }
+  return changes.sort((a, b) => a.path.localeCompare(b.path));
+}

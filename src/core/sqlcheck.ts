@@ -1,4 +1,5 @@
 import { SOURCE_ALIAS } from './mappings.ts';
+import { withParams } from './sqlgen.ts';
 import type { QueryResult } from './testrun.ts';
 import type { Mapping } from './types.ts';
 
@@ -19,7 +20,9 @@ export interface Explainer {
   query(sql: string): Promise<QueryResult>;
 }
 
-const strip = (sql: string) => sql.trim().replace(/;\s*$/, '');
+/** Run parameters get sample values, so that SQL using them can be planned (line numbers do not change). */
+const SAMPLE_PARAMS = { batchId: '0', loadTs: "TIMESTAMP '2000-01-01 00:00:00'" };
+const strip = (sql: string) => withParams(sql.trim().replace(/;\s*$/, ''), SAMPLE_PARAMS);
 
 /** Message and line from a DuckDB error; the line is shifted by the lines added in front of the user's SQL. */
 export function parseSqlError(error: unknown, linesBefore: number): { message: string; line?: number } {
@@ -50,7 +53,7 @@ export async function checkMappingSql(explainer: Explainer, mapping: Mapping): P
   const expressions = mapping.columns.filter((c) => c.expression.trim());
   if (expressions.length === 0) return { ok: true };
   try {
-    await explainer.query(`EXPLAIN SELECT\n${expressions.map((c) => `  ${c.expression.trim()} AS ${c.target}`).join(',\n')}\nFROM (\n${sql}\n) ${SOURCE_ALIAS}`);
+    await explainer.query(`EXPLAIN SELECT\n${expressions.map((c) => `  ${withParams(c.expression.trim(), SAMPLE_PARAMS)} AS ${c.target}`).join(',\n')}\nFROM (\n${sql}\n) ${SOURCE_ALIAS}`);
   } catch (e) {
     return { ok: false, part: 'expressions', message: parseSqlError(e, 0).message };
   }

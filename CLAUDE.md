@@ -17,6 +17,13 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   aktualizaci ukáže sekci z `CHANGELOG.md` v okně „Co je nového“. Při každé verzi zvyš `version` v
   `package.json` a doplň sekci do `CHANGELOG.md`. Release vznikne pushnutím tagu `v<verze>`
   (`.github/workflows/release.yml`).
+- **Změny na disku mimo aplikaci:** `session.disk` drží otisk souborů při načtení/uložení (`diskState` a
+  `externalChanges` v `yamlio.ts`). `checkDisk` (při návratu do okna) a `save` porovnají disk s otiskem;
+  `save` bez `overwrite` vrátí seznam změn a nic nezapíše, `App.tsx` se zeptá a uloží s `overwrite`.
+- **Nic kromě enginu DuckDB se nestahuje.** Soubory enginu (CDN i lokální složka) se čtou v hlavním vlákně a
+  ověřují proti `DUCKDB_DIGESTS` v `src/core/engine.ts` (při změně verze balíčku přepočítej otisky, hlídá test).
+  Každé připojení má vypnuté automatické stahování rozšíření (`OFFLINE` v `duckdb.ts`), proto v ukázkovém
+  modelu nepoužívej funkce závislé na ICU (`CURRENT_DATE`); datum načtení je `CAST({{LOAD_TS}} AS DATE)`.
 - **Standardy se editují v aplikaci** (záložka Standardy: `LayerSchemesEditor.tsx`, `TableTypesEditor.tsx`), vždy
   jako koncept uložený najednou. Uložení typu tabulky volá `saveTableType` → `regenerateModel` v
   `src/core/rebuild.ts`, který přegeneruje tabulky typu a vše, co na ně odkazuje. Jakoukoli novou změnu
@@ -77,9 +84,14 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
 - **Generované SQL** (`src/core/sqlgen.ts`): DDL z logických typů a plnicí SQL z mappingů. Rozdíly dialektů
   jsou v tabulce `SPECS` (typy, identity, MERGE vs. UPDATE+INSERT, IS DISTINCT FROM, hash, alias v UPDATE).
   Význam standardních sloupců určuje `role` v šablonách ve `standards/table-types.yaml` (`columnRoles`
-  v `tables.ts`), nikdy ne kód sloupce. Parametry běhu jsou zástupné symboly `{{BATCH_ID}}` a `{{LOAD_TS}}`.
-  Testy v `sqlgen.test.ts` spouštějí vygenerované SQL v DuckDB (`@duckdb/node-api`, jen dev závislost);
-  SQL ostatních dialektů není ověřené spuštěním.
+  v `tables.ts`), nikdy ne kód sloupce. Parametry běhu jsou zástupné symboly `{{BATCH_ID}}` a `{{LOAD_TS}}`;
+  `withParams` je dosazuje i do Source SQL a výrazů sloupců a `scanSql` je při přepisu SQL nechává být.
+  Testy v `sqlgen.test.ts` spouštějí vygenerované SQL v DuckDB (`@duckdb/node-api`, jen dev závislost),
+  `postgres.test.ts` ve skutečném PostgreSQL (`embedded-postgres`, jen dev závislost). SQL pro Oracle,
+  MS SQL, Databricks a Snowflake není ověřené spuštěním.
+- **Testy v prohlížeči** (`e2e/`, `npm run test:e2e`, puppeteer-core nad nainstalovaným Chromem/Edge):
+  pouštějí sestavený `dwh-studio.html` z `file://` s falešnou složkou nad localStorage a zablokovanou sítí
+  (každý požadavek ven je chyba testu). Bez prohlížeče se přeskočí. Chování UI ověřuj tady, ne ručními skripty.
 - **Testování SQL zdarma:** DuckDB-WASM přímo v prohlížeči (záložka Test). JS API (`@duckdb/duckdb-wasm` s Apache
   Arrow, dev závislost) je **přibalené** v aplikaci; samotný engine (worker a wasm, 36 MB) se načítá za běhu
   z jsDelivr nebo z lokální složky (`src/ui/duckdb.ts`, `DUCKDB_WASM_VERSION` musí odpovídat verzi balíčku).
@@ -120,6 +132,7 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   yamlio.ts              model ⇄ YAML (jeden soubor na objekt, snake_case klíče), migrace formátu
   validate.ts            kontrola modelu: katalog pravidel CHECKS
   version.ts             porovnání verzí, kontrola GitHub Releases
+  engine.ts              verze a otisky souborů DuckDB-WASM
   example.ts, newModel.ts  ukázkový a nový model; `createExampleModel` = plný model pro demo a example-model/
                          (26 tabulek, 15 mappingů), `createCoreExample` = malé jádro, o které se opírají testy
 src/defaults/            výchozí table-types.yaml a glossary.yaml
@@ -127,6 +140,7 @@ src/storage/             FolderStorage (File System Access API), MemoryStorage (
 src/ui/                  React komponenty; stav v useModelStore.ts (tabulky a mappingy identifikuje runtime `uid`)
   SqlEditor.tsx          editor SQL (CodeMirror 6, jediná externí UI knihovna)
 example-model/           ukázkový model (generuje `npm run example-model`)
+e2e/                     testy hotové aplikace v prohlížeči (helpers.ts = falešná složka, app.e2e.ts)
 scripts/                 create-example-model.ts, copy-build.ts (spouští Node 24 přímo z .ts)
 ```
 Formát modelu: `dwh-model.yaml`, `standards/table-types.yaml`, `glossary/glossary.yaml`, `areas/<id>.yaml`,
@@ -143,6 +157,7 @@ styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~1,25 MB, z toho Co
 npm install
 npm run dev            # vývojový server (http://localhost:5173)
 npm test               # vitest – unit testy jádra
+npm run test:e2e       # testy dwh-studio.html v prohlížeči (po npm run build)
 npm run build          # typecheck + build + kopie do dwh-studio.html
 npm run example-model  # přegeneruje example-model/
 ```
@@ -171,6 +186,8 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.16 – linie sloupců, smazání ve zdroji, očekávané výsledky testu, formátování SQL, porovnání verzí,
    kopie a hromadné akce, najít a nahradit, stavy a poznámky, automatické ukládání SQL, DuckDB offline
    ✅ 0.17 – rozšířený ukázkový model s úplným tokem STG → MART (example.test.ts ho celý spouští v DuckDB)
+   ✅ 0.18 – spolehlivost: upozornění na změny na disku, ověření otisku DuckDB, žádné stahování rozšíření,
+   testy v PostgreSQL a v prohlížeči
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

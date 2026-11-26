@@ -1,0 +1,272 @@
+import type { Browser } from 'puppeteer-core';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { CHROME, exampleFiles, launch, openApp, sleep, type App } from './helpers.ts';
+
+/**
+ * What a user does with the app, checked in a real browser against the built dwh-studio.html.
+ * Run `npm run build` first; `npm run test:e2e` runs these tests.
+ */
+describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
+  let browser: Browser;
+  let app: App;
+  const example = exampleFiles();
+
+  beforeAll(async () => {
+    browser = await launch();
+  });
+  afterAll(async () => {
+    await browser?.close();
+  });
+  afterEach(async () => {
+    // No test may leave errors in the console, and the app never talks to the network on its own
+    // (the update check is the one exception; it is blocked here like everything else).
+    expect(app.errors).toEqual([]);
+    expect(app.network.filter((u) => !u.includes('api.github.com'))).toEqual([]);
+    await app.page.close();
+  });
+
+  const demo = async () => {
+    app = await openApp(browser);
+    await app.click('Vyzkoušet demo');
+  };
+  const folder = async () => {
+    app = await openApp(browser, { repo: { ...example }, main: { ...example } });
+    await app.click('Otevřít složku');
+    await sleep(500);
+  };
+
+  it('opens the demo model: diagram, lists, checks without errors', async () => {
+    await demo();
+    expect((await app.page.$$('rect.d-box')).length).toBe(26);
+    expect(await app.texts('.topbar .badge')).toEqual([expect.stringMatching(/^\d+ doporučení$/)]);
+    expect(await app.texts('.tabs button')).toEqual(['Diagram', 'Tabulky', 'Mappingy', 'Výstupy', 'Kontrola', 'Oblasti', 'Nastavení']);
+    await app.click('Tabulky');
+    expect((await app.page.$$('.table-item')).length).toBe(26);
+    expect(await app.texts('.sidebar .layer')).toEqual(['STG Staging', 'REF Číselníky', 'CORE Core', 'HIST Historie', 'MART Datamart']);
+    await app.click('Mappingy');
+    expect((await app.page.$$('.table-item')).length).toBe(15);
+    // Other views of the diagram.
+    await app.click('Diagram');
+    await app.select('.diagram-toolbar select', '_areas');
+    expect((await app.page.$$('g.d-area')).length).toBe(6);
+    await app.select('.diagram-toolbar select', '_lineage');
+    expect((await app.page.$$('g.d-flow')).length).toBeGreaterThan(30);
+  });
+
+  it('edits a table, undoes and redoes, and shows what would be saved', async () => {
+    await demo();
+    await app.openTable('PROD');
+    await app.setValue('.pair textarea', 'Produkty – upraveno.', 1);
+    await app.setValue('.add-row input', 'Loyalty Wallet Number');
+    expect(await app.texts('.unknown-word')).toEqual(['loyalty+', 'wallet+']);
+    // A missing word goes to the glossary with a suggested abbreviation; the code follows.
+    await app.page.evaluate(() => ([...document.querySelectorAll('.unknown-word')].find((w) => w.textContent!.startsWith('wallet'))!.querySelector('button') as HTMLElement).click());
+    await sleep(200);
+    expect(await app.page.$$eval('.quick-term input', (e) => e.map((x) => (x as HTMLInputElement).value))).toEqual(['Wallet', 'WLLT']);
+    await app.click('Přidat do glosáře');
+    expect(await app.texts('.add-row code')).toEqual(['LOYALTY_WLLT_NUM']);
+    await app.click('+ Přidat sloupec');
+    await sleep(800);
+
+    await app.click('Změny');
+    const changed = await app.texts('.change-head code');
+    expect(changed).toEqual(['glossary/glossary.yaml', 'tables/PROD.yaml']);
+    await app.page.keyboard.press('Escape');
+
+    const undoTitle = async () => (await app.page.$$eval('.undo-buttons button', (b) => b.map((x) => x.title)))[0];
+    expect(await undoTitle()).toMatch(/· [1-9]\d* kroků/);
+    while (!(await undoTitle()).includes('· 0 kroků')) await app.click('↶');
+    expect(await app.texts('.topbar button')).not.toContain(expect.stringMatching(/^Změny/));
+    await app.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await app.ctrl('z', true);
+    expect((await app.texts('.topbar button')).some((t) => t.startsWith('Změny'))).toBe(true);
+  });
+
+  it('offers to rewrite Source SQL after a rename, with a preview', async () => {
+    await demo();
+    await app.openTable('STG_PROD');
+    const code = await app.page.evaluateHandle(() => [...document.querySelectorAll('table.columns-grid tbody tr')].find((r) => (r.children[1].querySelector('input') as HTMLInputElement | null)?.value === 'Product Name')!.children[2].querySelector('input')!);
+    await (code as unknown as { focus(): Promise<void> }).focus();
+    await app.page.keyboard.type('_TXT', { delay: 20 });
+    await sleep(900);
+    expect((await app.texts('.rename-banner span'))[0]).toContain('STG_PROD.PROD_NM → PROD_NM_TXT');
+    await app.click('Zobrazit a přepsat SQL');
+    expect(await app.texts('.change-head code')).toEqual(['CORE_PROD_MERGE']);
+    expect(await app.page.$$eval('.diff .add', (e) => e.map((x) => x.textContent))).toEqual(['+  S.PROD_NM_TXT,']);
+    await app.click('Přepsat SQL');
+    expect(await app.page.$('.rename-banner')).toBeNull();
+  });
+
+  it('opens a model from a folder, saves it, and brings unsaved work back after a reload', async () => {
+    await folder();
+    expect((await app.texts('.model-name'))[0]).toContain('repo');
+    await app.openTable('PROD');
+    await app.setValue('.pair textarea', 'Produkty banky – rozpracováno.', 1);
+    await sleep(2200);
+    await app.page.reload();
+    await sleep(500);
+    await app.click('Otevřít složku');
+    await sleep(600);
+    expect((await app.texts('.rename-banner span'))[0]).toContain('zůstala neuložená práce');
+    await app.click('Obnovit');
+    await app.openTable('PROD');
+    expect(await app.page.$$eval('.pair textarea', (e) => (e[1] as HTMLTextAreaElement).value)).toBe('Produkty banky – rozpracováno.');
+    await app.click('Uložit');
+    await sleep(600);
+    expect(await app.file('repo', 'tables/PROD.yaml')).toContain('rozpracováno');
+    expect((await app.texts('.topbar button.primary'))[0]).toBe('Uloženo');
+    expect(await app.page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('draft')))).toEqual([]);
+    expect(app.dialogs.filter(Boolean)).toEqual([]);
+  });
+
+  it('warns when files changed on disk and asks before overwriting them', async () => {
+    await folder();
+    await app.openTable('PROD');
+    await app.setValue('.pair textarea', 'Moje změna.', 1);
+    // Meanwhile another program rewrites one file, removes another and adds a third.
+    const cust = (await app.file('repo', 'tables/CUST.yaml'))!;
+    await app.writeFile('repo', 'tables/CUST.yaml', `${cust}# edited in another editor\n`);
+    await app.writeFile('repo', 'tables/TXN.yaml', undefined);
+    await app.writeFile('repo', 'areas/risk.yaml', 'id: risk\nname: Rizika\n');
+    await app.page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await sleep(600);
+    const banner = (await app.texts('.rename-banner span'))[0];
+    expect(banner).toContain('Ve složce se změnily soubory modelu (3)');
+    expect(banner).toContain('tables/CUST.yaml');
+
+    // Saving asks first; the answer here is "yes, overwrite".
+    await app.click('Uložit');
+    await sleep(800);
+    expect(app.dialogs.some((d) => d.includes('Ve složce se mezitím změnily soubory modelu') && d.includes('tables/TXN.yaml (smazaný)'))).toBe(true);
+    expect(await app.file('repo', 'tables/CUST.yaml')).not.toContain('edited in another editor');
+    expect(await app.file('repo', 'tables/TXN.yaml')).toBeDefined();
+    expect(await app.file('repo', 'tables/PROD.yaml')).toContain('Moje změna.');
+    // A file somebody added is not the model's to remove; the app keeps pointing at it until the model is reloaded.
+    expect(await app.file('repo', 'areas/risk.yaml')).toBe('id: risk\nname: Rizika\n');
+    await app.page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await sleep(600);
+    expect((await app.texts('.rename-banner span'))[0]).toContain('Ve složce se změnily soubory modelu (1): areas/risk.yaml');
+    await app.click('Načíst ze složky');
+    await sleep(600);
+    expect(await app.page.$('.rename-banner')).toBeNull();
+    await app.click('Oblasti');
+    expect((await app.texts('.area-card strong')).includes('Rizika')).toBe(true);
+  });
+
+  it('runs the whole example in DuckDB from a local folder, with the network blocked', async () => {
+    await demo();
+    await app.useLocalEngine();
+    expect((await app.texts('details.engine summary'))[0]).toContain('z lokální složky „duckdb-local“');
+    const steps = await app.runTest();
+    expect(app.errors).toEqual([]);
+    expect(await app.texts('p.warn-text')).toHaveLength(1);
+    expect(steps.filter((s) => s.startsWith('✗'))).toEqual([]);
+    expect(steps).toHaveLength(29);
+    expect(steps.at(-1)).toBe('✓ | Očekávaný výsledek | D_PROD | 4 |');
+    expect(steps).toContain('✓ | Mapping | MART_F_TXN_INC | 10 |');
+
+    // A wrong expectation is reported with the rows that differ.
+    await app.select('h3 + .row select', 'D_PROD');
+    await app.click('Očekávaný výsledek');
+    await app.setValue('.data-grid tbody tr input', 'Jiný název', 1);
+    const again = await app.runTest();
+    expect(again.at(-1)).toMatch(/^✗ \| Očekávaný výsledek \| D_PROD \| 4 \| Sloupce PROD_CD, PROD_NM, CURR_FLG\. Chybí 1 očekávaných řádků: \(P-CUR, Jiný název, true\)/);
+
+    // The console answers queries and reports database errors.
+    await app.select('.sql-actions-below select', 'F_TXN');
+    await sleep(1200);
+    expect(await app.texts('p.muted.small')).toContain('10 řádků');
+  });
+
+  it('refuses a DuckDB engine that is not the pinned one', async () => {
+    await demo();
+    await app.useLocalEngine(true);
+    expect((await app.texts('p.warn-text')).join(' ')).toContain('neodpovídají očekávané verzi');
+    expect((await app.texts('details.engine summary'))[0]).toContain('z internetu');
+  });
+
+  it('maps columns from sources and checks the SQL while it is written', async () => {
+    await demo();
+    await app.useLocalEngine();
+    await app.click('Mappingy');
+    await app.select('.sidebar-tools select:nth-of-type(2)', 'PROD');
+    await app.click('+ Nový mapping');
+    await app.setValue('.add-row input', 'STG_PROD');
+    await app.setValue('.add-row input.alias', 'S');
+    await app.click('+ Přidat zdroj');
+    await app.click('Spárovat se zdroji');
+    const lines = () => app.texts('.sql-editor:not(.read-only) .cm-line');
+    expect((await lines()).filter(Boolean)).toEqual(['SELECT', 'S.PROD_CD,', 'S.PROD_NM,', 'S.SRC_SYS_CD', 'FROM STG.STG_PROD S']);
+    expect((await app.texts('.lineage-hint')).slice(0, 2)).toEqual(['← STG_PROD.PROD_CD', '← STG_PROD.PROD_NM']);
+
+    await app.page.evaluate(() => ([...document.querySelectorAll('label')].find((l) => l.textContent!.includes('kontrolovat SQL'))!.querySelector('input') as HTMLElement).click());
+    const verdict = async () => {
+      for (let i = 0; i < 80; i++) {
+        const t = await app.texts('.sql-check .ok-text, .sql-check .err-text');
+        if (t.length) return t[0];
+        await sleep(400);
+      }
+      return '';
+    };
+    expect(await verdict()).toBe('✓ SQL i výrazy sloupců jsou v pořádku');
+    await app.page.click('.sql-editor:not(.read-only) .cm-content');
+    // To the end of the document, whatever the platform's shortcut for it is.
+    for (const [modifier, key] of [['Control', 'End'], ['Meta', 'ArrowDown']] as const) {
+      await app.page.keyboard.down(modifier);
+      await app.page.keyboard.press(key);
+      await app.page.keyboard.up(modifier);
+    }
+    await app.page.keyboard.type('WHERE S.NO_SUCH_COLUMN = 1');
+    for (let i = 0; i < 40 && !(await app.texts('.sql-check .err-text')).length; i++) await sleep(400);
+    expect((await app.texts('.sql-check .err-text'))[0]).toMatch(/^✗ Řádek 6: Binder Error: Table "S" does not have a column named "NO_SUCH_COLUMN"/);
+  });
+
+  it('produces the outputs: change script, documentation and SQL files in the folder', async () => {
+    await folder();
+    await app.openTable('PROD');
+    await app.click('Sloupce');
+    await app.setValue('.add-row input', 'Product Category');
+    await app.click('+ Přidat sloupec');
+    await app.click('Výstupy');
+    await app.click('Porovnání verzí');
+    expect((await app.texts('.check-issues li')).join(' | ')).toContain('PROD nový sloupec PROD_CAT string(100)');
+    expect((await app.texts('.sql-output .cm-line')).filter((l) => l.startsWith('ALTER'))).toEqual(['ALTER TABLE CORE.PROD ADD COLUMN PROD_CAT VARCHAR(100);']);
+    // The same against another folder (e.g. a checkout of the main branch).
+    await app.page.evaluate(() => ((window as unknown as { __nextFolder: string }).__nextFolder = 'main'));
+    await app.click('Jiná složka');
+    await sleep(600);
+    expect(await app.page.$eval('.panel select', (e) => (e as HTMLSelectElement).selectedOptions[0].textContent)).toBe('složkou „main“');
+    await app.page.evaluate(() => delete (window as unknown as { __nextFolder?: string }).__nextFolder);
+
+    await app.click('Dokumentace');
+    const doc = await app.page.$eval('iframe.doc-preview', (f) => (f as HTMLIFrameElement).srcdoc);
+    expect(doc.split('<section class="table"').length - 1).toBe(26);
+
+    await app.click('Generované SQL');
+    await app.click('Uložit SQL do složky modelu');
+    await sleep(900);
+    expect((await app.files('repo', 'generated/snowflake/ddl/')).length).toBe(27);
+    expect((await app.files('repo', 'generated/snowflake/load/')).length).toBe(15);
+    expect(await app.file('repo', 'generated/snowflake/ddl/PROD.sql')).toContain('PROD_CAT');
+  });
+
+  it('remembers the dark theme and exports the diagram in light colours', async () => {
+    await demo();
+    await app.click('☾');
+    expect(await app.page.evaluate(() => [document.documentElement.dataset.theme, localStorage.getItem('dwh-studio.theme')])).toEqual(['dark', 'dark']);
+    await app.page.evaluate(() => {
+      const original = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = (blob: Blob) => {
+        void blob.text().then((t) => ((window as unknown as { __svg: string }).__svg = t));
+        return original(blob);
+      };
+      ([...document.querySelectorAll('button')].find((b) => b.textContent!.includes('Export SVG')) as HTMLElement).click();
+    });
+    await sleep(400);
+    const svg = await app.page.evaluate(() => (window as unknown as { __svg: string }).__svg);
+    expect(svg).not.toContain('class=');
+    expect(svg).not.toContain('var(');
+    expect(svg.split('fill="rgb(255, 255, 255)"').length - 1).toBeGreaterThanOrEqual(26);
+    expect(await app.page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+  });
+});
