@@ -1,0 +1,66 @@
+name: Customer
+code: D_CUST
+type: dimension
+areas:
+  - customer
+  - reporting
+columns:
+  - name: Customer Key
+    code: CUST_KEY
+    type: bigint
+    nullable: false
+    origin: standard
+    pk: true
+    description: Surrogate klíč dimenze.
+  - name: Customer Number
+    code: CUST_NUM
+    type: string(20)
+    nullable: false
+    origin: user
+    bk: true
+  - name: Full Name
+    code: FULL_NM
+    type: string(200)
+    nullable: true
+    origin: user
+  - name: Country Name
+    code: CNTRY_NM
+    type: string(200)
+    nullable: true
+    origin: user
+  - name: Customer Segment Name
+    code: CUST_SGMT_NM
+    type: string(200)
+    nullable: true
+    origin: user
+  - name: Valid From Timestamp
+    code: VALID_FROM_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Začátek platnosti verze.
+  - name: Valid To Timestamp
+    code: VALID_TO_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Konec platnosti verze.
+  - name: Current Flag
+    code: CURR_FLG
+    type: boolean
+    nullable: false
+    origin: standard
+    description: Příznak aktuální verze.
+  - name: Insert Timestamp
+    code: INS_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Čas vložení záznamu.
+  - name: Batch Id
+    code: BATCH_ID
+    type: bigint
+    nullable: false
+    origin: standard
+    description: Identifikátor dávky.
+relations: []

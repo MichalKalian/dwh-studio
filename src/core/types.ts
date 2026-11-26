@@ -51,6 +51,8 @@ export interface ColumnTemplate {
 export interface TableType {
   id: string;
   name: string;
+  /** Color of the table header in diagrams (CSS color). */
+  color?: string;
   layer: string;
   /** Target schema of the layer. */
   schema: string;
@@ -138,12 +140,26 @@ export interface Table {
   historizes?: string;
 }
 
+export interface DiagramNode {
+  /** Table code. */
+  table: string;
+  x: number;
+  y: number;
+}
+
+/** Layout of a diagram: `all` for the whole model, otherwise the id of an area. */
+export interface Diagram {
+  id: string;
+  nodes: DiagramNode[];
+}
+
 export interface Model {
   manifest: ModelManifest;
   standards: Standards;
   glossary: Glossary;
   areas: Area[];
   tables: Table[];
+  diagrams: Diagram[];
 }
 
 export interface Warning {

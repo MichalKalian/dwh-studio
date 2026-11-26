@@ -29,6 +29,11 @@ columns:
     type: string(200)
     nullable: true
     origin: user
+  - name: Country Code
+    code: CNTRY_CD
+    type: string(2)
+    nullable: true
+    origin: user
   - name: Load Timestamp
     code: LOAD_TS
     type: timestamp

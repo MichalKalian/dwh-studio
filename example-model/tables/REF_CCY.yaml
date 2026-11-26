@@ -3,6 +3,7 @@ code: REF_CCY
 type: reference
 areas:
   - reference
+  - account
 columns:
   - name: Currency Key
     code: CCY_KEY

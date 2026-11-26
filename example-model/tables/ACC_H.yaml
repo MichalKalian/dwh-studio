@@ -1,0 +1,119 @@
+name: Account History
+code: ACC_H
+type: historized
+areas:
+  - account
+columns:
+  - name: Account Key
+    code: ACC_KEY
+    type: bigint
+    nullable: false
+    origin: standard
+    pk: true
+    description: Klíč historizované entity.
+  - name: Valid From Timestamp
+    code: VALID_FROM_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    pk: true
+    description: Začátek platnosti verze záznamu.
+  - name: Account Number
+    code: ACC_NUM
+    type: string(34)
+    nullable: false
+    origin: historized
+    bk: true
+    code_locked: true
+  - name: Iban
+    code: IBAN
+    type: string(34)
+    nullable: true
+    origin: historized
+    code_locked: true
+  - name: Opening Date
+    code: OPEN_DT
+    type: date
+    nullable: true
+    origin: historized
+    code_locked: true
+  - name: Closing Date
+    code: CLOSE_DT
+    type: date
+    nullable: true
+    origin: historized
+    code_locked: true
+  - name: Balance Amount
+    code: BAL_AMT
+    type: decimal(18,2)
+    nullable: true
+    origin: historized
+    code_locked: true
+  - name: Customer Key
+    code: CUST_KEY
+    code_locked: true
+    type: bigint
+    nullable: false
+    origin: historized
+  - name: Product Key
+    code: PROD_KEY
+    code_locked: true
+    type: bigint
+    nullable: false
+    origin: historized
+  - name: Account Type Key
+    code: ACC_TP_KEY
+    code_locked: true
+    type: bigint
+    nullable: false
+    origin: historized
+  - name: Currency Key
+    code: CCY_KEY
+    code_locked: true
+    type: bigint
+    nullable: false
+    origin: historized
+  - name: Valid To Timestamp
+    code: VALID_TO_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Konec platnosti verze (9999-12-31 pro aktuální).
+  - name: Current Flag
+    code: CURR_FLG
+    type: boolean
+    nullable: false
+    origin: standard
+    description: Příznak aktuální verze.
+  - name: Record Hash
+    code: REC_HASH
+    type: string(64)
+    nullable: false
+    origin: standard
+    description: Hash sledovaných atributů pro detekci změn.
+  - name: Source System Code
+    code: SRC_SYS_CD
+    type: string(30)
+    nullable: false
+    origin: standard
+    description: Kód zdrojového systému.
+  - name: Insert Timestamp
+    code: INS_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Čas vložení verze.
+  - name: Batch Id
+    code: BATCH_ID
+    type: bigint
+    nullable: false
+    origin: standard
+    description: Identifikátor dávky
+relations:
+  - name: ACC_H_ACC_FK
+    to: ACC
+    columns:
+      - from: ACC_KEY
+        to: ACC_KEY
+    cardinality: N:1
+historizes: ACC

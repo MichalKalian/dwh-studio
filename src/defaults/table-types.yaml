@@ -10,11 +10,13 @@
 # Zástupné symboly v šablonách sloupců:
 #   {code} kód tabulky, {base_code} kód bez prefixu/sufixu, {name} název tabulky,
 #   {source_code}/{source_base_code}/{source_name} – tabulka, kterou historizovaná tabulka historizuje.
+# color = barva hlavičky tabulky v diagramu.
 # Logické datové typy: string(n), text, integer, bigint, decimal(p,s), date, timestamp, boolean.
 
 table_types:
   - id: stage
     name: Staging
+    color: "#64748b"
     layer: STG
     schema: STG
     code_prefix: STG_
@@ -26,6 +28,7 @@ table_types:
 
   - id: domain
     name: Doménová tabulka
+    color: "#2563eb"
     layer: CORE
     schema: CORE
     description: Aktuální stav doménové entity (zákazník, smlouva, …). Lze k ní vygenerovat historizovanou tabulku.
@@ -41,6 +44,7 @@ table_types:
 
   - id: historized
     name: Historizovaná tabulka (SCD2)
+    color: "#7c3aed"
     layer: HIST
     schema: HIST
     code_suffix: _H
@@ -57,6 +61,7 @@ table_types:
 
   - id: reference
     name: Číselník
+    color: "#16a34a"
     layer: REF
     schema: REF
     code_prefix: REF_
@@ -73,6 +78,7 @@ table_types:
 
   - id: dimension
     name: Dimenze
+    color: "#ea580c"
     layer: MART
     schema: MART
     code_prefix: D_
@@ -87,6 +93,7 @@ table_types:
 
   - id: fact
     name: Fakt
+    color: "#dc2626"
     layer: MART
     schema: MART
     code_prefix: F_

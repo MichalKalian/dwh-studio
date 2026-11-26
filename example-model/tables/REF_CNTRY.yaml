@@ -1,0 +1,57 @@
+name: Country
+code: REF_CNTRY
+type: reference
+areas:
+  - reference
+  - customer
+columns:
+  - name: Country Key
+    code: CNTRY_KEY
+    type: bigint
+    nullable: false
+    origin: standard
+    pk: true
+    description: Surrogate klíč.
+  - name: Country Code
+    code: CNTRY_CD
+    type: string(50)
+    nullable: false
+    origin: standard
+    description: Business kód hodnoty.
+  - name: Country Name
+    code: CNTRY_NM
+    type: string(200)
+    nullable: true
+    origin: standard
+    description: Název hodnoty.
+  - name: Valid From Date
+    code: VALID_FROM_DT
+    type: date
+    nullable: false
+    origin: standard
+    description: Platnost hodnoty od.
+  - name: Valid To Date
+    code: VALID_TO_DT
+    type: date
+    nullable: false
+    origin: standard
+    description: Platnost hodnoty do.
+  - name: Source System Code
+    code: SRC_SYS_CD
+    type: string(30)
+    nullable: false
+    origin: standard
+    description: Kód zdrojového systému.
+  - name: Insert Timestamp
+    code: INS_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Čas vložení záznamu.
+  - name: Update Timestamp
+    code: UPD_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Čas poslední změny záznamu.
+relations: []

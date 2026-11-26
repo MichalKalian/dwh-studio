@@ -1,0 +1,52 @@
+name: Account Balance
+code: F_ACC_BAL
+type: fact
+areas:
+  - account
+  - reporting
+columns:
+  - name: Insert Timestamp
+    code: INS_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Čas vložení záznamu.
+  - name: Customer Key
+    code: CUST_KEY
+    code_locked: true
+    type: bigint
+    nullable: false
+    origin: user
+  - name: Snapshot Date
+    code: SNAP_DT
+    type: date
+    nullable: false
+    origin: user
+  - name: Account Number
+    code: ACC_NUM
+    type: string(34)
+    nullable: false
+    origin: user
+  - name: Balance Amount
+    code: BAL_AMT
+    type: decimal(18,2)
+    nullable: false
+    origin: user
+  - name: Currency Code
+    code: CCY_CD
+    type: string(3)
+    nullable: false
+    origin: user
+  - name: Batch Id
+    code: BATCH_ID
+    type: bigint
+    nullable: false
+    origin: standard
+    description: Identifikátor dávky.
+relations:
+  - name: F_ACC_BAL_D_CUST_FK
+    to: D_CUST
+    columns:
+      - from: CUST_KEY
+        to: CUST_KEY
+    cardinality: N:1

@@ -1,0 +1,89 @@
+name: Transaction
+code: TXN
+type: domain
+areas:
+  - account
+columns:
+  - name: Transaction Key
+    code: TXN_KEY
+    type: bigint
+    nullable: false
+    origin: standard
+    pk: true
+    description: Surrogate klíč.
+  - name: Transaction Id
+    code: TXN_ID
+    type: string(40)
+    nullable: false
+    origin: user
+    bk: true
+  - name: Booking Date
+    code: BOOK_DT
+    type: date
+    nullable: false
+    origin: user
+  - name: Transaction Amount
+    code: TXN_AMT
+    type: decimal(18,2)
+    nullable: false
+    origin: user
+  - name: Variable Symbol
+    code: VAR_SYM
+    type: string(10)
+    nullable: true
+    origin: user
+  - name: Account Key
+    code: ACC_KEY
+    code_locked: true
+    type: bigint
+    nullable: false
+    origin: user
+  - name: Currency Key
+    code: CCY_KEY
+    code_locked: true
+    type: bigint
+    nullable: false
+    origin: user
+  - name: Source System Code
+    code: SRC_SYS_CD
+    type: string(30)
+    nullable: false
+    origin: standard
+    description: Kód zdrojového systému.
+  - name: Insert Timestamp
+    code: INS_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Čas vložení záznamu.
+  - name: Update Timestamp
+    code: UPD_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Čas poslední změny záznamu.
+  - name: Batch Id
+    code: BATCH_ID
+    type: bigint
+    nullable: false
+    origin: standard
+    description: Identifikátor dávky poslední změny.
+  - name: Deleted Flag
+    code: DEL_FLG
+    type: boolean
+    nullable: false
+    origin: standard
+    description: Příznak smazání ve zdroji (soft delete).
+relations:
+  - name: TXN_ACC_FK
+    to: ACC
+    columns:
+      - from: ACC_KEY
+        to: ACC_KEY
+    cardinality: N:1
+  - name: TXN_REF_CCY_FK
+    to: REF_CCY
+    columns:
+      - from: CCY_KEY
+        to: CCY_KEY
+    cardinality: N:1

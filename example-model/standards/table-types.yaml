@@ -1,6 +1,7 @@
 table_types:
   - id: stage
     name: Staging
+    color: "#64748b"
     layer: STG
     schema: STG
     code_prefix: STG_
@@ -27,6 +28,7 @@ table_types:
         která záznam načetla.: null
   - id: domain
     name: Doménová tabulka
+    color: "#2563eb"
     layer: CORE
     schema: CORE
     description: Aktuální stav doménové entity (zákazník, smlouva, …). Lze k ní vygenerovat historizovanou tabulku.
@@ -72,6 +74,7 @@ table_types:
         description: Příznak smazání ve zdroji (soft delete).
   - id: historized
     name: Historizovaná tabulka (SCD2)
+    color: "#7c3aed"
     layer: HIST
     schema: HIST
     code_suffix: _H
@@ -130,6 +133,7 @@ table_types:
         která verzi vložila.: null
   - id: reference
     name: Číselník
+    color: "#16a34a"
     layer: REF
     schema: REF
     code_prefix: REF_
@@ -186,6 +190,7 @@ table_types:
         description: Čas poslední změny záznamu.
   - id: dimension
     name: Dimenze
+    color: "#ea580c"
     layer: MART
     schema: MART
     code_prefix: D_
@@ -230,6 +235,7 @@ table_types:
         description: Identifikátor dávky.
   - id: fact
     name: Fakt
+    color: "#dc2626"
     layer: MART
     schema: MART
     code_prefix: F_
