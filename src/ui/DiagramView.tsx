@@ -22,6 +22,7 @@ import {
   type ColumnDisplay,
 } from '../core/diagram.ts';
 import { modelLayers, tableLayer } from '../core/layers.ts';
+import { EXTERNAL_UID, LINEAGE_DIAGRAM, layoutLineage, lineageChain, lineageEdges, lineageTables } from '../core/lineage.ts';
 import { findTableType } from '../core/tables.ts';
 import type { Area, DiagramNode, Model, Table } from '../core/types.ts';
 import { useFlag, withLightTheme } from './prefs.ts';
@@ -39,6 +40,7 @@ interface Props {
   model: Model;
   store: ModelStore;
   onOpenTable: (uid?: string) => void;
+  onOpenMapping: (uid?: string) => void;
 }
 
 type Drag =
@@ -46,7 +48,7 @@ type Drag =
   | { kind: 'node'; startX: number; startY: number; node: DiagramNode; moved: boolean }
   | { kind: 'group'; keys: string[]; startX: number; startY: number; moved: boolean };
 
-export function DiagramView({ model, store, onOpenTable }: Props) {
+export function DiagramView({ model, store, onOpenTable, onOpenMapping }: Props) {
   const [diagramId, setDiagramId] = useState<string>(ALL_DIAGRAM);
   const [columnDisplay, setColumnDisplay] = useState<ColumnDisplay>('all');
   const [hideStandard, setHideStandard] = useFlag('hideStandardColumns');
@@ -60,6 +62,8 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
   /** A whole area being dragged by its title: its tables and the offset so far. */
   const [groupDrag, setGroupDrag] = useState<{ keys: string[]; dx: number; dy: number }>();
   const byAreas = diagramId === AREAS_DIAGRAM;
+  /** Data lineage: tables connected by the mappings that load them, instead of by relations. */
+  const lineage = diagramId === LINEAGE_DIAGRAM;
   const [everyArea, setEveryArea] = useFlag('diagramEveryArea');
   /** In the diagram by areas: draw a table in each of its areas (as a shortcut outside its main one). */
   const shortcuts = byAreas && everyArea;
@@ -68,22 +72,31 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
 
   const { tables, external } = useMemo(() => {
-    const all = diagramTables(model, diagramId, includeRelated);
+    const all = lineage ? lineageTables(model) : diagramTables(model, diagramId, includeRelated);
     return layer ? { ...all, tables: all.tables.filter((t) => tableLayer(t, model).code === layer) } : all;
-  }, [model, diagramId, includeRelated, layer]);
+  }, [model, diagramId, includeRelated, layer, lineage]);
   const stored = model.diagrams.find((d) => d.id === diagramId)?.nodes;
   const groups = useMemo(() => (byAreas ? areaGroups(model, tables, shortcuts) : []), [byAreas, model, tables, shortcuts]);
   /** What is drawn: one box per table, plus its shortcuts in the diagram by areas. */
   const boxes = useMemo<DiagramBox[]>(() => (byAreas ? groupBoxes(groups) : tables.map((table) => ({ key: table.code, table }))), [byAreas, groups, tables]);
   const positions = useMemo(() => {
-    const p = byAreas ? layoutByAreas(model, tables, stored, display, shortcuts) : layoutDiagram(model, tables, stored, display);
+    const p = lineage ? layoutLineage(model, tables, stored, display) : byAreas ? layoutByAreas(model, tables, stored, display, shortcuts) : layoutDiagram(model, tables, stored, display);
     if (dragPos) p.set(nodeKey(dragPos), dragPos);
     for (const key of groupDrag?.keys ?? []) {
       const n = p.get(key);
       if (n) p.set(key, { ...n, x: n.x + groupDrag!.dx, y: n.y + groupDrag!.dy });
     }
     return p;
-  }, [model, tables, stored, display, dragPos, groupDrag, byAreas, shortcuts]);
+  }, [model, tables, stored, display, dragPos, groupDrag, byAreas, shortcuts, lineage]);
+  /** Lineage edges between the shown tables, and the tables on the flow through the selected one. */
+  const flow = useMemo(() => {
+    if (!lineage) return { edges: [], focus: undefined };
+    const shown = new Set(tables.map((t) => t.code));
+    const edges = lineageEdges(model).filter((e) => shown.has(e.from) && shown.has(e.to));
+    if (!selected || !shown.has(selected)) return { edges, focus: undefined };
+    const chain = lineageChain(selected, edges);
+    return { edges, focus: new Set([selected, ...chain.upstream, ...chain.downstream]) };
+  }, [lineage, model, tables, selected]);
   /**
    * The box a relation from `child` to the table `code` leads to: the one in the same area if there
    * is one, otherwise the table's main box. A shortcut only shows relations inside its own area.
@@ -208,7 +221,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
 
   const autoLayout = () => {
     if (stored?.length && !confirm('Zahodit ruční rozmístění zobrazených tabulek a rozložit je automaticky?')) return;
-    const fresh = byAreas ? layoutByAreas(model, tables, [], display, shortcuts) : layoutDiagram(model, tables, [], display);
+    const fresh = lineage ? layoutLineage(model, tables, [], display) : byAreas ? layoutByAreas(model, tables, [], display, shortcuts) : layoutDiagram(model, tables, [], display);
     store.actions.setDiagramNodes(diagramId, [...fresh.values(), ...hiddenNodes()]);
     lastFit.current = '';
   };
@@ -257,6 +270,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
         <select value={diagramId} onChange={(e) => setDiagramId(e.target.value)} title="Diagram">
           <option value={ALL_DIAGRAM}>Celý model</option>
           <option value={AREAS_DIAGRAM}>Celý model podle oblastí</option>
+          <option value={LINEAGE_DIAGRAM}>Datová linie (mappingy)</option>
           {model.areas.map((a) => (
             <option key={a.id} value={a.id}>
               Oblast: {a.name}
@@ -289,7 +303,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
             tabulku v každé její oblasti
           </label>
         )}
-        {diagramId !== ALL_DIAGRAM && !byAreas && (
+        {diagramId !== ALL_DIAGRAM && !byAreas && !lineage && (
           <label className="check">
             <input type="checkbox" checked={includeRelated} onChange={(e) => setIncludeRelated(e.target.checked)} />
             navázané tabulky z jiných oblastí
@@ -310,7 +324,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
         </button>
       </div>
       <div className="diagram-canvas" ref={container} onWheel={onWheel}>
-        {tables.length === 0 && <div className="empty">V tomto diagramu nejsou žádné tabulky.</div>}
+        {tables.length === 0 && <div className="empty">{lineage ? 'Model nemá žádné mappingy, datovou linii není z čeho sestavit.' : 'V tomto diagramu nejsou žádné tabulky.'}</div>}
         <svg
           ref={svgRef}
           width="100%"
@@ -356,8 +370,37 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
                 </g>
               );
             })}
+            {/* Data lineage: source → target of every mapping */}
+            {flow.edges.map((e, i) => {
+              const a = positions.get(e.from);
+              const b = positions.get(e.to);
+              const source = boxes.find((x) => x.key === e.from);
+              const target = boxes.find((x) => x.key === e.to);
+              if (!a || !b || !source || !target) return null;
+              const p = connector(a, source.table, HEADER_HEIGHT / 2, b, target.table, HEADER_HEIGHT / 2);
+              const dim = flow.focus && !(flow.focus.has(e.from) && flow.focus.has(e.to));
+              return (
+                <g key={`f-${i}`} className={dim ? 'd-flow dim' : 'd-flow'}>
+                  <path d={p.d} fill="none" className="d-flow-line" strokeWidth={1.6} />
+                  <path d={`M ${p.x2} ${p.y2} l ${p.d2 * 10} -5 v 10 z`} className="d-flow-arrow" />
+                  <text
+                    x={p.mx}
+                    y={p.my - 5}
+                    fontSize={10}
+                    textAnchor="middle"
+                    className="d-flow-label"
+                    style={{ cursor: 'pointer' }}
+                    onPointerDown={(ev) => ev.stopPropagation()}
+                    onClick={() => onOpenMapping(e.mapping.uid)}
+                  >
+                    <title>{`Mapping ${e.mapping.id}: ${e.from} → ${e.to}\nKliknutím otevřete mapping`}</title>
+                    {e.mapping.id}
+                  </text>
+                </g>
+              );
+            })}
             {/* Historization links */}
-            {boxes.map((box) => {
+            {(lineage ? [] : boxes).map((box) => {
               const t = box.table;
               const source = t.historizes ? parentBox(box, t.historizes) : undefined;
               if (!source) return null;
@@ -372,7 +415,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
               );
             })}
             {/* Relations: child (N) → parent (1) */}
-            {boxes.flatMap((box) => {
+            {(lineage ? [] : boxes).flatMap((box) => {
               const child = box.table;
               return child.relations.map((r, i) => {
                 const target = child.historizes === r.to ? undefined : parentBox(box, r.to);
@@ -404,14 +447,15 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
                   x={p.x}
                   y={p.y}
                   color={colorOf(t)}
-                  layer={tableLayer(t, model).code}
+                  layer={t.type ? tableLayer(t, model).code : ''}
                   display={display}
                   external={external.has(t.code) || !!box.area}
-                  note={box.area ? `Zástupce; hlavní oblast: ${mainArea(t, model)?.name ?? ''}` : external.has(t.code) ? 'Tabulka z jiné oblasti' : undefined}
+                  dim={!!flow.focus && !flow.focus.has(t.code)}
+                  note={box.area ? `Zástupce; hlavní oblast: ${mainArea(t, model)?.name ?? ''}` : !external.has(t.code) ? undefined : lineage ? 'Zdroj mimo model' : 'Tabulka z jiné oblasti'}
                   otherAreas={byAreas && !shortcuts ? otherAreas(t, model) : undefined}
                   selected={selected === box.key}
                   onPointerDown={(e) => onPointerDown(e, box.key)}
-                  onOpen={() => onOpenTable(t.uid)}
+                  onOpen={() => !t.uid?.startsWith(EXTERNAL_UID) && onOpenTable(t.uid)}
                 />
               );
             })}
@@ -430,6 +474,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
             </svg>
             historizace
           </div>
+          {lineage && <div className="muted small">Šipka = mapping (zdroj → cíl). Klik na tabulku zvýrazní její tok.</div>}
           <div className="muted small">Dvojklik otevře tabulku</div>
         </div>
       </div>
@@ -507,6 +552,8 @@ function TableBox(props: {
   layer: string;
   display: BoxDisplay;
   external: boolean;
+  /** Fades the box out (it is not on the highlighted flow). */
+  dim?: boolean;
   /** Why the box is drawn as external (shown in its tooltip). */
   note?: string;
   /** Areas the table also belongs to besides the one it is drawn in (diagram by areas). */
@@ -526,7 +573,7 @@ function TableBox(props: {
       onPointerDown={props.onPointerDown}
       onDoubleClick={props.onOpen}
       style={{ cursor: 'move' }}
-      opacity={external ? 0.75 : 1}
+      opacity={props.dim ? 0.25 : external ? 0.75 : 1}
     >
       <title>{[`${t.name} (${t.code})`, t.descriptionEn, t.descriptionCz, props.note].filter(Boolean).join('\n')}</title>
       <rect

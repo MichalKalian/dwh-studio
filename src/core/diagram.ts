@@ -9,8 +9,8 @@ export const BOX_WIDTH = 250;
 export const HEADER_HEIGHT = 30;
 export const ROW_HEIGHT = 18;
 const BOX_PADDING = 8;
-const GAP_X = 110;
-const GAP_Y = 40;
+export const GAP_X = 110;
+export const GAP_Y = 40;
 
 export type ColumnDisplay = 'all' | 'keys' | 'none';
 

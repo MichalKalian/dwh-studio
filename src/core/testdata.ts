@@ -74,6 +74,57 @@ export function parseCsv(text: string): ParsedCsv {
   return { header: (head?.cells ?? []).map((c) => c.trim()), rows };
 }
 
+/** Test data as a grid: column codes and rows of cell texts (an empty cell is NULL). */
+export interface Grid {
+  header: string[];
+  rows: string[][];
+}
+
+export function csvToGrid(csv: string): Grid {
+  const { header, rows } = parseCsv(csv);
+  return { header, rows: rows.map((r) => header.map((_, i) => r.cells[i] ?? '')) };
+}
+
+/** CSV text of a grid; rows without any value are dropped. */
+export function gridToCsv(grid: Grid): string {
+  if (grid.header.length === 0) return '';
+  const quote = (v: string) => (/[",;\n\r\t]/.test(v) || v !== v.trim() ? `"${v.replace(/"/g, '""')}"` : v);
+  const rows = grid.rows.filter((r) => r.some((c) => c !== ''));
+  return [grid.header, ...rows].map((r) => r.map(quote).join(',')).join('\n') + '\n';
+}
+
+/**
+ * Pastes clipboard text (cells separated by tabs, as copied from a spreadsheet, or CSV) into the
+ * grid starting at the given cell. Rows are added as needed; cells past the last column are dropped.
+ * When the first pasted row is a header of the grid's columns, the cells go under those columns.
+ */
+export function pasteIntoGrid(grid: Grid, at: { row: number; col: number }, text: string): Grid {
+  const lines = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n');
+  const cellsOf = (line: string) => (line.includes('\t') ? line.split('\t') : parseCsv(`${line}\n`).header);
+  let block = lines.map(cellsOf);
+  if (block.length === 0) return grid;
+  const upper = grid.header.map((h) => h.toUpperCase());
+  let target = block[0].map((_, i) => at.col + i);
+  const first = block[0].map((c) => c.trim().toUpperCase());
+  if (block.length > 1 && first.every((c) => upper.includes(c)) && new Set(first).size === first.length) {
+    target = first.map((c) => upper.indexOf(c));
+    block = block.slice(1);
+  }
+  const rows = grid.rows.map((r) => [...r]);
+  block.forEach((cells, i) => {
+    const row = (rows[at.row + i] ??= grid.header.map(() => ''));
+    cells.forEach((cell, j) => {
+      if (target[j] !== undefined && target[j] < grid.header.length) row[target[j]] = cell;
+    });
+  });
+  return { header: grid.header, rows };
+}
+
+/** Header of an empty grid for a table: the columns test data normally has to supply. */
+export function defaultGridHeader(table: Table, model: Model): string[] {
+  return inputColumns(table, model).map((c) => c.code);
+}
+
 /** Columns a CSV has to supply: everything except generated keys and columns filled by their role. */
 function inputColumns(table: Table, model: Model): Column[] {
   const roles = columnRoles(table, model);

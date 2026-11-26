@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { deriveTable, suggestedNextType } from '../core/derive.ts';
 import {
   baseCodeOf,
   createContext as createModelContext,
   findTableType,
+  moveColumns,
   newUserColumn,
   updateTableHeader,
 } from '../core/tables.ts';
@@ -25,11 +27,13 @@ interface Props {
   issues: Issue[];
   onSelect: (code?: string) => void;
   onOpenMapping: (uid?: string) => void;
+  /** Opens a table that was just created (by uid; it is not in `model` yet). */
+  onOpenUid: (uid?: string) => void;
 }
 
 const ORIGIN_LABEL: Record<string, string> = { standard: 'standard', historized: 'z domény', user: '' };
 
-export function TableEditor({ table, model, store, issues, onSelect, onOpenMapping }: Props) {
+export function TableEditor({ table, model, store, issues, onSelect, onOpenMapping, onOpenUid }: Props) {
   const ctx = useMemo(() => createModelContext(model), [model]);
   const type = findTableType(model.standards, table.type);
   const source = table.historizes ? model.tables.find((t) => t.code === table.historizes) : undefined;
@@ -53,13 +57,50 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
     });
     setColumns(cols);
   };
-  const moveColumn = (index: number, delta: number) => {
-    const target = index + delta;
-    if (target < 0 || target >= table.columns.length) return;
-    const cols = [...table.columns];
-    [cols[index], cols[target]] = [cols[target], cols[index]];
-    setColumns(cols);
+  /** Indices of the columns ticked for a bulk action. */
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [bulkType, setBulkType] = useState('');
+  /** Drag and drop of rows: the dragged row and where it would land (index to insert before). */
+  const [dragged, setDragged] = useState<number>();
+  const [dropAt, setDropAt] = useState<number>();
+  // Indices mean nothing once the columns were added, removed or reordered by something else.
+  useEffect(() => setPicked(new Set()), [table.uid, table.columns.length]);
+  const editable = (i: number) => table.columns[i]?.origin !== 'standard' && table.columns[i]?.origin !== 'historized';
+  const pickedList = [...picked].filter(editable).sort((a, b) => a - b);
+
+  /** Moves columns and keeps the same columns ticked at their new places. */
+  const moveTo = (indices: number[], before: number) => {
+    const next = moveColumns(table.columns, indices, before);
+    if (next === table.columns) return;
+    const ticked = new Set(pickedList.map((i) => table.columns[i]));
+    setColumns(next);
+    setPicked(new Set(next.map((c, i) => (ticked.has(c) ? i : -1)).filter((i) => i >= 0)));
   };
+  const moveColumn = (index: number, delta: number) => moveTo([index], delta < 0 ? index - 1 : index + 2);
+  const bulk = (patch: Partial<Column>) => setColumns(table.columns.map((c, i) => (picked.has(i) && editable(i) ? { ...c, ...patch } : c)));
+  const bulkDelete = () => {
+    if (!confirm(`Smazat ${pickedList.length} vybraných sloupců?`)) return;
+    setColumns(table.columns.filter((_, i) => !(picked.has(i) && editable(i))));
+    setPicked(new Set());
+  };
+  const drop = () => {
+    if (dragged !== undefined && dropAt !== undefined) moveTo(picked.has(dragged) ? pickedList : [dragged], dropAt);
+    setDragged(undefined);
+    setDropAt(undefined);
+  };
+  const allEditable = table.columns.map((_, i) => i).filter(editable);
+
+  // Follow-up table: the next table of the flow, created with a mapping from this one.
+  const [nextType, setNextType] = useState(() => suggestedNextType(table, model) ?? '');
+  const [nextName, setNextName] = useState(table.name);
+  const nextPreview = useMemo(() => {
+    try {
+      return nextName.trim() && findTableType(model.standards, nextType) ? deriveTable(table, nextType, nextName, model) : undefined;
+    } catch {
+      return undefined;
+    }
+  }, [table, nextType, nextName, model]);
+  const nextTaken = !!nextPreview && model.tables.some((t) => t.code === nextPreview.table.code);
   const addColumn = () => {
     if (!newColumn.trim()) return;
     const col = newUserColumn(newColumn.trim(), ctx);
@@ -216,9 +257,38 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
           {hideStandard && <span className="muted"> ({table.columns.filter((c) => c.origin === 'standard').length} skryto)</span>}
         </label>
       </div>
-      <table className="grid">
+      {pickedList.length > 0 && (
+        <div className="bulk-bar row">
+          <strong>Vybráno {pickedList.length}</strong>
+          <input list="logical-types" placeholder="Datový typ" value={bulkType} onChange={(e) => setBulkType(e.target.value)} />
+          <button disabled={!bulkType.trim()} onClick={() => bulk({ type: bulkType.trim() })}>
+            Nastavit typ
+          </button>
+          <button onClick={() => bulk({ nullable: true })}>Povolit NULL</button>
+          <button onClick={() => bulk({ nullable: false })}>NOT NULL</button>
+          <button title="Posunout vybrané o řádek nahoru" onClick={() => moveTo(pickedList, Math.max(0, pickedList[0] - 1))}>
+            ↑
+          </button>
+          <button title="Posunout vybrané o řádek dolů" onClick={() => moveTo(pickedList, Math.min(table.columns.length, pickedList[pickedList.length - 1] + 2))}>
+            ↓
+          </button>
+          <button className="danger" onClick={bulkDelete}>
+            Smazat
+          </button>
+          <button onClick={() => setPicked(new Set())}>Zrušit výběr</button>
+        </div>
+      )}
+      <table className="grid columns-grid">
         <thead>
           <tr>
+            <th className="pick">
+              <input
+                type="checkbox"
+                title="Vybrat všechny vlastní sloupce"
+                checked={allEditable.length > 0 && pickedList.length === allEditable.length}
+                onChange={(e) => setPicked(new Set(e.target.checked ? allEditable : []))}
+              />
+            </th>
             <th>Název</th>
             <th>Kód</th>
             <th>Datový typ</th>
@@ -236,7 +306,52 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             if (hideStandard && c.origin === 'standard') return null;
             const unknown = fixed || c.codeLocked ? [] : ctx.glossary.generate(c.name, ctx.naming).unknownWords;
             return (
-              <tr key={i} className={fixed ? 'fixed' : ''}>
+              <tr
+                key={i}
+                className={`${fixed ? 'fixed' : ''} ${picked.has(i) ? 'picked' : ''} ${dragged !== undefined && dropAt === i ? 'drop-before' : ''} ${dragged !== undefined && dropAt === i + 1 && i === table.columns.length - 1 ? 'drop-after' : ''}`}
+                onDragOver={(e) => {
+                  if (dragged === undefined) return;
+                  e.preventDefault();
+                  const box = e.currentTarget.getBoundingClientRect();
+                  setDropAt(e.clientY < box.top + box.height / 2 ? i : i + 1);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  drop();
+                }}
+              >
+                <td className="pick">
+                  {!fixed && (
+                    <>
+                      <span
+                        className="drag-handle"
+                        draggable
+                        title="Přetažením změníte pořadí (vybrané sloupce se přesunou společně)"
+                        onDragStart={(e) => {
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', c.code);
+                          setDragged(i);
+                        }}
+                        onDragEnd={() => {
+                          setDragged(undefined);
+                          setDropAt(undefined);
+                        }}
+                      >
+                        ⠿
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={picked.has(i)}
+                        onChange={(e) => {
+                          const next = new Set(picked);
+                          if (e.target.checked) next.add(i);
+                          else next.delete(i);
+                          setPicked(next);
+                        }}
+                      />
+                    </>
+                  )}
+                </td>
                 <td>
                   {fixed ? c.name : <input value={c.name} onChange={(e) => updateColumn(i, { name: e.target.value })} />}
                   {ORIGIN_LABEL[c.origin ?? 'user'] && <span className="badge">{ORIGIN_LABEL[c.origin ?? 'user']}</span>}
@@ -291,7 +406,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                 <td className="actions">
                   {!fixed && (
                     <>
-                      <button title="Nahoru" onClick={() => moveColumn(i, -1)}>
+                      <button title="Nahoru (nebo přetáhněte za úchyt vlevo)" onClick={() => moveColumn(i, -1)}>
                         ↑
                       </button>
                       <button title="Dolů" onClick={() => moveColumn(i, 1)}>
@@ -362,6 +477,34 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
           </span>
         )}
       </div>
+      <form
+        className="row add-row next-table"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!nextPreview || nextTaken) return;
+          store.actions.addTables([nextPreview.table], [nextPreview.mapping]);
+          onOpenUid(nextPreview.table.uid);
+        }}
+      >
+        <span className="small">Navazující tabulka:</span>
+        <select value={nextType} onChange={(e) => setNextType(e.target.value)} title="Typ nové tabulky">
+          {model.standards.tableTypes.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name} ({t.layer})
+            </option>
+          ))}
+        </select>
+        <input className="next-name" placeholder="Anglický název nové tabulky" value={nextName} onChange={(e) => setNextName(e.target.value)} />
+        {nextPreview && <code className="small">{nextPreview.table.code}</code>}
+        <button
+          type="submit"
+          disabled={!nextPreview || nextTaken}
+          title="Vytvoří tabulku s vlastními sloupci této tabulky a mapping, který ji z této tabulky plní (Source SQL a výrazy sloupců jsou předvyplněné)."
+        >
+          Vytvořit s mappingem
+        </button>
+        {nextTaken && <span className="warn-text small">Tabulka {nextPreview?.table.code} už existuje.</span>}
+      </form>
 
       <h3>
         <button className="link plain" onClick={() => setShowDdl(!showDdl)}>

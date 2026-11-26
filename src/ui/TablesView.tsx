@@ -3,6 +3,7 @@ import { groupByLayer } from '../core/layers.ts';
 import { createContext as createModelContext, createTable, findTableType } from '../core/tables.ts';
 import type { Model } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
+import { ImportDialog } from './ImportDialog.tsx';
 import { TableEditor } from './TableEditor.tsx';
 import { UnknownWords } from './UnknownWords.tsx';
 import type { ModelStore } from './useModelStore.ts';
@@ -22,6 +23,7 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
   const [query, setQuery] = useState('');
   const [area, setArea] = useState('');
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const layers = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -38,6 +40,7 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
 
   return (
     <div className="split">
+      {importing && <ImportDialog model={model} store={store} defaultArea={area} onClose={() => setImporting(false)} onCreated={onSelect} />}
       <aside className="sidebar">
         <div className="sidebar-tools">
           <input placeholder="Hledat tabulku…" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -49,9 +52,14 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
               </option>
             ))}
           </select>
-          <button className="primary" onClick={() => setCreating(true)}>
-            + Nová tabulka
-          </button>
+          <div className="row tight">
+            <button className="primary grow" onClick={() => setCreating(true)}>
+              + Nová tabulka
+            </button>
+            <button onClick={() => setImporting(true)} title="Vytvořit tabulky z CREATE TABLE nebo ze seznamu sloupců (např. z Excelu)">
+              Import…
+            </button>
+          </div>
         </div>
         {creating && (
           <NewTableForm
@@ -100,6 +108,7 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
             issues={issues.filter((i) => i.table === table.code)}
             onSelect={selectCode}
             onOpenMapping={onOpenMapping}
+            onOpenUid={onSelect}
           />
         ) : (
           <div className="empty">

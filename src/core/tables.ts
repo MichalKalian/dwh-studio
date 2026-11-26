@@ -374,3 +374,17 @@ export function renameTableReferences(tables: Table[], oldCode: string, newCode:
     return changed ? next : t;
   });
 }
+
+/**
+ * Moves the columns at `indices` (kept in their order) so that they start before the column that
+ * is now at index `before` (the length of the list = to the end).
+ */
+export function moveColumns<T>(columns: T[], indices: number[], before: number): T[] {
+  const picked = new Set(indices.filter((i) => i >= 0 && i < columns.length));
+  if (picked.size === 0) return columns;
+  const moved = columns.filter((_, i) => picked.has(i));
+  const head = columns.slice(0, before).filter((_, i) => !picked.has(i));
+  const tail = columns.slice(before).filter((_, i) => !picked.has(i + before));
+  const result = [...head, ...moved, ...tail];
+  return result.every((c, i) => c === columns[i]) ? columns : result;
+}

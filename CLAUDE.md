@@ -30,6 +30,7 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   (446 pojmů, unikátní EN i zkratky, hlídá test).
 - **Oblasti:** tabulka může patřit do více oblastí. Diagram existuje pro celý model (`all`), pro celý model
   seskupený podle oblastí (`_areas`, rámce oblastí, `layoutByAreas` v `diagram.ts`) a pro každou oblast.
+  Třetí pohled je datová linie (`_lineage`, `src/core/lineage.ts`): hrany jsou zdroje → cíl mappingů.
   V diagramu podle oblastí je tabulka zakreslená ve své hlavní oblasti (první v `areas`, `mainArea`) a s volbou
   „tabulku v každé její oblasti“ (předvolba prohlížeče) i jako zástupce v ostatních. Diagram proto pracuje
   s boxy (`DiagramBox`, klíč `boxKey` = kód tabulky, u zástupce `KÓD@oblast`), ne přímo s tabulkami; uzel
@@ -85,6 +86,9 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   tables.ts              tvorba tabulek, povinné sloupce, historizace, přejmenování referencí
   rebuild.ts             přegenerování modelu po změně standardů nebo glosáře, pravidla typů tabulek (rebuild.test.ts)
   sqlrewrite.ts          přepis Source SQL po přejmenování tabulek a sloupců
+  lineage.ts             datová linie z mappingů (hrany, úrovně, rozložení)
+  importer.ts            import tabulek z DDL nebo seznamu sloupců, převod fyzických typů na logické
+  derive.ts              navazující tabulka s mappingem (flow.test.ts pokrývá lineage, import, derive, mřížku)
   diff.ts, search.ts     rozdíl textů po řádcích, hledání v modelu (tools.test.ts)
   diagram.ts             rozložení diagramu, rozměry boxů
   layers.ts              členění vrstev (STG/CORE/MART, L0/L1/L2, medallion)
@@ -110,7 +114,7 @@ rozbije. Používej seznamy objektů. Při změně formátu zvyš `MODEL_FORMAT_
 `migrateManifest` (manifest) nebo `migrateStandards` (standardy).
 
 Bez externích UI knihoven kromě CodeMirroru 6 pro editor SQL (`src/ui/SqlEditor.tsx`): diagram je vlastní SVG,
-styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~900 kB, z toho CodeMirror asi 400 kB).
+styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~970 kB, z toho CodeMirror asi 400 kB).
 
 ## Příkazy
 ```bash
@@ -136,6 +140,8 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.10 – volba zakreslit tabulku v každé její oblasti (zástupci)
    ✅ 0.11 – editace typů tabulek v aplikaci (záložka Standardy)
    ✅ 0.12 – Zpět/Znovu, přehled neuložených změn, hledání (Ctrl+K), přepis Source SQL po přejmenování
+   ✅ 0.13 – datová linie, import tabulek z DDL, navazující tabulka s mappingem, hromadné úpravy sloupců,
+   testovací data v mřížce
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: import glosáře z CSV/Excelu, napojení na vzdálené repo přes API.

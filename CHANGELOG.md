@@ -3,6 +3,14 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.13.0 – 2026-11-26
+
+- Datová linie: nový pohled v diagramu ukazuje, ze kterých tabulek se která plní. Šipky jsou mappingy, klik na tabulku zvýrazní celý její tok od zdrojů po cíle, klik na název mappingu ho otevře.
+- Import tabulek: z příkazů CREATE TABLE nebo ze seznamu sloupců zkopírovaného z Excelu. Datové typy se převedou na logické, primární klíč zdroje se označí jako business klíč.
+- Navazující tabulka jedním klikem: z tabulky vznikne další tabulka toku (ze stagingu doménová, z doménové dimenze) i s mappingem, který má předvyplněné Source SQL a výrazy sloupců.
+- Hromadné úpravy sloupců: výběr více sloupců a nastavení typu, NULL/NOT NULL, přesun nebo smazání. Pořadí sloupců lze měnit přetažením.
+- Testovací data v mřížce místo psaní CSV, s vložením buněk zkopírovaných z Excelu. Zápis jako CSV zůstává jako volba.
+
 ## 0.12.0 – 2026-11-26
 
 - Zpět a Znovu: tlačítka ↶ ↷ v horní liště a zkratky Ctrl+Z a Ctrl+Shift+Z. Psaní do jednoho pole se vrací jako jeden krok, historie má až 100 kroků.

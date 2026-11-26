@@ -3,11 +3,14 @@
 Webový modelovací nástroj pro datové sklady (podobný PowerDesigneru). Model se ukládá jako YAML soubory
 v git repozitáři, takže každá větev může mít vlastní verzi modelu a změny se slučují přes pull requesty.
 
-## Funkce (verze 0.12)
+## Funkce (verze 0.13)
 
 - **Diagram datového modelu**: tabulky barevně podle typu, sloupce s PK/FK/BK, vazby s kardinalitou
   (crow's foot) a historizace. Diagram pro celý model i pro každou oblast, přetahování, zoom, automatické
   rozložení a export do SVG.
+- **Datová linie**: pohled v diagramu, který podle mappingů ukazuje tok dat od zdrojů po datamarty.
+- **Import tabulek** z `CREATE TABLE` nebo ze seznamu sloupců z Excelu a **navazující tabulka** s mappingem
+  jedním klikem (staging → doménová → dimenze). Hromadné úpravy a přetahování sloupců.
 - **Tabulky podle standardních typů**: Staging, Doménová, Historizovaná (SCD2), Číselník, Dimenze, Fakt.
   Povinné sloupce (surrogate klíč `_KEY`, auditní sloupce) se vytvoří automaticky podle typu.
   Typy a jejich povinné sloupce se upravují na záložce Standardy; změna se promítne do všech tabulek typu.
@@ -37,7 +40,7 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
   v PostgreSQL a DuckDB UPDATE + INSERT) a SCD2 (uzavření změněných verzí a vložení nových). Záložka **SQL**
   vygeneruje DDL celého modelu a plnicí skript všech mappingů ke zkopírování nebo stažení.
 - **Test v DuckDB**: záložka **Test** vytvoří tabulky v databázi DuckDB přímo v prohlížeči, načte testovací
-  data (CSV ve složce `testdata/`), spustí mappingy a ukáže výsledek každého kroku. Další dávkou se po úpravě
+  data (mřížka s vložením z Excelu, uložená jako CSV ve složce `testdata/`), spustí mappingy a ukáže výsledek každého kroku. Další dávkou se po úpravě
   dat ověří aktualizace a nové verze SCD2. Součástí je SQL konzole.
 - **Kontrola modelu**: záložka **Kontrola** ukazuje chyby, varování a doporučení podle pravidel: duplicitní
   kódy, slova mimo glosář, neplatné vazby, chybějící popisy, klíče, mappingy a další. Varování a doporučení
@@ -88,7 +91,8 @@ standards/table-types.yaml     typy tabulek, jejich povinné sloupce a členěn�
 glossary/glossary.yaml         glosář: anglický pojem → zkratka
 areas/<id>.yaml                jeden soubor na oblast
 tables/<KÓD>.yaml              jeden soubor na tabulku (sloupce a vazby)
-diagrams/<id>.yaml             rozmístění tabulek v diagramu (all = celý model, _areas = podle oblastí, jinak ID oblasti)
+diagrams/<id>.yaml             rozmístění tabulek v diagramu (all = celý model, _areas = podle oblastí,
+                               _lineage = datová linie, jinak ID oblasti)
 mappings/<id>.yaml             mapping: cílová tabulka, vzor plnění, zdroje, výrazy sloupců, Source SQL
 testdata/<KÓD>.csv             testovací data tabulky (hlavička = kódy sloupců)
 ```

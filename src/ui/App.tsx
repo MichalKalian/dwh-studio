@@ -215,6 +215,10 @@ export function App() {
                   setSelected(uid);
                   setView('tables');
                 }}
+                onOpenMapping={(uid) => {
+                  setSelectedMapping(uid);
+                  setView('mappings');
+                }}
               />
             )}
             {view === 'tables' && (

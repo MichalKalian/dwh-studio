@@ -1,0 +1,226 @@
+import { describe, expect, it } from 'vitest';
+import { deriveTable, suggestedNextType } from './derive.ts';
+import { createExampleModel } from './example.ts';
+import { humanizeName, importTable, logicalType, parseColumnList, parseDdl, parseImport } from './importer.ts';
+import { LINEAGE_DIAGRAM, layoutLineage, lineageChain, lineageEdges, lineageLevels, lineageTables } from './lineage.ts';
+import { loadSql } from './sqlgen.ts';
+import { createContext, moveColumns } from './tables.ts';
+import { csvToGrid, defaultGridHeader, gridToCsv, pasteIntoGrid, testDataSql } from './testdata.ts';
+import { defaultModel } from './testing.ts';
+import type { Model } from './types.ts';
+import { validateModel } from './validate.ts';
+import { serializeModel } from './yamlio.ts';
+
+function exampleModel(): Model {
+  const files = serializeModel(defaultModel());
+  return createExampleModel({ tableTypes: files['standards/table-types.yaml'], glossary: files['glossary/glossary.yaml'] });
+}
+
+describe('data lineage', () => {
+  const model = exampleModel();
+  const withExternal = { ...model, mappings: [...model.mappings, { ...model.mappings[0], uid: 'x', id: 'STG_LOAD', target: 'STG_CUST', sources: [{ table: 'CRM.CUSTOMERS' }, { table: 'STG_CUST' }] }] };
+
+  it('derives edges, levels and chains from the mappings', () => {
+    expect(lineageEdges(model).map((e) => `${e.from} → ${e.to} (${e.mapping.id})`)).toEqual([
+      'STG_CUST → CUST (CORE_CUST_MERGE)',
+      'REF_CNTRY → CUST (CORE_CUST_MERGE)',
+      'CUST → CUST_H (HIST_CUST_H_SCD2)',
+      'CUST → D_CUST (MART_D_CUST_SCD2)',
+      'REF_CNTRY → D_CUST (MART_D_CUST_SCD2)',
+      'REF_CUST_SGMT → D_CUST (MART_D_CUST_SCD2)',
+    ]);
+    const { tables, external } = lineageTables(withExternal);
+    expect(tables.map((t) => t.code).sort()).toEqual(['CRM.CUSTOMERS', 'CUST', 'CUST_H', 'D_CUST', 'REF_CNTRY', 'REF_CUST_SGMT', 'STG_CUST']);
+    expect([...external]).toEqual(['CRM.CUSTOMERS']);
+    const levels = lineageLevels(tables.map((t) => t.code), lineageEdges(withExternal));
+    expect(Object.fromEntries(levels)).toMatchObject({ 'CRM.CUSTOMERS': 0, STG_CUST: 1, REF_CNTRY: 0, CUST: 2, CUST_H: 3, D_CUST: 3 });
+    const chain = lineageChain('CUST', lineageEdges(withExternal));
+    expect([...chain.upstream].sort()).toEqual(['CRM.CUSTOMERS', 'REF_CNTRY', 'STG_CUST']);
+    expect([...chain.downstream].sort()).toEqual(['CUST_H', 'D_CUST']);
+    // A cycle of mappings does not hang.
+    const cycle = [...lineageEdges(model), { from: 'D_CUST', to: 'STG_CUST', mapping: model.mappings[0] }];
+    expect(lineageLevels(['CUST'], cycle).size).toBeGreaterThan(0);
+    expect(lineageChain('CUST', cycle).upstream.has('D_CUST')).toBe(true);
+  });
+
+  it('lays tables out from left to right and keeps stored positions', () => {
+    const { tables } = lineageTables(model);
+    const pos = layoutLineage(model, tables, undefined, 'none');
+    expect(pos.get('STG_CUST')!.x).toBeLessThan(pos.get('CUST')!.x);
+    expect(pos.get('CUST')!.x).toBeLessThan(pos.get('D_CUST')!.x);
+    expect(pos.get('D_CUST')!.x).toBe(pos.get('CUST_H')!.x);
+    expect(pos.get('D_CUST')!.y).not.toBe(pos.get('CUST_H')!.y);
+    expect(layoutLineage(model, tables, [{ table: 'CUST', x: 7, y: 9 }], 'none').get('CUST')).toEqual({ table: 'CUST', x: 7, y: 9 });
+    expect(LINEAGE_DIAGRAM.startsWith('_')).toBe(true);
+  });
+});
+
+describe('import of tables', () => {
+  const model = exampleModel();
+  const ctx = createContext(model);
+  const ddl = `
+    -- source system
+    CREATE TABLE crm."CUSTOMER_ADDRESS" (
+      ADDRESS_ID NUMBER(10) NOT NULL,
+      customer_id number(19,0) not null,
+      STREET VARCHAR2(100 CHAR) DEFAULT 'n/a, unknown',
+      [Zip Code] char(5),
+      VALID_FROM timestamp with time zone,
+      BALANCE NUMERIC(18, 2) DEFAULT 0 NOT NULL,
+      NOTE CLOB, IS_MAIN BOOLEAN,
+      SHAPE GEOMETRY,
+      CONSTRAINT PK_ADDR PRIMARY KEY (ADDRESS_ID),
+      FOREIGN KEY (customer_id) REFERENCES crm.customer (id)
+    );
+    create or replace table if not exists t2 (id int primary key, name string);`;
+
+  it('parses CREATE TABLE statements', () => {
+    const [address, t2] = parseDdl(ddl);
+    expect(address.name).toBe('CUSTOMER_ADDRESS');
+    expect(address.columns.map((c) => `${c.name}|${c.type}|${c.nullable ? 'null' : 'not null'}${c.pk ? '|pk' : ''}`)).toEqual([
+      'ADDRESS_ID|NUMBER(10)|not null|pk',
+      'customer_id|number(19,0)|not null',
+      'STREET|VARCHAR2(100 CHAR)|null',
+      'Zip Code|char(5)|null',
+      'VALID_FROM|timestamp with time zone|null',
+      'BALANCE|NUMERIC(18, 2)|not null',
+      'NOTE|CLOB|null',
+      'IS_MAIN|BOOLEAN|null',
+      'SHAPE|GEOMETRY|null',
+    ]);
+    expect(t2).toEqual({ name: 't2', columns: [{ name: 'id', type: 'int', nullable: false, pk: true }, { name: 'name', type: 'string', nullable: true, pk: false }] });
+    expect(parseDdl('SELECT 1')).toEqual([]);
+  });
+
+  it('translates physical types to logical ones', () => {
+    const types = ['VARCHAR2(100 CHAR)', 'nvarchar(max)', 'char', 'NUMBER(10)', 'number(19,0)', 'NUMBER(38)', 'numeric(18, 2)', 'NUMBER', 'int', 'double precision', 'timestamp with time zone', 'DATETIME2', 'bit', 'STRING', 'geometry'];
+    expect(types.map(logicalType)).toEqual(['string(100)', 'text', 'string(1)', 'bigint', 'bigint', 'decimal(38,0)', 'decimal(18,2)', 'decimal(38,10)', 'integer', 'decimal(38,10)', 'timestamp', 'timestamp', 'boolean', 'text', undefined]);
+    expect(logicalType('number(9)')).toBe('integer');
+    expect(humanizeName('CUSTOMER_ADDRESS')).toBe('Customer Address');
+    expect(humanizeName('zipCode')).toBe('Zip Code');
+  });
+
+  it('builds a staging table that mirrors the source', () => {
+    const { table, unknownTypes } = importTable(parseDdl(ddl)[0], { type: 'stage', areas: ['customer'], keepCodes: true }, ctx);
+    expect(table).toMatchObject({ name: 'Customer Address', code: 'STG_CUSTOMER_ADDRESS', codeLocked: true, areas: ['customer'] });
+    expect(table.columns.map((c) => `${c.code} ${c.type}${c.bk ? ' bk' : ''}`)).toEqual([
+      'ADDRESS_ID bigint bk',
+      'CUSTOMER_ID bigint',
+      'STREET string(100)',
+      'ZIP_CODE string(5)',
+      'VALID_FROM timestamp',
+      'BALANCE decimal(18,2)',
+      'NOTE text',
+      'IS_MAIN boolean',
+      'SHAPE geometry',
+      'LOAD_TS timestamp',
+      'SRC_SYS_CD string(30)',
+      'BATCH_ID bigint',
+    ]);
+    expect(table.columns[0]).toMatchObject({ name: 'Address Id', codeLocked: true, nullable: false, origin: 'user' });
+    expect(unknownTypes).toEqual(['GEOMETRY']);
+  });
+
+  it('generates codes from the glossary when asked, and skips columns the type provides', () => {
+    const parsed = { name: 'customer_account', columns: parseColumnList('Account Number\tvarchar(34)\tN\tČíslo účtu\nOpening Date\tdate\nBATCH_ID\tbigint\n') };
+    const { table } = importTable(parsed, { type: 'domain', keepCodes: false }, ctx);
+    expect(table.code).toBe('CUST_ACC');
+    expect(table.columns.map((c) => c.code)).toEqual(['CUST_ACC_KEY', 'ACC_NUM', 'OPEN_DT', 'SRC_SYS_CD', 'INS_TS', 'UPD_TS', 'BATCH_ID', 'DEL_FLG']);
+    expect(table.columns[1]).toMatchObject({ nullable: false, descriptionCz: 'Číslo účtu' });
+    expect(table.columns[1].codeLocked).toBeUndefined();
+  });
+
+  it('reads a pasted list of columns in several shapes', () => {
+    expect(parseColumnList('Column\tType\nCUST_NUM\tVARCHAR(20)\tNOT NULL\tNumber of the customer\nEMAIL\tVARCHAR(200)\n')).toEqual([
+      { name: 'CUST_NUM', type: 'VARCHAR(20)', nullable: false, pk: false, description: 'Number of the customer' },
+      { name: 'EMAIL', type: 'VARCHAR(200)', nullable: true, pk: false },
+    ]);
+    expect(parseColumnList('ID  NUMBER(10) NOT NULL,\nNAME varchar(50),\nNOTE').map((c) => `${c.name}|${c.type}|${c.nullable}`)).toEqual(['ID|NUMBER(10)|false', 'NAME|varchar(50)|true', 'NOTE|string|true']);
+    expect(parseColumnList('ID;int;PK;Klíč')).toEqual([{ name: 'ID', type: 'int', nullable: false, pk: true, description: 'Klíč' }]);
+    expect(parseImport('A int\nB date', 'My Source').map((t) => `${t.name}:${t.columns.length}`)).toEqual(['My Source:2']);
+    expect(parseImport(ddl, 'x').map((t) => t.name)).toEqual(['CUSTOMER_ADDRESS', 't2']);
+    expect(parseImport('  ', 'x')).toEqual([]);
+  });
+});
+
+describe('follow-up table', () => {
+  const model = exampleModel();
+  const stage = model.tables.find((t) => t.code === 'STG_CUST')!;
+  const acc = model.tables.find((t) => t.code === 'ACC')!;
+
+  it('suggests the next type of the flow', () => {
+    expect(suggestedNextType(stage, model)).toBe('domain');
+    expect(suggestedNextType(acc, model)).toBe('dimension');
+  });
+
+  it('creates the table with a mapping whose SQL can be generated', () => {
+    const { table, mapping } = deriveTable(acc, 'dimension', 'Account', model);
+    expect(table).toMatchObject({ code: 'D_ACC', type: 'dimension', areas: acc.areas, descriptionCz: acc.descriptionCz });
+    expect(table.columns.map((c) => c.code)).toEqual(['ACC_KEY', 'ACC_NUM', 'IBAN', 'OPEN_DT', 'CLOSE_DT', 'BAL_AMT', 'CUST_KEY', 'PROD_KEY', 'ACC_TP_KEY', 'CCY_KEY', 'VALID_FROM_TS', 'VALID_TO_TS', 'CURR_FLG', 'INS_TS', 'BATCH_ID']);
+    expect(table.columns.find((c) => c.code === 'ACC_NUM')).toMatchObject({ bk: true, origin: 'user' });
+    expect(mapping).toMatchObject({ id: 'MART_D_ACC_SCD2', target: 'D_ACC', pattern: 'scd2', sources: [{ table: 'ACC', alias: 'S' }] });
+    expect(mapping.sourceSql).toBe('SELECT\n  S.ACC_NUM,\n  S.IBAN,\n  S.OPEN_DT,\n  S.CLOSE_DT,\n  S.BAL_AMT,\n  S.CUST_KEY,\n  S.PROD_KEY,\n  S.ACC_TP_KEY,\n  S.CCY_KEY\nFROM CORE.ACC S\n');
+    const next = { ...model, tables: [...model.tables, table], mappings: [...model.mappings, mapping] };
+    expect(loadSql(mapping, next).problems).toEqual([]);
+    expect(validateModel(next).filter((i) => i.level === 'error')).toEqual([]);
+  });
+
+  it('carries the source system and renames locked source codes through the glossary', () => {
+    const locked = { ...stage, columns: stage.columns.map((c) => (c.code === 'EMAIL' ? { ...c, name: 'Email Address', code: 'MAIL', codeLocked: true } : c)) };
+    const base = { ...model, tables: model.tables.map((t) => (t === stage ? locked : t)) };
+    const { table, mapping } = deriveTable(locked, 'domain', 'Client', base);
+    expect(table.code).toBe('CLNT');
+    expect(table.columns.map((c) => c.code)).toContain('EMAIL_ADDR');
+    expect(mapping.sourceSql).toContain('  S.MAIL AS EMAIL_ADDR,\n');
+    expect(mapping.sourceSql).toContain('  S.SRC_SYS_CD\nFROM STG.STG_CUST S\n');
+    expect(mapping.columns.at(-1)).toEqual({ target: 'SRC_SYS_CD', expression: 'SRC.SRC_SYS_CD' });
+    // Staging has no business key, so the new table needs one before its merge can be generated.
+    const next = { ...base, tables: [...base.tables, table] };
+    expect(loadSql(mapping, next).problems.map((p) => p.message)).toEqual(['Vzor Merge / SCD1 potřebuje klíč: označte v tabulce CLNT sloupec jako BK a zadejte mu výraz.']);
+    const keyed = { ...table, columns: table.columns.map((c) => (c.code === 'CUST_NUM' ? { ...c, bk: true } : c)) };
+    expect(loadSql(mapping, { ...base, tables: [...base.tables, keyed] }).problems).toEqual([]);
+  });
+});
+
+describe('moving columns', () => {
+  it('moves one or more columns before another one', () => {
+    const cols = ['a', 'b', 'c', 'd', 'e'];
+    expect(moveColumns(cols, [3], 1)).toEqual(['a', 'd', 'b', 'c', 'e']);
+    expect(moveColumns(cols, [0, 1], 5)).toEqual(['c', 'd', 'e', 'a', 'b']);
+    expect(moveColumns(cols, [4, 1], 0)).toEqual(['b', 'e', 'a', 'c', 'd']);
+    expect(moveColumns(cols, [1, 2], 2)).toBe(cols);
+    expect(moveColumns(cols, [], 2)).toBe(cols);
+    expect(moveColumns(cols, [9], 0)).toBe(cols);
+  });
+});
+
+describe('test data grid', () => {
+  const model = exampleModel();
+  const stage = model.tables.find((t) => t.code === 'STG_CUST')!;
+
+  it('converts between CSV and a grid', () => {
+    const grid = csvToGrid('A;B\n1;"x;y"\n2\n');
+    expect(grid).toEqual({ header: ['A', 'B'], rows: [['1', 'x;y'], ['2', '']] });
+    expect(gridToCsv({ header: ['A', 'B'], rows: [['1', 'x,y'], ['', ''], [' pad', 'q"q']] })).toBe('A,B\n1,"x,y"\n" pad","q""q"\n');
+    expect(gridToCsv({ header: [], rows: [] })).toBe('');
+    expect(csvToGrid(gridToCsv(grid))).toEqual(grid);
+    expect(defaultGridHeader(stage, model)).toEqual(['CUST_NUM', 'FRST_NM', 'LAST_NM', 'BIRTH_DT', 'EMAIL', 'CNTRY_CD']);
+  });
+
+  it('pastes spreadsheet cells, adding rows and matching a pasted header', () => {
+    const grid = { header: ['CUST_NUM', 'FRST_NM', 'EMAIL'], rows: [['C1', 'Jan', '']] };
+    expect(pasteIntoGrid(grid, { row: 0, col: 1 }, 'Eva\te@x.cz\textra\nPetr\tp@x.cz\r\n').rows).toEqual([
+      ['C1', 'Eva', 'e@x.cz'],
+      ['', 'Petr', 'p@x.cz'],
+    ]);
+    // A header in the clipboard decides the columns, wherever the paste starts.
+    expect(pasteIntoGrid(grid, { row: 1, col: 2 }, 'email\tcust_num\na@x.cz\tC2\nb@x.cz\tC3').rows).toEqual([
+      ['C1', 'Jan', ''],
+      ['C2', '', 'a@x.cz'],
+      ['C3', '', 'b@x.cz'],
+    ]);
+    expect(pasteIntoGrid(grid, { row: 0, col: 0 }, 'C9,"A, B"').rows[0]).toEqual(['C9', 'A, B', '']);
+    const pasted = pasteIntoGrid({ header: defaultGridHeader(stage, model), rows: [] }, { row: 0, col: 0 }, 'C1\tJan\tNovák\t1980-01-01\t\tCZ');
+    expect(testDataSql(stage, model, gridToCsv(pasted)).problems).toEqual([]);
+  });
+});

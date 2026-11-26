@@ -164,6 +164,11 @@ export function useModelStore() {
 
   const actions = useMemo(
     () => ({
+      /** Adds several tables at once, optionally with mappings that load them (import, follow-up table). */
+      addTables(tables: Table[], mappings: Mapping[] = []) {
+        mutate((m) => ({ ...m, tables: sortTables([...m.tables, ...tables]), mappings: sortMappings([...m.mappings, ...mappings]) }));
+      },
+
       addTable(table: Table) {
         mutate((m) => ({ ...m, tables: sortTables([...m.tables, table]) }));
       },

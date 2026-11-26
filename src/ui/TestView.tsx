@@ -4,7 +4,9 @@ import { sampleCsv, testDataSql } from '../core/testdata.ts';
 import { runModelTest, type QueryResult, type TestStep } from '../core/testrun.ts';
 import type { Model } from '../core/types.ts';
 import { DUCKDB_SOURCE, duckDb, isDuckDbStarted } from './duckdb.ts';
+import { useFlag } from './prefs.ts';
 import { SqlEditor } from './SqlEditor.tsx';
+import { TestDataGrid } from './TestDataGrid.tsx';
 import { modelSqlSchema } from './sqlSchema.ts';
 import type { ModelStore } from './useModelStore.ts';
 
@@ -41,6 +43,7 @@ export function TestView({ model, store, session, onSession }: Props) {
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
   const [dataTable, setDataTable] = useState(model.testData[0]?.table ?? model.tables[0]?.code ?? '');
+  const [rawCsv, setRawCsv] = useFlag('testDataAsCsv');
   const [result, setResult] = useState<{ sql: string; data?: QueryResult; error?: string }>();
   const schema = useMemo(() => modelSqlSchema(model), [model.tables, model.standards, model.manifest]);
 
@@ -199,19 +202,26 @@ export function TestView({ model, store, session, onSession }: Props) {
         <button disabled={!csv} className="danger" onClick={() => store.actions.setTestData(dataTable, '')}>
           Smazat data
         </button>
+        <label className="inline check small" title="Zobrazit a upravovat data jako text CSV místo mřížky">
+          <input type="checkbox" checked={rawCsv} onChange={(e) => setRawCsv(e.target.checked)} /> jako CSV
+        </label>
         <span className="muted small">
           {csv.trim() ? `${csvRows} řádků · ukládá se do testdata/${dataTable}.csv` : 'Tabulka nemá testovací data.'}
         </span>
       </div>
-      <textarea
-        className="csv"
-        rows={Math.min(14, Math.max(5, csv.split('\n').length + 1))}
-        spellCheck={false}
-        disabled={!table}
-        placeholder={'CSV: první řádek kódy sloupců, další řádky hodnoty. Oddělovač čárka nebo středník, prázdná hodnota = NULL.'}
-        value={csv}
-        onChange={(e) => store.actions.setTestData(dataTable, e.target.value)}
-      />
+      {rawCsv || !table ? (
+        <textarea
+          className="csv"
+          rows={Math.min(14, Math.max(5, csv.split('\n').length + 1))}
+          spellCheck={false}
+          disabled={!table}
+          placeholder={'CSV: první řádek kódy sloupců, další řádky hodnoty. Oddělovač čárka nebo středník, prázdná hodnota = NULL.'}
+          value={csv}
+          onChange={(e) => store.actions.setTestData(dataTable, e.target.value)}
+        />
+      ) : (
+        <TestDataGrid key={table.uid} table={table} model={model} csv={csv} onChange={(text) => store.actions.setTestData(table.code, text)} />
+      )}
       {csvCheck && csvCheck.problems.length > 0 && (
         <ul className="issues">
           {csvCheck.problems.map((p, i) => (
@@ -222,7 +232,7 @@ export function TestView({ model, store, session, onSession }: Props) {
         </ul>
       )}
       <p className="muted small">
-        Stačí uvést sloupce, které chcete vyplnit. Časová razítka, ID dávky, platnost a zdrojový systém se doplní samy, surrogate klíč vygeneruje
+        Do mřížky lze vložit buňky zkopírované z Excelu (Ctrl+V), i s řádkem záhlaví. Stačí uvést sloupce, které chcete vyplnit. Časová razítka, ID dávky, platnost a zdrojový systém se doplní samy, surrogate klíč vygeneruje
         databáze. Data patří hlavně do stagingu a číselníků, ostatní tabulky naplní mappingy.
       </p>
 
