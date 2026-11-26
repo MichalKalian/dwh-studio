@@ -3,6 +3,14 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.21.0 – 2026-11-26
+
+- Pořadí plnění: Výstupy → Generované SQL ukazují plán plnění. U každého mappingu je vidět, na které mappingy čeká, a etapa; mappingy stejné etapy na sobě nezávisejí a mohou běžet souběžně.
+- Orchestrace: s vygenerovaným SQL se do `generated/<dialekt>/orchestration/` zapíše `load_plan.json` (pořadí, etapy a závislosti pro libovolný plánovač) a `airflow_dag.py` (hotový DAG pro Airflow, který spouští soubory z `load/` a dosazuje ID dávky a čas načtení).
+- Kontroly kvality dat generované z modelu: unikátní primární klíč, unikátní business klíč (u verzovaných tabulek jedna aktuální verze na klíč) a cizí klíče bez osiřelých řádků. Jsou vidět ve Výstupech → Generované SQL a zapisují se do `generated/<dialekt>/tests/` (soubor na tabulku a `_summary.sql` s jedním řádkem za kontrolu).
+- Záložka Test spouští kontroly kvality po každé dávce (krok „Kvalita dat“ u každé naplněné tabulky) a u porušené kontroly vypíše příklady klíčů.
+- Nová kontrola modelu: mappingy, které na sobě závisejí v kruhu.
+
 ## 0.20.1 – 2026-11-26
 
 - Přehlednější Kontrola: nahoře jsou jen kontroly, které něco našly, seřazené od chyb po doporučení a podle počtu nálezů; počet je hned před názvem kontroly.

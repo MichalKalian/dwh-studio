@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
+import { loadPlan } from '../core/loadplan.ts';
 import { generatedRoot, generatedSqlFiles, syncGeneratedSql } from '../core/outputs.ts';
+import { qualityChecks, qualityScript } from '../core/quality.ts';
 import { PARAM_PLACEHOLDERS, modelDdl, modelLoadSql, type CommentLanguage } from '../core/sqlgen.ts';
-import { SQL_DIALECTS, type Model, type SqlDialect } from '../core/types.ts';
+import { LOAD_PATTERNS, SQL_DIALECTS, type Model, type SqlDialect } from '../core/types.ts';
 import type { ModelStorage } from '../core/yamlio.ts';
 import { usePref } from './prefs.ts';
 import { SqlOutput } from './SqlOutput.tsx';
@@ -34,6 +36,8 @@ export function SqlView({ model, storage }: { model: Model; storage?: ModelStora
     () => modelLoadSql(model, { dialect, params: { batchId: batchId.trim() || undefined, loadTs: loadTs.trim() || undefined } }),
     [model, dialect, batchId, loadTs],
   );
+  const plan = useMemo(() => loadPlan(model), [model]);
+  const quality = useMemo(() => qualityChecks(model, dialect), [model, dialect]);
   const otherDialects = model.mappings.filter((m) => (m.dialect ?? model.manifest.sqlDialect) !== dialect).length;
 
   return (
@@ -86,8 +90,9 @@ export function SqlView({ model, storage }: { model: Model; storage?: ModelStora
         <span className="muted small">
           {storage ? (
             <>
-              Zapíše se do <code>{generatedRoot(dialect)}/ddl</code> a <code>{generatedRoot(dialect)}/load</code>, aby šlo SQL verzovat a revidovat v gitu
-              spolu s modelem. Soubory smazaných tabulek a mappingů se odstraní.
+              Zapíše se do <code>{generatedRoot(dialect)}</code>: <code>ddl</code>, <code>load</code>, kontroly kvality dat v <code>tests</code> a plán plnění
+              s DAGem pro Airflow v <code>orchestration</code>, aby šlo vše verzovat a revidovat v gitu spolu s modelem. Soubory smazaných tabulek a
+              mappingů se odstraní.
             </>
           ) : (
             'Demo model se neukládá; v modelu otevřeném ze složky se SQL zapíše vedle něj.'
@@ -98,6 +103,55 @@ export function SqlView({ model, storage }: { model: Model; storage?: ModelStora
 
       <h3>DDL ({model.tables.length} tabulek)</h3>
       <SqlOutput sql={model.tables.length ? ddl.sql : ''} problems={ddl.problems} dialect={dialect} fileName={`ddl-${dialect}.sql`} empty="Model nemá žádné tabulky." />
+
+      <h3>
+        Pořadí plnění ({plan.steps.length} mappingů v {plan.stages} {plan.stages === 1 ? 'etapě' : 'etapách'})
+      </h3>
+      {plan.steps.length === 0 ? (
+        <p className="muted small">Model nemá žádné mappingy.</p>
+      ) : (
+        <>
+          <p className="muted small">
+            Mapping se spouští až po mappingech, které plní jeho zdroje. Mappingy stejné etapy na sobě nezávisejí a mohou běžet souběžně.
+          </p>
+          {plan.cycles.length > 0 && (
+            <p className="warn-text small">
+              Mappingy na sobě závisejí v kruhu ({plan.cycles.map((c) => `${c.before} ↔ ${c.mapping}`).join(', ')}); pořadí je v těchto místech jen podle
+              vrstev.
+            </p>
+          )}
+          <table className="grid compact load-plan">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Etapa</th>
+                <th>Mapping</th>
+                <th>Cíl</th>
+                <th>Vzor plnění</th>
+                <th>Čeká na</th>
+                <th>Zdroje bez mappingu</th>
+              </tr>
+            </thead>
+            <tbody>
+              {plan.steps.map((s, i) => (
+                <tr key={s.mapping} className={i > 0 && plan.steps[i - 1].stage !== s.stage ? 'stage-start' : ''}>
+                  <td>{s.order}</td>
+                  <td>{s.stage}</td>
+                  <td>
+                    <code>{s.mapping}</code>
+                  </td>
+                  <td>
+                    <code>{s.targetName}</code>
+                  </td>
+                  <td>{LOAD_PATTERNS.find((p) => p.id === s.pattern)?.label ?? s.pattern}</td>
+                  <td>{s.dependsOn.join(', ') || <span className="muted">–</span>}</td>
+                  <td className="muted">{s.externalSources.join(', ')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
 
       <h3>Plnicí SQL ({model.mappings.length} mappingů, v pořadí podle zdrojů)</h3>
       {otherDialects > 0 && (
@@ -112,6 +166,13 @@ export function SqlView({ model, storage }: { model: Model; storage?: ModelStora
         fileName={`load-${dialect}.sql`}
         empty="Model nemá žádné mappingy."
       />
+
+      <h3>Kontroly kvality dat ({quality.length})</h3>
+      <p className="muted small">
+        Vyplývají z modelu: primární a business klíč je unikátní (u verzovaných tabulek má klíč jednu aktuální verzi) a cizí klíč má svůj řádek
+        v nadřízené tabulce. Dotaz vrací řádky, které pravidlo porušují. Stejné kontroly běží po každé dávce v záložce Test.
+      </p>
+      <SqlOutput sql={qualityScript(quality)} problems={[]} dialect={dialect} fileName={`tests-${dialect}.sql`} empty="Model nemá klíče ani vazby, které by šlo kontrolovat." />
     </div>
   );
 }

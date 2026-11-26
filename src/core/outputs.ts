@@ -1,4 +1,6 @@
-import { foreignKeyDdl, loadSql, modelDdl, orderMappings, tableScript, type DdlOptions } from './sqlgen.ts';
+import { airflowDag, loadPlan, loadPlanJson, withoutSteps } from './loadplan.ts';
+import { qualityScript, qualitySummarySql, tableQualityChecks } from './quality.ts';
+import { foreignKeyDdl, loadSql, modelDdl, tableScript, type DdlOptions } from './sqlgen.ts';
 import type { Model, SqlDialect } from './types.ts';
 import { fileNameFor, type FileMap, type ModelStorage } from './yamlio.ts';
 
@@ -9,6 +11,8 @@ import { fileNameFor, type FileMap, type ModelStorage } from './yamlio.ts';
  *   generated/<dialect>/ddl/<TABLE>.sql
  *   generated/<dialect>/ddl/_schemas.sql, _foreign_keys.sql   (by the options)
  *   generated/<dialect>/load/<NN>_<MAPPING>.sql               (NN = load order)
+ *   generated/<dialect>/tests/<TABLE>.sql, _summary.sql       (data quality checks)
+ *   generated/<dialect>/orchestration/load_plan.json, airflow_dag.py
  */
 
 export const GENERATED_DIR = 'generated';
@@ -32,12 +36,24 @@ export function generatedSqlFiles(model: Model, dialect: SqlDialect, options: Dd
     const keys = model.tables.flatMap((t) => foreignKeyDdl(t, model, dialect));
     if (keys.length) files[`${root}/ddl/_foreign_keys.sql`] = `${keys.join('\n\n')}\n`;
   }
-  const ordered = orderMappings(model);
-  const width = String(ordered.length).length;
-  ordered.forEach((m, i) => {
-    const generated = loadSql(m, model, { dialect });
-    if (generated.sql) files[`${root}/load/${String(i + 1).padStart(Math.max(2, width), '0')}_${fileNameFor(m.id, 'sql')}`] = generated.sql;
+  const plan = loadPlan(model);
+  const missing = new Set<string>();
+  for (const step of plan.steps) {
+    const generated = loadSql(model.mappings.find((m) => m.id === step.mapping)!, model, { dialect });
+    if (generated.sql) files[`${root}/load/${step.file}`] = generated.sql;
+    else missing.add(step.mapping);
+  }
+  // The job definitions run only what was written.
+  const runnable = withoutSteps(plan, (s) => missing.has(s.mapping));
+  if (runnable.steps.length) {
+    files[`${root}/orchestration/load_plan.json`] = loadPlanJson(runnable, model, dialect);
+    files[`${root}/orchestration/airflow_dag.py`] = airflowDag(runnable, model, dialect);
+  }
+  const checks = model.tables.map((t) => tableQualityChecks(t, model, dialect));
+  model.tables.forEach((t, i) => {
+    if (checks[i].length) files[`${root}/tests/${fileNameFor(t.code, 'sql')}`] = qualityScript(checks[i]);
   });
+  if (checks.some((c) => c.length)) files[`${root}/tests/_summary.sql`] = qualitySummarySql(checks.flat());
   return files;
 }
 
@@ -54,8 +70,8 @@ export interface GeneratedSync {
 export async function syncGeneratedSql(storage: ModelStorage, dialect: SqlDialect, files: FileMap): Promise<GeneratedSync> {
   const root = generatedRoot(dialect);
   const result: GeneratedSync = { written: [], removed: [], unchanged: 0 };
-  for (const dir of [`${root}/ddl`, `${root}/load`]) {
-    for (const name of await storage.list(dir, /\.sql$/i)) {
+  for (const dir of [`${root}/ddl`, `${root}/load`, `${root}/tests`, `${root}/orchestration`]) {
+    for (const name of await storage.list(dir, /\.(sql|json|py)$/i)) {
       const path = `${dir}/${name}`;
       if (!(path in files)) {
         await storage.remove(path);

@@ -335,7 +335,7 @@ describe('layers are database schemas', () => {
         return { columns: r.columnNames(), rows: r.getRowsJson().map((row) => row.map((v) => (v === null ? null : String(v)))) };
       },
     };
-    const run = async (m: Model) => (await runModelTest(engine, m, { batch: 1, loadTs: "TIMESTAMP '2026-01-01 10:00:00'" })).map((s) => `${s.name}: ${s.ok ? s.rows ?? 'ok' : s.message}`);
+    const run = async (m: Model) => (await runModelTest(engine, m, { batch: 1, loadTs: "TIMESTAMP '2026-01-01 10:00:00'" })).filter((s) => s.kind !== 'quality').map((s) => `${s.name}: ${s.ok ? s.rows ?? 'ok' : s.message}`);
     expect((await run(base)).slice(-1)).toEqual(['MART_D_CUST_SCD2: 3']);
 
     const gold = scheme('medallion');

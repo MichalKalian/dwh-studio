@@ -105,6 +105,12 @@ describe('test run in DuckDB', () => {
       'mapping CORE_CUST_MERGE: 3',
       'mapping HIST_CUST_H_SCD2: 3',
       'mapping MART_D_CUST_SCD2: 3',
+      // Keys and foreign keys of every table that holds rows.
+      'quality CUST: 3',
+      'quality CUST_H: 3',
+      'quality D_CUST: 3',
+      'quality REF_CNTRY: 3',
+      'quality REF_CUST_SGMT: 2',
     ]);
     expect((await engine.query('SELECT CNTRY_CD, CAST(VALID_FROM_DT AS VARCHAR), CAST(VALID_TO_DT AS VARCHAR) FROM REF.REF_CNTRY WHERE CNTRY_KEY = 1')).rows).toEqual([
       ['CZ', '2000-01-01', '9999-12-31'],
@@ -118,14 +124,15 @@ describe('test run in DuckDB', () => {
     // Second batch with a changed surname: staging is reloaded, reference keys stay, history gets a new version.
     model = { ...model, testData: setTestData(model.testData, 'STG_CUST', model.testData.find((d) => d.table === 'STG_CUST')!.csv.replace('Malá', 'Velká')) };
     const second = await runModelTest(engine, model, { batch: 2, loadTs: "TIMESTAMP '2026-01-02 10:00:00'" });
-    expect(summary(second)).toEqual(['data STG_CUST: 3', 'mapping CORE_CUST_MERGE: 3', 'mapping HIST_CUST_H_SCD2: 4', 'mapping MART_D_CUST_SCD2: 4']);
+    expect(summary(second).filter((s) => !s.startsWith('quality'))).toEqual(['data STG_CUST: 3', 'mapping CORE_CUST_MERGE: 3', 'mapping HIST_CUST_H_SCD2: 4', 'mapping MART_D_CUST_SCD2: 4']);
+    expect(summary(second).filter((s) => s.startsWith('quality'))).toEqual(['quality CUST: 3', 'quality CUST_H: 4', 'quality D_CUST: 4', 'quality REF_CNTRY: 3', 'quality REF_CUST_SGMT: 2']);
     expect((await engine.query('SELECT FULL_NM, CNTRY_NM, CURR_FLG FROM MART.D_CUST WHERE CUST_NUM = \'C002\' ORDER BY VALID_FROM_TS')).rows).toEqual([
       ['Eva Malá', 'Slovensko', 'false'],
       ['Eva Velká', 'Slovensko', 'true'],
     ]);
 
     // Batch 1 starts again from an empty database.
-    expect(summary(await runModelTest(engine, model, { batch: 1, loadTs: 'CURRENT_TIMESTAMP' })).slice(-1)).toEqual(['mapping MART_D_CUST_SCD2: 3']);
+    expect(summary(await runModelTest(engine, model, { batch: 1, loadTs: 'CURRENT_TIMESTAMP' })).filter((s) => s.startsWith('mapping')).slice(-1)).toEqual(['mapping MART_D_CUST_SCD2: 3']);
   });
 
   it('reports failing steps and carries on', async () => {

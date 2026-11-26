@@ -25,7 +25,7 @@ export interface TestSession {
 export const EMPTY_TEST_SESSION: TestSession = { batch: 0, steps: [], sql: '', loadTime: 0 };
 
 const MAX_ROWS = 500;
-const KIND_LABEL: Record<TestStep['kind'], string> = { ddl: 'DDL', data: 'Testovací data', mapping: 'Mapping', check: 'Očekávaný výsledek' };
+const KIND_LABEL: Record<TestStep['kind'], string> = { ddl: 'DDL', data: 'Testovací data', mapping: 'Mapping', check: 'Očekávaný výsledek', quality: 'Kvalita dat' };
 
 function sqlTimestamp(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
@@ -155,6 +155,13 @@ export function TestView({ model, store, session, onSession }: Props) {
     })();
   };
   const failed = session.steps.filter((s) => !s.ok).length;
+  // Data quality that holds is one row for all tables; only what is broken gets its own.
+  const shownSteps = useMemo(() => {
+    const passed = session.steps.filter((s) => s.kind === 'quality' && s.ok);
+    if (passed.length < 2) return session.steps;
+    const summary: TestStep = { kind: 'quality', name: `${passed.length} tabulek v pořádku`, ok: true, sql: passed.map((s) => s.sql).join('\n\n') };
+    return session.steps.flatMap((s) => (s === passed[0] ? [summary] : passed.includes(s) ? [] : [s]));
+  }, [session.steps]);
   const foreign = model.manifest.sqlDialect !== 'duckdb' || model.mappings.some((m) => m.dialect && m.dialect !== 'duckdb');
 
   return (
@@ -224,7 +231,7 @@ export function TestView({ model, store, session, onSession }: Props) {
               </tr>
             </thead>
             <tbody>
-              {session.steps.map((s, i) => (
+              {shownSteps.map((s, i) => (
                 <tr key={i} className={s.ok ? '' : 'orphan'}>
                   <td className="center">{s.ok ? '✓' : '✗'}</td>
                   <td>{KIND_LABEL[s.kind]}</td>
@@ -239,7 +246,7 @@ export function TestView({ model, store, session, onSession }: Props) {
                         SQL
                       </button>
                     )}
-                    {s.kind !== 'ddl' && s.ok && (
+                    {s.kind !== 'ddl' && s.ok && s.rows !== undefined && (
                       <button title="Zobrazí obsah tabulky" onClick={() => showTable(s.kind === 'mapping' ? (model.mappings.find((m) => m.id === s.name)?.target ?? '') : s.name)}>
                         Data
                       </button>

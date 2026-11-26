@@ -1712,3 +1712,8 @@ button.active-toggle {
     grid-column: span 6;
   }
 }
+
+/* Load plan */
+table.load-plan tr.stage-start td {
+  border-top: 2px solid var(--border);
+}

@@ -211,7 +211,8 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(app.errors).toEqual([]);
     expect(await app.texts('p.warn-text')).toHaveLength(1);
     expect(steps.filter((s) => s.startsWith('✗'))).toEqual([]);
-    expect(steps).toHaveLength(29);
+    expect(steps).toHaveLength(30);
+    expect(steps).toContain('✓ | Kvalita dat | 19 tabulek v pořádku |  |');
     expect(steps.at(-1)).toBe('✓ | Očekávaný výsledek | D_PROD | 4 |');
     expect(steps).toContain('✓ | Mapping | MART_F_TXN_INC | 10 |');
 
@@ -297,6 +298,12 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     await sleep(900);
     expect((await app.files('repo', 'generated/snowflake/ddl/')).length).toBe(27);
     expect((await app.files('repo', 'generated/snowflake/load/')).length).toBe(15);
+    // The load plan with a job definition and the data quality checks go with the SQL.
+    expect(await app.files('repo', 'generated/snowflake/orchestration/')).toHaveLength(2);
+    expect(await app.file('repo', 'generated/snowflake/orchestration/airflow_dag.py')).toContain('("CORE_ACC_MERGE", "05_CORE_ACC_MERGE.sql", ["CORE_CUST_MERGE", "CORE_PROD_MERGE", "REF_CCY_MERGE", "CORE_BRNCH_MERGE"])');
+    expect(await app.file('repo', 'generated/snowflake/tests/_summary.sql')).toContain("SELECT 'ACC_fk_CUST' AS CHECK_ID");
+    expect((await app.texts('table.load-plan tbody tr')).length).toBe(15);
+    expect((await app.texts('table.load-plan tbody tr'))[4]).toMatch(/^5\s*2\s*CORE_ACC_MERGE\s*CORE\.ACC\s*Merge \/ SCD1\s*CORE_CUST_MERGE, CORE_PROD_MERGE, REF_CCY_MERGE, CORE_BRNCH_MERGE/);
     expect(await app.file('repo', 'generated/snowflake/ddl/PROD.sql')).toContain('PROD_CAT');
     // Descriptions go to the database as comments; the table's own DDL section shows its foreign keys too.
     expect(await app.file('repo', 'generated/snowflake/ddl/PROD.sql')).toContain('COMMENT ON TABLE CORE.PROD IS');

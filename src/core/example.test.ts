@@ -55,7 +55,7 @@ describe('full example model', () => {
       expect(modelDdl(model, d.id, { schemas: true, foreignKeys: true }).problems.filter((p) => p.level === 'error'), d.id).toEqual([]);
       for (const m of model.mappings) expect(loadSql({ ...m, dialect: d.id }, model).problems, `${d.id} ${m.id}`).toEqual([]);
     }
-    expect(Object.keys(generatedSqlFiles(model, 'snowflake')).length).toBe(41);
+    expect(Object.keys(generatedSqlFiles(model, 'snowflake')).length).toBe(63);
     expect(modelDocHtml(model).match(/<section class="table"/g)).toHaveLength(26);
   });
 

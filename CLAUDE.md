@@ -62,7 +62,7 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   (SQL, Test, Dokumentace) a Nastavení (model, glosář, standardy). Přechody dělej přes `go()`, aby fungovalo
   tlačítko Zpět. Nový pohled přidej do `VIEWS` i do `TABS`.
 - **Výstupy mimo model:** dokumentace (`src/core/docs.ts`, HTML a CSV) a vygenerované SQL zapsané do
-  `generated/<dialekt>/` (`src/core/outputs.ts`). Složku `generated/` aplikace jen zapisuje, model z ní nečte.
+  `generated/<dialekt>/` (`src/core/outputs.ts`: `ddl`, `load`, `tests`, `orchestration`). Složku `generated/` aplikace jen zapisuje, model z ní nečte.
 - **Záloha neuložené práce:** dokud má model neuložené změny, ukládá se koncept do localStorage
   (`src/core/draft.ts`, klíč podle názvu složky a modelu). Při otevření se nabídne obnovení, nikdy se
   neaplikuje sám; uložení, znovunačtení a zavření ho mažou.
@@ -98,6 +98,13 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   Testy v `sqlgen.test.ts` spouštějí vygenerované SQL v DuckDB (`@duckdb/node-api`, jen dev závislost),
   `postgres.test.ts` ve skutečném PostgreSQL (`embedded-postgres`, jen dev závislost). SQL pro Oracle,
   MS SQL, Databricks a Snowflake není ověřené spuštěním.
+- **Pořadí plnění a orchestrace** (`src/core/loadplan.ts`): `loadPlan` staví na `orderMappings` a přidává závislosti
+  (`dependsOn` = mappingy plnící zdroje) a etapy (mappingy stejné etapy mohou běžet souběžně). Do
+  `generated/<dialekt>/orchestration/` se zapisuje `load_plan.json` a `airflow_dag.py`. Databricks job se negeneruje:
+  SQL úlohy Databricks neumějí textově dosadit `{{LOAD_TS}}` jako výraz, chtělo by to jiný styl parametrů.
+- **Kontroly kvality dat** (`src/core/quality.ts`): odvozené z modelu (PK, BK, vazby), každá je dotaz vracející
+  porušující klíče. Běží v testu jako krok `quality` (jen u neprázdných tabulek) a zapisují se do
+  `generated/<dialekt>/tests/`. NOT NULL se nekontroluje, to vynucuje DDL.
 - **Testy v prohlížeči** (`e2e/`, `npm run test:e2e`, puppeteer-core nad nainstalovaným Chromem/Edge):
   pouštějí sestavený `dwh-studio.html` z `file://` s falešnou složkou nad localStorage a zablokovanou sítí
   (každý požadavek ven je chyba testu). Bez prohlížeče se přeskočí. Chování UI ověřuj tady, ne ručními skripty.
@@ -136,6 +143,7 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   layers.ts              členění vrstev (STG/CORE/MART, L0/L1/L2, medallion)
   mappings.ts            mappingy: tvorba, výrazy sloupců, zdroje ze SQL, přejmenování
   sqlgen.ts              generování DDL a plnicího SQL pro každý dialekt (sqlgen.test.ts)
+  loadplan.ts, quality.ts  plán plnění (závislosti, etapy, Airflow DAG), kontroly kvality dat z modelu (plan.test.ts)
   testdata.ts            testovací data: CSV → INSERT, vzorek dat, přejmenování
   testrun.ts             běh testu: DDL → testovací data → mappingy (testrun.test.ts)
   yamlio.ts              model ⇄ YAML (jeden soubor na objekt, snake_case klíče), migrace formátu
@@ -199,6 +207,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    testy v PostgreSQL a v prohlížeči
    ✅ 0.19 – stabilní ID tabulek a sloupců v YAML (formát 9)
    ✅ 0.20 – popisy jako komentáře v DDL (`commentDdl`, `tableScript` v `sqlgen.ts`), celý skript tabulky v editoru
+   ✅ 0.21 – plán plnění s etapami a Airflow DAG, kontroly kvality dat z modelu (v testu i v `generated/`)
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

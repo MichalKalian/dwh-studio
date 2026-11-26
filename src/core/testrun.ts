@@ -1,3 +1,4 @@
+import { tableQualityChecks } from './quality.ts';
 import { isDatabaseGenerated, loadSql, modelDdl, orderMappings, qualifiedName } from './sqlgen.ts';
 import { allSchemas, schemaOf } from './layers.ts';
 import { columnRoles } from './tables.ts';
@@ -19,7 +20,7 @@ export interface SqlEngine {
 }
 
 export interface TestStep {
-  kind: 'ddl' | 'data' | 'mapping' | 'check';
+  kind: 'ddl' | 'data' | 'mapping' | 'check' | 'quality';
   /** Table code, mapping id or a title. */
   name: string;
   ok: boolean;
@@ -127,6 +128,30 @@ export async function runModelTest(engine: SqlEngine, model: Model, options: Tes
     } catch (e) {
       add({ kind: 'mapping', name: mapping.id, ok: false, message: errorText(e), sql: generated.sql });
     }
+  }
+
+  // Data quality: keys are unique and foreign keys have their parent rows, one step per table.
+  for (const table of model.tables) {
+    const checks = tableQualityChecks(table, model, dialect);
+    if (checks.length === 0) continue;
+    // Nothing to break in an empty table; its step would only be noise.
+    const rows = await countRows(engine, table, model);
+    if (rows === 0) continue;
+    const broken: string[] = [];
+    let failedSql: string | undefined;
+    for (const check of checks) {
+      try {
+        const found = await engine.query(check.sql);
+        if (found.rows.length === 0) continue;
+        // The last column is the number of rows, the ones before it are the key.
+        const keys = found.rows.slice(0, 3).map((r) => `(${r.slice(0, -1).map((v) => v ?? 'NULL').join(', ')})`);
+        broken.push(`${check.title}: neplatí pro ${found.rows.length} ${found.rows.length === 1 ? 'klíč' : 'klíčů'}, např. ${keys.join(', ')}.`);
+      } catch (e) {
+        broken.push(`${check.title}: ${errorText(e)}`);
+      }
+      failedSql ??= check.sql;
+    }
+    add({ kind: 'quality', name: table.code, ok: broken.length === 0, message: broken.join(' ') || undefined, rows, sql: failedSql ?? checks.map((c) => `${c.sql};`).join('\n\n') });
   }
 
   // Expected results: compare what the mappings produced with what the model says they should.

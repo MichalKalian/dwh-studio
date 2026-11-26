@@ -95,8 +95,8 @@ describe('generated SQL in the model folder', () => {
     const files = generatedSqlFiles(model, 'snowflake');
     const first = await syncGeneratedSql(storage, 'snowflake', files);
     expect(first).toMatchObject({ removed: [], unchanged: 0 });
-    expect(first.written).toHaveLength(16);
-    expect(await syncGeneratedSql(storage, 'snowflake', files)).toEqual({ written: [], removed: [], unchanged: 16 });
+    expect(first.written).toHaveLength(31);
+    expect(await syncGeneratedSql(storage, 'snowflake', files)).toEqual({ written: [], removed: [], unchanged: 31 });
 
     // A note kept by hand next to the generated files and another dialect are left alone.
     storage.files.set('generated/snowflake/README.md', 'notes');
@@ -108,8 +108,16 @@ describe('generated SQL in the model folder', () => {
       'generated/snowflake/load/01_CORE_CUST_MERGE.sql',
       'generated/snowflake/load/02_HIST_CUST_H_SCD2.sql',
       'generated/snowflake/load/03_MART_D_CUST_SCD2.sql',
+      'generated/snowflake/tests/PROD.sql',
     ]);
-    expect(second.written).toEqual(['generated/snowflake/load/01_CORE_CUST_FULL.sql']);
+    // The job definitions follow the mappings; ACC lost its relation to PROD and with it one check.
+    expect(second.written).toEqual([
+      'generated/snowflake/load/01_CORE_CUST_FULL.sql',
+      'generated/snowflake/orchestration/load_plan.json',
+      'generated/snowflake/orchestration/airflow_dag.py',
+      'generated/snowflake/tests/ACC.sql',
+      'generated/snowflake/tests/_summary.sql',
+    ]);
     expect(storage.files.has('generated/snowflake/README.md') && storage.files.get('generated/oracle/ddl/CUST.sql') === 'old').toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 import { GlossaryIndex } from './codegen.ts';
 import { activeScheme, schemeProblems } from './layers.ts';
+import { loadPlan } from './loadplan.ts';
 import { orphanColumns } from './mappings.ts';
 import { loadSql, physicalType } from './sqlgen.ts';
 import { columnRoles, findTableType } from './tables.ts';
@@ -40,6 +41,7 @@ export const CHECKS = [
   { id: 'column_type', level: 'warning', group: 'Sloupce', label: 'Neznámý logický datový typ' },
   { id: 'relation_type', level: 'warning', group: 'Vazby', label: 'Sloupce vazby mají různé datové typy' },
   { id: 'mapping_sql_missing', level: 'warning', group: 'Mappingy', label: 'Mapping nemá Source SQL' },
+  { id: 'mapping_cycle', level: 'warning', group: 'Mappingy', label: 'Mappingy na sobě závisejí v kruhu, pořadí plnění není jednoznačné' },
   { id: 'mapping_load', level: 'warning', group: 'Mappingy', label: 'Plnění nenaplní povinný sloupec nebo má jinou slabinu' },
   { id: 'test_data', level: 'warning', group: 'Testovací data', label: 'Testovací data neodpovídají tabulce' },
 
@@ -193,6 +195,10 @@ export function validateModel(model: Model): Issue[] {
     if (mp.sourceSql.trim()) {
       for (const p of loadSql(mp, model).problems) add(p.level === 'error' ? 'mapping_sql' : 'mapping_load', p.message, at);
     }
+  }
+
+  for (const c of loadPlan(model).cycles) {
+    add('mapping_cycle', `Čte tabulku, kterou plní ${c.mapping}, ale ten se spouští až po něm, protože na sobě mappingy závisejí v kruhu.`, { mapping: c.before });
   }
 
   for (const d of model.testData) {
