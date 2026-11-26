@@ -1,15 +1,30 @@
 import { useMemo, useState } from 'react';
+import { generatedRoot, generatedSqlFiles, syncGeneratedSql } from '../core/outputs.ts';
 import { PARAM_PLACEHOLDERS, modelDdl, modelLoadSql } from '../core/sqlgen.ts';
 import { SQL_DIALECTS, type Model, type SqlDialect } from '../core/types.ts';
+import type { ModelStorage } from '../core/yamlio.ts';
 import { SqlOutput } from './SqlOutput.tsx';
 
 /** Generated SQL of the whole model: DDL of all tables and the load script of all mappings. */
-export function SqlView({ model }: { model: Model }) {
+export function SqlView({ model, storage }: { model: Model; storage?: ModelStorage }) {
   const [dialect, setDialect] = useState<SqlDialect>(model.manifest.sqlDialect);
   const [schemas, setSchemas] = useState(true);
   const [foreignKeys, setForeignKeys] = useState(false);
   const [batchId, setBatchId] = useState('');
   const [loadTs, setLoadTs] = useState('');
+  const [saved, setSaved] = useState<string>();
+  const [saving, setSaving] = useState(false);
+
+  /** Writes one file per table and mapping into the model folder, for versioning in git. */
+  const saveToFolder = () => {
+    if (!storage) return;
+    setSaving(true);
+    setSaved(undefined);
+    syncGeneratedSql(storage, dialect, generatedSqlFiles(model, dialect, { schemas, foreignKeys }))
+      .then((r) => setSaved(`Hotovo: ${r.written.length} souborů zapsáno, ${r.removed.length} odstraněno, ${r.unchanged} beze změny.`))
+      .catch((e: unknown) => setSaved(`Uložení selhalo: ${e instanceof Error ? e.message : String(e)}`))
+      .finally(() => setSaving(false));
+  };
 
   const ddl = useMemo(() => modelDdl(model, dialect, { schemas, foreignKeys }), [model, dialect, schemas, foreignKeys]);
   const load = useMemo(
@@ -51,6 +66,23 @@ export function SqlView({ model }: { model: Model }) {
           Čas načtení
           <input className="param" placeholder={PARAM_PLACEHOLDERS.loadTs} value={loadTs} onChange={(e) => setLoadTs(e.target.value)} />
         </label>
+      </div>
+
+      <div className="panel row">
+        <button disabled={!storage || saving} onClick={saveToFolder} title="Jeden soubor na tabulku (DDL) a na mapping (plnění), se zástupnými symboly parametrů">
+          Uložit SQL do složky modelu
+        </button>
+        <span className="muted small">
+          {storage ? (
+            <>
+              Zapíše se do <code>{generatedRoot(dialect)}/ddl</code> a <code>{generatedRoot(dialect)}/load</code>, aby šlo SQL verzovat a revidovat v gitu
+              spolu s modelem. Soubory smazaných tabulek a mappingů se odstraní.
+            </>
+          ) : (
+            'Demo model se neukládá; v modelu otevřeném ze složky se SQL zapíše vedle něj.'
+          )}
+        </span>
+        {saved && <span className="small">{saved}</span>}
       </div>
 
       <h3>DDL ({model.tables.length} tabulek)</h3>

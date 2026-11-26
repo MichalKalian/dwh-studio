@@ -45,6 +45,11 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
 - **Popisy:** tabulky, sloupce a šablony sloupců mají `description_en` a `description_cz`, nikdy jedno `description`.
 - **Kontroly:** každé pravidlo je v katalogu `CHECKS` ve `validate.ts` (id, úroveň error/warning/info, skupina).
   Nové pravidlo přidej tam; varování a doporučení jde vypnout (`disabled_checks` v manifestu), chyby ne.
+- **Navigace:** horní záložky jsou skupiny (`TABS` v `App.tsx`), pohledy se podzáložkami jsou ve Výstupech
+  (SQL, Test, Dokumentace) a Nastavení (model, glosář, standardy). Přechody dělej přes `go()`, aby fungovalo
+  tlačítko Zpět. Nový pohled přidej do `VIEWS` i do `TABS`.
+- **Výstupy mimo model:** dokumentace (`src/core/docs.ts`, HTML a CSV) a vygenerované SQL zapsané do
+  `generated/<dialekt>/` (`src/core/outputs.ts`). Složku `generated/` aplikace jen zapisuje, model z ní nečte.
 - **Historie změn:** každá změna modelu jde přes `mutate` v `useModelStore.ts`, který ukládá předchozí stav pro
   Zpět/Znovu (rychle po sobě jdoucí změny slučuje do jednoho kroku) a sbírá přejmenování. Model neměň jinak.
 - **Předvolby prohlížeče** (tmavý režim, skrytí standardních sloupců) jsou v localStorage (`src/ui/prefs.ts`),
@@ -90,6 +95,7 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   importer.ts            import tabulek z DDL nebo seznamu sloupců, převod fyzických typů na logické
   derive.ts              navazující tabulka s mappingem (flow.test.ts pokrývá lineage, import, derive, mřížku)
   diff.ts, search.ts     rozdíl textů po řádcích, hledání v modelu (tools.test.ts)
+  docs.ts, outputs.ts    dokumentace modelu (HTML, CSV), vygenerované SQL do složky modelu (outputs.test.ts)
   diagram.ts             rozložení diagramu, rozměry boxů
   layers.ts              členění vrstev (STG/CORE/MART, L0/L1/L2, medallion)
   mappings.ts            mappingy: tvorba, výrazy sloupců, zdroje ze SQL, přejmenování
@@ -114,7 +120,7 @@ rozbije. Používej seznamy objektů. Při změně formátu zvyš `MODEL_FORMAT_
 `migrateManifest` (manifest) nebo `migrateStandards` (standardy).
 
 Bez externích UI knihoven kromě CodeMirroru 6 pro editor SQL (`src/ui/SqlEditor.tsx`): diagram je vlastní SVG,
-styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~970 kB, z toho CodeMirror asi 400 kB).
+styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~985 kB, z toho CodeMirror asi 400 kB).
 
 ## Příkazy
 ```bash
@@ -142,6 +148,8 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.12 – Zpět/Znovu, přehled neuložených změn, hledání (Ctrl+K), přepis Source SQL po přejmenování
    ✅ 0.13 – datová linie, import tabulek z DDL, navazující tabulka s mappingem, hromadné úpravy sloupců,
    testovací data v mřížce
+   ✅ 0.14 – méně záložek, Zpět/Vpřed mezi pohledy, editor tabulky po sekcích, výběr více tabulek a hledání
+   v diagramu, dokumentace modelu, uložení vygenerovaného SQL do složky modelu
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: import glosáře z CSV/Excelu, napojení na vzdálené repo přes API.

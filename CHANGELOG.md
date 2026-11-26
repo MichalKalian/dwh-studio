@@ -3,6 +3,15 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.14.0 – 2026-11-26
+
+- Méně záložek: SQL, Test a nová Dokumentace jsou pod záložkou Výstupy; Nastavení modelu, Glosář a Standardy pod záložkou Nastavení.
+- Tlačítka Zpět a Vpřed mezi pohledy (←, →, Alt+šipky): po prokliku do tabulky nebo mappingu se vrátíte tam, odkud jste přišli.
+- Editor tabulky je rozdělený na sekce Sloupce, Vazby, Mappingy, DDL a Kontrola; otevřená sekce se pamatuje.
+- Diagram: výběr více tabulek (Shift+klik nebo Shift+tažení) a jejich společný přesun, pole „Najít tabulku“ s vystředěním a značka u tabulek s chybou nebo varováním.
+- Dokumentace modelu: datový slovník jako jeden soubor HTML (tabulky po vrstvách, sloupce, popisy, vazby, plnění) a seznamy sloupců a tabulek v CSV pro Excel.
+- Uložení vygenerovaného SQL do složky modelu: jeden soubor na tabulku a na mapping v `generated/<dialekt>/`, aby šlo SQL verzovat v gitu.
+
 ## 0.13.0 – 2026-11-26
 
 - Datová linie: nový pohled v diagramu ukazuje, ze kterých tabulek se která plní. Šipky jsou mappingy, klik na tabulku zvýrazní celý její tok od zdrojů po cíle, klik na název mappingu ho otevře.

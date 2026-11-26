@@ -1308,3 +1308,95 @@ button.grow {
 .data-grid tr.new-row td input::placeholder {
   color: var(--null);
 }
+
+/* Navigation: back/forward and sub-tabs */
+.nav-buttons {
+  display: inline-flex;
+  gap: 2px;
+}
+.nav-buttons button {
+  padding: 5px 8px;
+}
+.subtabs {
+  display: flex;
+  gap: 2px;
+  padding: 6px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.subtabs button {
+  border: 0;
+  background: none;
+  border-radius: 6px;
+  padding: 4px 10px;
+  color: var(--muted);
+}
+.subtabs button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.doc-preview {
+  width: 100%;
+  height: calc(100vh - 290px);
+  min-height: 360px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+/* Sections of the table editor */
+.sections {
+  display: flex;
+  gap: 2px;
+  margin: 18px 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+.sections button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  background: none;
+  padding: 6px 12px;
+  color: var(--muted);
+}
+.sections button.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+.sections button.has-error {
+  color: var(--err);
+}
+.hidden-title {
+  visibility: hidden;
+  margin: 0;
+  height: 0;
+}
+.mappings-row {
+  margin-bottom: 4px;
+}
+
+/* Diagram: selection rectangle, markers of findings, search */
+.d-marquee {
+  fill: var(--accent);
+  fill-opacity: 0.08;
+  stroke: var(--accent);
+  stroke-dasharray: 4 3;
+}
+.d-marker circle {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.d-marker.error circle {
+  fill: var(--err);
+}
+.d-marker.warning circle {
+  fill: var(--warn);
+}
+.d-marker text {
+  fill: var(--surface);
+}
+.diagram-toolbar .find-table {
+  width: 150px;
+}

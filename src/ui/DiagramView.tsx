@@ -25,6 +25,7 @@ import { modelLayers, tableLayer } from '../core/layers.ts';
 import { EXTERNAL_UID, LINEAGE_DIAGRAM, layoutLineage, lineageChain, lineageEdges, lineageTables } from '../core/lineage.ts';
 import { findTableType } from '../core/tables.ts';
 import type { Area, DiagramNode, Model, Table } from '../core/types.ts';
+import type { Issue } from '../core/validate.ts';
 import { useFlag, withLightTheme } from './prefs.ts';
 import type { ModelStore } from './useModelStore.ts';
 
@@ -41,14 +42,17 @@ interface Props {
   store: ModelStore;
   onOpenTable: (uid?: string) => void;
   onOpenMapping: (uid?: string) => void;
+  /** Findings of the model checks; tables with errors or warnings are marked. */
+  issues: Issue[];
 }
 
 type Drag =
   | { kind: 'pan'; startX: number; startY: number; view: View }
   | { kind: 'node'; startX: number; startY: number; node: DiagramNode; moved: boolean }
-  | { kind: 'group'; keys: string[]; startX: number; startY: number; moved: boolean };
+  | { kind: 'group'; keys: string[]; startX: number; startY: number; moved: boolean }
+  | { kind: 'marquee'; startX: number; startY: number };
 
-export function DiagramView({ model, store, onOpenTable, onOpenMapping }: Props) {
+export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }: Props) {
   const [diagramId, setDiagramId] = useState<string>(ALL_DIAGRAM);
   const [columnDisplay, setColumnDisplay] = useState<ColumnDisplay>('all');
   const [hideStandard, setHideStandard] = useFlag('hideStandardColumns');
@@ -59,6 +63,11 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping }: Props)
   const [view, setView] = useState<View>({ x: 40, y: 40, k: 1 });
   const [selected, setSelected] = useState<string>();
   const [dragPos, setDragPos] = useState<DiagramNode>();
+  /** Boxes selected together (Shift+click, Shift+drag); dragging one of them moves them all. */
+  const [multi, setMulti] = useState<Set<string>>(new Set());
+  /** Selection rectangle being drawn, in canvas pixels. */
+  const [marquee, setMarquee] = useState<{ x1: number; y1: number; x2: number; y2: number }>();
+  const [find, setFind] = useState('');
   /** A whole area being dragged by its title: its tables and the offset so far. */
   const [groupDrag, setGroupDrag] = useState<{ keys: string[]; dx: number; dy: number }>();
   const byAreas = diagramId === AREAS_DIAGRAM;
@@ -88,6 +97,16 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping }: Props)
     }
     return p;
   }, [model, tables, stored, display, dragPos, groupDrag, byAreas, shortcuts, lineage]);
+  /** Worst finding of the checks per table (errors and warnings only), for the marker on its box. */
+  const markers = useMemo(() => {
+    const result = new Map<string, { level: 'error' | 'warning'; text: string }>();
+    for (const i of issues) {
+      if (!i.table || i.level === 'info') continue;
+      const m = result.get(i.table);
+      result.set(i.table, { level: m?.level === 'error' ? 'error' : i.level, text: `${m ? `${m.text}\n` : ''}${i.message}` });
+    }
+    return result;
+  }, [issues]);
   /** Lineage edges between the shown tables, and the tables on the flow through the selected one. */
   const flow = useMemo(() => {
     if (!lineage) return { edges: [], focus: undefined };
@@ -159,13 +178,39 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping }: Props)
     if (e.button !== 0) return;
     e.stopPropagation();
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
-    if (key) {
+    if (key && e.shiftKey) {
+      // Shift+click adds the box to the selection or takes it out.
+      const next = new Set(multi.size ? multi : selected ? [selected] : []);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      setMulti(next);
+      setSelected(key);
+    } else if (key && multi.size > 1 && multi.has(key)) {
+      drag.current = { kind: 'group', keys: [...multi], startX: e.clientX, startY: e.clientY, moved: false };
+    } else if (key) {
+      setMulti(new Set());
       setSelected(key);
       drag.current = { kind: 'node', startX: e.clientX, startY: e.clientY, node: positions.get(key)!, moved: false };
+    } else if (e.shiftKey) {
+      drag.current = { kind: 'marquee', startX: e.clientX, startY: e.clientY };
     } else {
+      setMulti(new Set());
       setSelected(undefined);
       drag.current = { kind: 'pan', startX: e.clientX, startY: e.clientY, view };
     }
+  };
+
+  /** Centres the view on a table and selects it. */
+  const focusOn = (code: string) => {
+    const box = boxes.find((b) => b.table.code.toUpperCase() === code.trim().toUpperCase());
+    const p = box && positions.get(box.key);
+    const el = container.current;
+    if (!box || !p || !el) return false;
+    const k = Math.max(view.k, 0.9);
+    setView({ k, x: el.clientWidth / 2 - (p.x + BOX_WIDTH / 2) * k, y: el.clientHeight / 2 - (p.y + boxHeight(box.table, display) / 2) * k });
+    setMulti(new Set());
+    setSelected(box.key);
+    return true;
   };
 
   /** Dragging an area by its title moves all its tables. */
@@ -182,7 +227,10 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping }: Props)
     if (!d) return;
     const dx = e.clientX - d.startX;
     const dy = e.clientY - d.startY;
-    if (d.kind === 'pan') {
+    if (d.kind === 'marquee') {
+      const rect = container.current!.getBoundingClientRect();
+      setMarquee({ x1: d.startX - rect.left, y1: d.startY - rect.top, x2: e.clientX - rect.left, y2: e.clientY - rect.top });
+    } else if (d.kind === 'pan') {
       setView({ ...d.view, x: d.view.x + dx, y: d.view.y + dy });
     } else if (d.kind === 'group') {
       if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true;
@@ -199,6 +247,20 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping }: Props)
     if (d?.kind === 'node' && d.moved && dragPos) persist(dragPos);
     // `positions` already contain the offset of the dragged area.
     if (d?.kind === 'group' && d.moved && groupDrag) persist();
+    if (d?.kind === 'marquee' && marquee) {
+      // Boxes touched by the rectangle, compared in canvas pixels.
+      const [left, right] = [Math.min(marquee.x1, marquee.x2), Math.max(marquee.x1, marquee.x2)];
+      const [top, bottom] = [Math.min(marquee.y1, marquee.y2), Math.max(marquee.y1, marquee.y2)];
+      const hit = boxes.filter((b) => {
+        const p = positions.get(b.key)!;
+        const x = p.x * view.k + view.x;
+        const y = p.y * view.k + view.y;
+        return x < right && x + BOX_WIDTH * view.k > left && y < bottom && y + boxHeight(b.table, display) * view.k > top;
+      });
+      setMulti(new Set(hit.map((b) => b.key)));
+      setSelected(hit[0]?.key);
+    }
+    setMarquee(undefined);
     setDragPos(undefined);
     setGroupDrag(undefined);
   };
@@ -309,6 +371,31 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping }: Props)
             navázané tabulky z jiných oblastí
           </label>
         )}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (focusOn(find)) setFind('');
+          }}
+        >
+          <input
+            className="find-table"
+            list="diagram-tables"
+            placeholder="Najít tabulku…"
+            title="Vyberte nebo napište kód tabulky; diagram se na ni vystředí"
+            value={find}
+            onChange={(e) => {
+              setFind(e.target.value);
+              // Picking from the list jumps right away.
+              if (boxes.some((b) => b.table.code === e.target.value) && focusOn(e.target.value)) setFind('');
+            }}
+          />
+          <datalist id="diagram-tables">
+            {[...new Set(boxes.map((b) => b.table.code))].sort().map((code) => (
+              <option key={code} value={code} />
+            ))}
+          </datalist>
+        </form>
+        {multi.size > 1 && <span className="small muted">vybráno {multi.size}</span>}
         <div className="spacer" />
         <button onClick={() => zoomBy(1 / 1.2)} title="Oddálit">
           −
@@ -453,13 +540,24 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping }: Props)
                   dim={!!flow.focus && !flow.focus.has(t.code)}
                   note={box.area ? `Zástupce; hlavní oblast: ${mainArea(t, model)?.name ?? ''}` : !external.has(t.code) ? undefined : lineage ? 'Zdroj mimo model' : 'Tabulka z jiné oblasti'}
                   otherAreas={byAreas && !shortcuts ? otherAreas(t, model) : undefined}
-                  selected={selected === box.key}
+                  selected={selected === box.key || multi.has(box.key)}
+                  marker={markers.get(t.code)}
                   onPointerDown={(e) => onPointerDown(e, box.key)}
                   onOpen={() => !t.uid?.startsWith(EXTERNAL_UID) && onOpenTable(t.uid)}
                 />
               );
             })}
           </g>
+          {marquee && (
+            <rect
+              className="d-marquee"
+              x={Math.min(marquee.x1, marquee.x2)}
+              y={Math.min(marquee.y1, marquee.y2)}
+              width={Math.abs(marquee.x2 - marquee.x1)}
+              height={Math.abs(marquee.y2 - marquee.y1)}
+              pointerEvents="none"
+            />
+          )}
         </svg>
         <div className="legend">
           {usedTypes.map((tt) => (
@@ -475,7 +573,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping }: Props)
             historizace
           </div>
           {lineage && <div className="muted small">Šipka = mapping (zdroj → cíl). Klik na tabulku zvýrazní její tok.</div>}
-          <div className="muted small">Dvojklik otevře tabulku</div>
+          <div className="muted small">Dvojklik otevře tabulku · Shift+klik nebo Shift+tažení vybere více</div>
         </div>
       </div>
     </div>
@@ -554,6 +652,8 @@ function TableBox(props: {
   external: boolean;
   /** Fades the box out (it is not on the highlighted flow). */
   dim?: boolean;
+  /** Errors or warnings of the model checks for this table. */
+  marker?: { level: 'error' | 'warning'; text: string };
   /** Why the box is drawn as external (shown in its tooltip). */
   note?: string;
   /** Areas the table also belongs to besides the one it is drawn in (diagram by areas). */
@@ -615,6 +715,15 @@ function TableBox(props: {
           </g>
         );
       })}
+      {props.marker && (
+        <g className={`d-marker ${props.marker.level}`}>
+          <title>{props.marker.text}</title>
+          <circle cx={0} cy={0} r={9} />
+          <text x={0} y={4} fontSize={12} fontWeight={700} textAnchor="middle">
+            !
+          </text>
+        </g>
+      )}
       {(props.otherAreas ?? []).map((a, i) => (
         <circle key={a.id} cx={BOX_WIDTH - 9 - i * 13} cy={-8} r={4.5} fill={a.color ?? '#64748b'} className="d-area-dot">
           <title>{`Patří také do oblasti ${a.name}`}</title>

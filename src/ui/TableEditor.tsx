@@ -13,7 +13,7 @@ import { createMapping } from '../core/mappings.ts';
 import { qualifiedName, tableDdl } from '../core/sqlgen.ts';
 import type { Cardinality, Column, Model, Relation, Table } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
-import { useFlag } from './prefs.ts';
+import { useFlag, usePref } from './prefs.ts';
 import { SqlOutput } from './SqlOutput.tsx';
 import { UnknownWords } from './UnknownWords.tsx';
 import type { ModelStore } from './useModelStore.ts';
@@ -38,7 +38,9 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
   const type = findTableType(model.standards, table.type);
   const source = table.historizes ? model.tables.find((t) => t.code === table.historizes) : undefined;
   const [newColumn, setNewColumn] = useState('');
-  const [showDdl, setShowDdl] = useState(false);
+  /** Section of the editor that is open; remembered across tables. */
+  const [section, setSection] = usePref('tableSection', 'columns');
+  const showDdl = section === 'ddl';
   const main = mainArea(table, model);
   const [hideStandard, setHideStandard] = useFlag('hideStandardColumns');
   const ddl = useMemo(() => (showDdl ? tableDdl(table, model, model.manifest.sqlDialect) : undefined), [showDdl, table, model]);
@@ -250,8 +252,26 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
         </div>
       )}
 
+      <nav className="sections">
+        {(
+          [
+            ['columns', `Sloupce (${table.columns.length})`],
+            ['relations', `Vazby (${table.relations.length})`],
+            ['mappings', `Mappingy (${model.mappings.filter((m) => m.target === table.code).length})`],
+            ['ddl', 'DDL'],
+            ['checks', `Kontrola (${issues.length})`],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} className={`${section === id ? 'active' : ''} ${id === 'checks' && issues.some((i) => i.level === 'error') ? 'has-error' : ''}`} onClick={() => setSection(id)}>
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      {section === 'columns' && (
+        <>
       <div className="row spread">
-        <h3>Sloupce</h3>
+        <h3 className="hidden-title">Sloupce</h3>
         <label className="inline check small" title="Skryje sloupce, které tabulce dává její typ (klíč, auditní sloupce). Platí i pro diagram a mappingy.">
           <input type="checkbox" checked={hideStandard} onChange={(e) => setHideStandard(e.target.checked)} /> Skrýt standardní sloupce
           {hideStandard && <span className="muted"> ({table.columns.filter((c) => c.origin === 'standard').length} skryto)</span>}
@@ -442,11 +462,14 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
         </button>
       </form>
       {newColumn.trim() && <UnknownWords words={ctx.glossary.generate(newColumn, ctx.naming).unknownWords} model={model} store={store} />}
+        </>
+      )}
 
-      <Relations table={table} model={model} commit={commit} onSelect={onSelect} />
+      {section === 'relations' && <Relations table={table} model={model} commit={commit} onSelect={onSelect} />}
 
-      <h3>Mappingy</h3>
-      <div className="row">
+      {section === 'mappings' && (
+        <>
+      <div className="row mappings-row">
         {model.mappings
           .filter((m) => m.target === table.code)
           .map((m) => (
@@ -505,22 +528,18 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
         </button>
         {nextTaken && <span className="warn-text small">Tabulka {nextPreview?.table.code} už existuje.</span>}
       </form>
+        </>
+      )}
 
-      <h3>
-        <button className="link plain" onClick={() => setShowDdl(!showDdl)}>
-          {showDdl ? '▾' : '▸'} DDL
-        </button>
-      </h3>
       {ddl && (
         <>
-          <p className="muted small">CREATE TABLE pro výchozí dialekt modelu. DDL celého modelu a jiné dialekty jsou na záložce SQL.</p>
+          <p className="muted small">CREATE TABLE pro výchozí dialekt modelu. DDL celého modelu a jiné dialekty jsou ve Výstupech.</p>
           <SqlOutput sql={ddl.sql} problems={ddl.problems} dialect={model.manifest.sqlDialect} fileName={`${table.code}.sql`} />
         </>
       )}
 
-      {issues.length > 0 && (
-        <>
-          <h3>Kontrola</h3>
+      {section === 'checks' &&
+        (issues.length > 0 ? (
           <ul className="issues">
             {issues.map((i, n) => (
               <li key={n} className={i.level}>
@@ -528,8 +547,9 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
               </li>
             ))}
           </ul>
-        </>
-      )}
+        ) : (
+          <p className="muted">Kontroly u této tabulky nic nenašly.</p>
+        ))}
     </div>
   );
 }
@@ -565,7 +585,6 @@ function Relations({ table, model, commit, onSelect }: { table: Table; model: Mo
 
   return (
     <>
-      <h3>Vazby</h3>
       {table.relations.length > 0 && (
         <table className="grid">
           <thead>

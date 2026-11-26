@@ -37,6 +37,13 @@ export function useFlag(key: string, initial = false): [boolean, (value: boolean
   return [raw === null ? initial : raw === '1', set];
 }
 
+/** A text preference kept in localStorage (e.g. which section of an editor is open). */
+export function usePref(key: string, initial: string): [string, (value: string) => void] {
+  const raw = useSyncExternalStore(subscribe, () => read(key));
+  const set = useCallback((value: string) => write(key, value), [key]);
+  return [raw ?? initial, set];
+}
+
 export type Theme = 'light' | 'dark';
 
 function systemTheme(): Theme {

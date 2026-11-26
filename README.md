@@ -3,7 +3,7 @@
 Webový modelovací nástroj pro datové sklady (podobný PowerDesigneru). Model se ukládá jako YAML soubory
 v git repozitáři, takže každá větev může mít vlastní verzi modelu a změny se slučují přes pull requesty.
 
-## Funkce (verze 0.13)
+## Funkce (verze 0.14)
 
 - **Diagram datového modelu**: tabulky barevně podle typu, sloupce s PK/FK/BK, vazby s kardinalitou
   (crow's foot) a historizace. Diagram pro celý model i pro každou oblast, přetahování, zoom, automatické
@@ -45,6 +45,8 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
 - **Kontrola modelu**: záložka **Kontrola** ukazuje chyby, varování a doporučení podle pravidel: duplicitní
   kódy, slova mimo glosář, neplatné vazby, chybějící popisy, klíče, mappingy a další. Varování a doporučení
   lze vypnout, nastavení se ukládá s modelem.
+- **Dokumentace modelu**: datový slovník jako jeden soubor HTML a seznamy sloupců a tabulek v CSV pro Excel.
+  Vygenerované SQL lze uložit do složky modelu (`generated/<dialekt>/`), jeden soubor na tabulku a mapping.
 - **Tmavý režim** a možnost skrýt standardní sloupce v editoru, diagramu i mappingu.
 - **Zpět a Znovu** (Ctrl+Z, Ctrl+Shift+Z), **hledání v celém modelu** (Ctrl+K) a **přehled neuložených změn**
   s rozdílem po řádcích před uložením.
@@ -95,6 +97,7 @@ diagrams/<id>.yaml             rozmístění tabulek v diagramu (all = celý mod
                                _lineage = datová linie, jinak ID oblasti)
 mappings/<id>.yaml             mapping: cílová tabulka, vzor plnění, zdroje, výrazy sloupců, Source SQL
 testdata/<KÓD>.csv             testovací data tabulky (hlavička = kódy sloupců)
+generated/<dialekt>/ddl, load  vygenerované SQL (volitelně, tlačítkem ve Výstupech); aplikace ho jen zapisuje
 ```
 
 Každý objekt má vlastní soubor, aby byly diffy a merge v gitu malé a čitelné. Ukázkový model je ve složce

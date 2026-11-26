@@ -17,8 +17,9 @@ async function copyText(text: string): Promise<void> {
   }
 }
 
-function download(fileName: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+/** Offers a text as a file to download. */
+export function downloadFile(fileName: string, text: string, type = 'text/plain'): void {
+  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
   const a = document.createElement('a');
   a.href = url;
   a.download = fileName;
@@ -63,7 +64,7 @@ export function SqlOutput({ sql, problems, dialect, fileName, empty }: Props) {
             >
               {copied ? 'Zkopírováno ✓' : 'Kopírovat'}
             </button>
-            <button onClick={() => download(fileName, sql)}>Stáhnout {fileName}</button>
+            <button onClick={() => downloadFile(fileName, sql)}>Stáhnout {fileName}</button>
           </div>
           <SqlEditor value={sql} dialect={dialect} readOnly />
         </>

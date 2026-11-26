@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SearchHit } from '../core/search.ts';
 import { pendingSqlChanges, renameLabel } from '../core/sqlrewrite.ts';
 import { MemoryStorage } from '../storage/memoryStorage.ts';
@@ -7,6 +7,7 @@ import { AreasView } from './AreasView.tsx';
 import { ChecksView } from './ChecksView.tsx';
 import { ChangesDialog, RenamesDialog, SearchPalette } from './Dialogs.tsx';
 import { DiagramView } from './DiagramView.tsx';
+import { DocsView } from './DocsView.tsx';
 import { GlossaryView } from './GlossaryView.tsx';
 import { MappingsView } from './MappingsView.tsx';
 import { SettingsView, StandardsView } from './StandardsView.tsx';
@@ -18,27 +19,67 @@ import { UpdateBanner } from './UpdateBanner.tsx';
 import { useModelStore } from './useModelStore.ts';
 import { Welcome } from './Welcome.tsx';
 
-type View = 'diagram' | 'tables' | 'mappings' | 'sql' | 'test' | 'checks' | 'areas' | 'glossary' | 'standards' | 'settings';
+type View = 'diagram' | 'tables' | 'mappings' | 'sql' | 'test' | 'docs' | 'checks' | 'areas' | 'glossary' | 'standards' | 'settings';
 
+/** Every view with its full name (search, sub-tabs). */
 const VIEWS: { id: View; label: string }[] = [
   { id: 'diagram', label: 'Diagram' },
   { id: 'tables', label: 'Tabulky' },
   { id: 'mappings', label: 'Mappingy' },
-  { id: 'sql', label: 'SQL' },
-  { id: 'test', label: 'Test' },
+  { id: 'sql', label: 'Generované SQL' },
+  { id: 'test', label: 'Test v DuckDB' },
+  { id: 'docs', label: 'Dokumentace' },
   { id: 'checks', label: 'Kontrola' },
   { id: 'areas', label: 'Oblasti' },
+  { id: 'settings', label: 'Nastavení modelu' },
   { id: 'glossary', label: 'Glosář' },
   { id: 'standards', label: 'Standardy' },
-  { id: 'settings', label: 'Nastavení' },
 ];
+
+/** Top-level tabs; a tab with several views shows them as sub-tabs. */
+const TABS: { label: string; views: View[] }[] = [
+  { label: 'Diagram', views: ['diagram'] },
+  { label: 'Tabulky', views: ['tables'] },
+  { label: 'Mappingy', views: ['mappings'] },
+  { label: 'Výstupy', views: ['sql', 'test', 'docs'] },
+  { label: 'Kontrola', views: ['checks'] },
+  { label: 'Oblasti', views: ['areas'] },
+  { label: 'Nastavení', views: ['settings', 'glossary', 'standards'] },
+];
+
+/** Where the user is: the view and what is selected in the two list views. */
+interface Location {
+  view: View;
+  table?: string;
+  mapping?: string;
+}
+
+/** Two locations that look the same on screen are one step of the navigation history. */
+const sameScreen = (a: Location, b: Location) => a.view === b.view && (a.view !== 'tables' || a.table === b.table) && (a.view !== 'mappings' || a.mapping === b.mapping);
+
+const START: { at: Location; back: Location[]; forward: Location[] } = { at: { view: 'diagram' }, back: [], forward: [] };
 
 export function App() {
   const store = useModelStore();
   const { session, model, dirtyFiles, issues, busy } = store;
-  const [view, setView] = useState<View>('diagram');
-  const [selected, setSelected] = useState<string>();
-  const [selectedMapping, setSelectedMapping] = useState<string>();
+  const [nav, setNav] = useState(START);
+  const { view, table: selected, mapping: selectedMapping } = nav.at;
+  /** Moves to another view or selection; what was on screen goes to the history for the Back button. */
+  const go = useCallback((patch: Partial<Location>) => {
+    setNav((n) => {
+      const at = { ...n.at, ...patch };
+      if (sameScreen(at, n.at)) return { ...n, at };
+      return { at, back: [...n.back, n.at].slice(-60), forward: [] };
+    });
+  }, []);
+  const goBack = useCallback(() => setNav((n) => (n.back.length ? { at: n.back[n.back.length - 1], back: n.back.slice(0, -1), forward: [...n.forward, n.at] } : n)), []);
+  const goForward = useCallback(() => setNav((n) => (n.forward.length ? { at: n.forward[n.forward.length - 1], forward: n.forward.slice(0, -1), back: [...n.back, n.at] } : n)), []);
+  const setView = (v: View) => go({ view: v });
+  const setSelected = (uid?: string) => go({ table: uid });
+  const setSelectedMapping = (uid?: string) => go({ mapping: uid });
+  /** The view each tab with sub-tabs was last on. */
+  const [lastView, setLastView] = useState<Partial<Record<string, View>>>({});
+  const tab = TABS.find((t) => t.views.includes(view)) ?? TABS[0];
   const [testSession, setTestSession] = useState(EMPTY_TEST_SESSION);
   const [dialog, setDialog] = useState<'changes' | 'search' | 'renames'>();
   /** Glossary filter set by the search; changing it remounts the glossary view. */
@@ -52,6 +93,12 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && session && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !(e.target as Element | null)?.closest?.('input, textarea, select, .cm-editor')) {
+        e.preventDefault();
+        if (e.key === 'ArrowLeft') goBack();
+        else goForward();
+        return;
+      }
       if (!(e.ctrlKey || e.metaKey) || !session) return;
       const key = e.key.toLowerCase();
       if (key === 's') {
@@ -77,7 +124,7 @@ export function App() {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('beforeunload', onUnload);
     };
-  }, [dirty, store, session]);
+  }, [dirty, store, session, goBack, goForward]);
 
   const counts = countIssues(issues);
   const renames = session?.renames ?? [];
@@ -88,11 +135,9 @@ export function App() {
     if (!model) return;
     if (hit.kind === 'view') setView(hit.target as View);
     else if (hit.kind === 'table' || hit.kind === 'column') {
-      setSelected(model.tables.find((t) => t.code === hit.table)?.uid);
-      setView('tables');
+      go({ table: model.tables.find((t) => t.code === hit.table)?.uid, view: 'tables' });
     } else if (hit.kind === 'mapping') {
-      setSelectedMapping(model.mappings.find((m) => m.id === hit.target)?.uid);
-      setView('mappings');
+      go({ mapping: model.mappings.find((m) => m.id === hit.target)?.uid, view: 'mappings' });
     } else if (hit.kind === 'area') setView('areas');
     else {
       setGlossaryQuery(hit.target ?? '');
@@ -121,15 +166,23 @@ export function App() {
       ) : (
         <>
           <header className="topbar">
+            <span className="nav-buttons">
+              <button disabled={!nav.back.length} onClick={goBack} title="Zpět na předchozí pohled (Alt+←)">
+                ←
+              </button>
+              <button disabled={!nav.forward.length} onClick={goForward} title="Vpřed (Alt+→)">
+                →
+              </button>
+            </span>
             <div className="brand">DWH Studio</div>
             <div className="model-name">
               {model.manifest.name}
               <span className="muted small"> · {session.storage.label}</span>
             </div>
             <nav className="tabs">
-              {VIEWS.map((v) => (
-                <button key={v.id} className={view === v.id ? 'active' : ''} onClick={() => setView(v.id)}>
-                  {v.label}
+              {TABS.map((t) => (
+                <button key={t.label} className={t === tab ? 'active' : ''} onClick={() => t !== tab && setView(lastView[t.label] ?? t.views[0])}>
+                  {t.label}
                 </button>
               ))}
             </nav>
@@ -177,8 +230,7 @@ export function App() {
               onClick={() => {
                 if (!dirty || confirm('Model má neuložené změny. Opravdu zavřít?')) {
                   store.close();
-                  setSelected(undefined);
-                  setSelectedMapping(undefined);
+                  setNav(START);
                   setTestSession(EMPTY_TEST_SESSION);
                 }
               }}
@@ -206,18 +258,33 @@ export function App() {
           )}
           {dialog === 'renames' && <RenamesDialog model={model} renames={renames} onResolve={store.resolveRenames} onClose={() => setDialog(undefined)} />}
           {dialog === 'search' && <SearchPalette model={model} views={VIEWS} onPick={openHit} onClose={() => setDialog(undefined)} />}
+          {tab.views.length > 1 && (
+            <nav className="subtabs">
+              {tab.views.map((v) => (
+                <button
+                  key={v}
+                  className={v === view ? 'active' : ''}
+                  onClick={() => {
+                    setLastView((l) => ({ ...l, [tab.label]: v }));
+                    setView(v);
+                  }}
+                >
+                  {VIEWS.find((x) => x.id === v)?.label}
+                </button>
+              ))}
+            </nav>
+          )}
           <main className="main">
             {view === 'diagram' && (
               <DiagramView
                 model={model}
                 store={store}
+                issues={issues}
                 onOpenTable={(uid) => {
-                  setSelected(uid);
-                  setView('tables');
+                  go({ table: uid, view: 'tables' });
                 }}
                 onOpenMapping={(uid) => {
-                  setSelectedMapping(uid);
-                  setView('mappings');
+                  go({ mapping: uid, view: 'mappings' });
                 }}
               />
             )}
@@ -229,8 +296,7 @@ export function App() {
                 selected={selected}
                 onSelect={setSelected}
                 onOpenMapping={(uid) => {
-                  setSelectedMapping(uid);
-                  setView('mappings');
+                  go({ mapping: uid, view: 'mappings' });
                 }}
               />
             )}
@@ -242,12 +308,12 @@ export function App() {
                 selected={selectedMapping}
                 onSelect={setSelectedMapping}
                 onOpenTable={(uid) => {
-                  setSelected(uid);
-                  setView('tables');
+                  go({ table: uid, view: 'tables' });
                 }}
               />
             )}
-            {view === 'sql' && <SqlView model={model} />}
+            {view === 'sql' && <SqlView model={model} storage={isDemo ? undefined : session.storage} />}
+            {view === 'docs' && <DocsView model={model} />}
             {view === 'test' && <TestView model={model} store={store} session={testSession} onSession={setTestSession} />}
             {view === 'checks' && (
               <ChecksView
@@ -255,12 +321,10 @@ export function App() {
                 store={store}
                 issues={issues}
                 onOpenTable={(code) => {
-                  setSelected(model.tables.find((t) => t.code === code)?.uid);
-                  setView('tables');
+                  go({ table: model.tables.find((t) => t.code === code)?.uid, view: 'tables' });
                 }}
                 onOpenMapping={(id) => {
-                  setSelectedMapping(model.mappings.find((m) => m.id === id)?.uid);
-                  setView('mappings');
+                  go({ mapping: model.mappings.find((m) => m.id === id)?.uid, view: 'mappings' });
                 }}
               />
             )}
@@ -269,8 +333,7 @@ export function App() {
                 model={model}
                 store={store}
                 onOpenTable={(uid) => {
-                  setSelected(uid);
-                  setView('tables');
+                  go({ table: uid, view: 'tables' });
                 }}
               />
             )}
