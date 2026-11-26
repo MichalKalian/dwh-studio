@@ -4,16 +4,16 @@
   --border: #dde1e7;
   --text: #1c2430;
   --muted: #6b7482;
-  --accent: #1d4ed8;
-  --accent-soft: #e8eefc;
+  --accent: #2a528a;
+  --accent-soft: #e9eef5;
   --warn: #b45309;
   --warn-soft: #fef3c7;
   --err: #b91c1c;
   --err-soft: #fee2e2;
   --info: #0e7490;
   --info-soft: #cffafe;
-  --accent-strong: #1e40af;
-  --accent-border: #c7d4f7;
+  --accent-strong: #1f3f6d;
+  --accent-border: #c5d0e0;
   --surface-2: #f9fafb;
   --border-strong: #b7bec9;
   --border-soft: #eef0f3;
@@ -27,7 +27,8 @@
   --d-muted: #8a929e;
   --d-line: #64748b;
   --d-dot: #d5dae1;
-  --d-bk: #16a34a;
+  --d-bk: #4a7c6f;
+  --d-pk: #8a5a1c;
   /* SQL syntax */
   --sql-keyword: #7c1fa2;
   --sql-string: #a31515;
@@ -70,7 +71,8 @@
   --d-muted: #8490a2;
   --d-line: #7d8a9e;
   --d-dot: #263040;
-  --d-bk: #4ade80;
+  --d-bk: #7fb8a8;
+  --d-pk: #d9a45c;
   --sql-keyword: #d19df0;
   --sql-string: #f0a07a;
   --sql-number: #8fd6a8;
@@ -1022,7 +1024,7 @@ button.mini {
   fill: var(--d-muted);
 }
 .d-pk {
-  fill: var(--warn);
+  fill: var(--d-pk);
 }
 .d-fk {
   fill: var(--accent);

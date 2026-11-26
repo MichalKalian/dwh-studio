@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { AREA_COLORS } from '../core/palette.ts';
 import type { Area, Model } from '../core/types.ts';
 import type { ModelStore } from './useModelStore.ts';
 
-const COLORS = ['#2563eb', '#16a34a', '#a855f7', '#ea580c', '#0891b2', '#db2777', '#ca8a04', '#64748b'];
+const COLORS = AREA_COLORS;
 
 function slug(name: string): string {
   return name

@@ -13,6 +13,7 @@ import {
 import { diagramSvg, type SvgDiagram } from './diagramsvg.ts';
 import { modelLayers, schemaOf, tableLayer } from './layers.ts';
 import { lineageEdges } from './lineage.ts';
+import { FALLBACK_COLOR } from './palette.ts';
 import { qualifiedName } from './sqlgen.ts';
 import { findTableType } from './tables.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS, WORK_STATUSES, type Model, type Table, type WorkStatus } from './types.ts';
@@ -29,7 +30,6 @@ const anchor = (code: string) => `t-${slug(code)}`;
 const patternLabel = (id: string) => LOAD_PATTERNS.find((p) => p.id === id)?.label ?? id;
 const statusLabel = (id: WorkStatus) => WORK_STATUSES.find((s) => s.id === id)?.label ?? id;
 const plural = (n: number, one: string, few: string, many: string) => `${n} ${n === 1 ? one : n > 1 && n < 5 ? few : many}`;
-const FALLBACK_COLOR = '#64748b';
 
 /** What the documentation covers. A layer is given by its code in the active layer scheme. */
 export type DocScope = { kind: 'all' } | { kind: 'layer'; code: string } | { kind: 'area'; id: string };
@@ -101,7 +101,7 @@ export function docDiagram(model: Model, scope: DocScope = { kind: 'all' }, colu
 }
 
 const STYLE = `
-  :root { --text: #1c2430; --muted: #6b7482; --border: #dde1e7; --soft: #f6f7f9; --accent: #1d4ed8; --draft: #b45309; }
+  :root { --text: #1c2430; --muted: #6b7482; --border: #dde1e7; --soft: #f6f7f9; --accent: #2a528a; --draft: #8a5a1c; }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; scroll-padding-top: 16px; }
   body { font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--text); margin: 0; background: #fff; }
@@ -110,14 +110,14 @@ const STYLE = `
   aside .brand { font-weight: 700; font-size: 15px; line-height: 1.3; } aside .sub { color: var(--muted); margin-bottom: 14px; }
   aside ul { list-style: none; margin: 0; padding: 0; } aside li { margin: 0; }
   aside a { display: block; padding: 2px 8px; border-radius: 5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  aside a:hover { background: #e8eefc; text-decoration: none; }
+  aside a:hover { background: #e9eef5; text-decoration: none; }
   aside .top > li > a { font-weight: 600; margin-top: 6px; } aside ul ul a { padding-left: 18px; } aside ul ul a span { color: var(--muted); }
   main { padding: 28px 36px 60px; min-width: 0; position: relative; }
   header .eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: 11.5px; font-weight: 700; color: var(--accent); }
   h1 { font-size: 30px; line-height: 1.2; margin: 2px 0 2px; } header .scope { font-size: 18px; color: var(--muted); margin: 0 0 6px; }
   .meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
   .meta li { border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; background: var(--soft); } .meta b { display: block; font-size: 17px; line-height: 1.2; } .meta span { font-size: 11.5px; color: var(--muted); }
-  .banner { margin: 18px 0 0; padding: 10px 14px; border: 1px solid #f3d38a; border-left: 5px solid var(--draft); border-radius: 6px; background: #fef8e7; color: #7a4a05; }
+  .banner { margin: 18px 0 0; padding: 10px 14px; border: 1px solid var(--border); border-left: 4px solid var(--draft); border-radius: 4px; background: var(--soft); }
   h2 { font-size: 21px; margin: 44px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--border); }
   h2 small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; }
   h3 { font-size: 16px; margin: 0 0 6px; } h4 { font-size: 11.5px; margin: 16px 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
@@ -127,20 +127,21 @@ const STYLE = `
   th, td { text-align: left; padding: 5px 9px; border-bottom: 1px solid var(--border); vertical-align: top; }
   th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 2px solid var(--border); white-space: nowrap; }
   tbody tr:nth-child(even) { background: #fafbfc; } tr.std td { color: var(--muted); }
-  td.flag { white-space: nowrap; } td.flag b { display: inline-block; font-size: 10px; padding: 0 5px; border-radius: 4px; margin-right: 3px; color: #fff; }
-  .k-pk { background: #b45309; } .k-bk { background: #16a34a; } .k-fk { background: #1d4ed8; }
+  td.flag { white-space: nowrap; } td.flag b { display: inline-block; font-size: 10px; line-height: 15px; padding: 0 5px; border-radius: 3px; margin-right: 3px; border: 1px solid var(--border); color: var(--muted); background: #fff; }
+  td.flag .k-pk { border-color: var(--text); color: var(--text); }
   td.nn { white-space: nowrap; font-size: 11px; color: var(--muted); } td .cz { color: var(--muted); }
-  .tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; background: #64748b; margin-right: 4px; color: #fff; }
-  .status { display: inline-block; font-size: 11px; padding: 0 8px; border-radius: 10px; border: 1px solid; margin-right: 4px; font-weight: 600; }
-  .status.draft { color: #b45309; background: #fef3c7; } .status.ready { color: #1d4ed8; background: #e8eefc; } .status.approved { color: #15803d; background: #dcfce7; } .status.none { color: var(--muted); background: var(--soft); }
-  .note { margin: 8px 0; padding: 6px 10px; border-left: 3px solid var(--draft); background: #fef8e7; font-size: 13px; }
+  .tag { display: inline-block; font-size: 11.5px; padding: 0 8px; border-radius: 4px; border: 1px solid var(--border); background: var(--soft); margin-right: 4px; white-space: nowrap; }
+  .tag i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+  .status { display: inline-block; font-size: 11.5px; padding: 0 8px; border-radius: 4px; border: 1px solid var(--border); margin-right: 4px; background: #fff; }
+  .status.draft { color: #8a5a1c; border-color: #dcc9a6; } .status.ready { color: #2a528a; border-color: #c5d0e0; } .status.approved { color: #3d6b5f; border-color: #bcd3cc; } .status.none { color: var(--muted); }
+  .note { margin: 8px 0; padding: 6px 10px; border-left: 3px solid var(--draft); background: var(--soft); font-size: 13px; }
   .table { margin: 18px 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: 10px; break-inside: avoid-page; background: #fff; }
   .diagram { margin: 10px 0 6px; border: 1px solid var(--border); border-radius: 10px; background: #f8f9fb; overflow: auto; padding: 8px; }
   .diagram svg { display: block; max-width: 100%; height: auto; margin: 0 auto; } .diagram a:hover { text-decoration: none; opacity: .85; }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--muted); } .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
   pre { background: var(--soft); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; overflow: auto; font-size: 12px; margin: 4px 0 8px; }
   details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
-  body.draft::before { content: 'NÁVRH'; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-30deg); font-size: 22vw; font-weight: 800; letter-spacing: .05em; color: rgba(180, 83, 9, .06); pointer-events: none; z-index: 5; }
+  body.draft::before { content: 'NÁVRH'; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-30deg); font-size: 22vw; font-weight: 800; letter-spacing: .05em; color: rgba(28, 36, 48, .045); pointer-events: none; z-index: 5; }
   @media print, (max-width: 900px) {
     .layout { display: block; } aside { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: 16px 20px; }
     aside .top { columns: 3; } aside .top > li { break-inside: avoid; } main { padding: 20px; }
@@ -167,7 +168,7 @@ function link(code: string, ctx: DocContext): string {
 }
 
 const statusTag = (status: WorkStatus | undefined) => (status ? `<span class="status ${status}">${escapeHtml(statusLabel(status))}</span>` : '');
-const tag = (name: string, color: string | undefined) => `<span class="tag" style="background:${escapeHtml(color ?? FALLBACK_COLOR)}">${escapeHtml(name)}</span>`;
+const tag = (name: string, color: string | undefined) => `<span class="tag"><i style="background:${escapeHtml(color ?? FALLBACK_COLOR)}"></i>${escapeHtml(name)}</span>`;
 
 function descriptionCell(en: string | undefined, cz: string | undefined): string {
   if (en && cz) return `${escapeHtml(en)}<div class="cz">${escapeHtml(cz)}</div>`;

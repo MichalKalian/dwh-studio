@@ -3,6 +3,12 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.23.0 – 2026-11-26
+
+- Střídmější barvy: typy tabulek a oblasti mají tlumenou paletu místo sytých barev, klidnější je i modrá ovládacích prvků a značky klíčů a historizace v diagramu.
+- Dokumentace používá barvu jen jako malou značku: typ, oblast a stav jsou neutrální štítky s barevným čtverečkem, klíče PK/BK/FK nenápadné rámečky, pruh a vodoznak návrhu jsou šedé.
+- Model uložený starší verzí si při otevření vymění původní výchozí barvy typů tabulek a oblastí za tlumené (formát modelu 10). Barvy, které jste si zvolili sami, zůstávají.
+
 ## 0.22.0 – 2026-11-26
 
 - Nová podoba dokumentace modelu: obsah v postranním panelu, souhrn v hlavičce, přehled tabulek u každé vrstvy, tabulky jako karty, barevné značky klíčů, popisy EN a CZ v jednom sloupci a seznam tabulek, které na tabulku odkazují.

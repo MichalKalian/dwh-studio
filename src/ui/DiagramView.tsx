@@ -26,6 +26,7 @@ import {
 } from '../core/diagram.ts';
 import { modelLayers, tableLayer } from '../core/layers.ts';
 import { EXTERNAL_UID, LINEAGE_DIAGRAM, layoutLineage, lineageChain, lineageEdges, lineageTables } from '../core/lineage.ts';
+import { HISTORY_COLOR } from '../core/palette.ts';
 import { findTableType } from '../core/tables.ts';
 import type { Area, DiagramNode, Model, Table } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
@@ -497,8 +498,8 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
               const p = connector(positions.get(source.key)!, source.table, HEADER_HEIGHT / 2, positions.get(box.key)!, t, HEADER_HEIGHT / 2);
               return (
                 <g key={`h-${box.key}`}>
-                  <path d={p.d} fill="none" stroke="#7c3aed" strokeWidth={1.5} strokeDasharray="6 4" />
-                  <text x={p.mx} y={p.my - 6} fontSize={11} fill="#7c3aed" textAnchor="middle">
+                  <path d={p.d} fill="none" stroke={HISTORY_COLOR} strokeWidth={1.5} strokeDasharray="6 4" />
+                  <text x={p.mx} y={p.my - 6} fontSize={11} fill={HISTORY_COLOR} textAnchor="middle">
                     historie
                   </text>
                 </g>
@@ -571,7 +572,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
           ))}
           <div>
             <svg width="26" height="10">
-              <line x1="0" y1="5" x2="26" y2="5" stroke="#7c3aed" strokeWidth="1.5" strokeDasharray="5 3" />
+              <line x1="0" y1="5" x2="26" y2="5" stroke={HISTORY_COLOR} strokeWidth="1.5" strokeDasharray="5 3" />
             </svg>
             historizace
           </div>

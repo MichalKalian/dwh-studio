@@ -1,5 +1,6 @@
 import { parse, stringify } from 'yaml';
 import { addLegacyRoles, ensureIds, splitLegacyDescription } from './tables.ts';
+import { calmColor } from './palette.ts';
 import { MODEL_FORMAT_VERSION } from './types.ts';
 import { DEFAULT_LAYER_SCHEME, DEFAULT_LAYER_SCHEMES } from './layers.ts';
 import { DEFAULT_MAPPING_TEMPLATE, normalizeMapping, renameMappings } from './mappings.ts';
@@ -155,6 +156,7 @@ export function migrateManifest(raw: Partial<ModelManifest>): ModelManifest {
       `Model byl uložen novější verzí DWH Studio (formát ${version}, tato aplikace zná ${MODEL_FORMAT_VERSION}). Aktualizujte aplikaci.`,
     );
   }
+  // v9 → v10: the default colours of table types and areas became muted (migrateStandards, loadModel).
   // v8 → v9: tables and columns carry a stable `id` (normalizeTable, ensureIds in loadModel).
   // v1 → v2: the mappings/ directory was added; nothing to convert.
   // v2 → v3: roles of standard columns were added to the standards, see migrateStandards.
@@ -193,6 +195,10 @@ export function migrateStandards(standards: Standards, fromVersion: number): Sta
     // The schema of a table type became the code of its layer in the active layer scheme.
     result = { ...result, tableTypes: result.tableTypes.map((t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'schema')) as typeof t) };
   }
+  if (fromVersion < 10) {
+    // The former saturated default colours give way to the muted palette.
+    result = { ...result, tableTypes: result.tableTypes.map((t) => (t.color ? { ...t, color: calmColor(t.color) } : t)) };
+  }
   // Also repairs a standards file whose layer schemes were deleted by hand.
   return result.layerSchemes?.length ? result : { ...result, layerSchemes: DEFAULT_LAYER_SCHEMES };
 }
@@ -226,7 +232,9 @@ export async function loadModel(storage: ModelStorage): Promise<{ model: Model; 
   const areas: Area[] = [];
   for (const f of await storage.list(AREAS_DIR)) {
     const text = await readInto(`${AREAS_DIR}/${f}`);
-    if (text) areas.push(fromYaml<Area>(text));
+    if (!text) continue;
+    const area = fromYaml<Area>(text);
+    areas.push((rawManifest.formatVersion ?? 1) < 10 && area.color ? { ...area, color: calmColor(area.color) } : area);
   }
   areas.sort((a, b) => a.name.localeCompare(b.name));
 

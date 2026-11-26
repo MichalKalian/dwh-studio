@@ -32,7 +32,7 @@ table_types:
         description_cz: Identifikátor dávky, která záznam načetla.
   - id: domain
     name: Doménová tabulka
-    color: "#2563eb"
+    color: "#3b5b8c"
     layer: CORE
     description: Aktuální stav doménové entity (zákazník, smlouva, …). Lze k ní vygenerovat historizovanou tabulku.
     historized_type: historized
@@ -89,7 +89,7 @@ table_types:
         description_cz: Příznak smazání ve zdroji (soft delete).
   - id: historized
     name: Historizovaná tabulka (SCD2)
-    color: "#7c3aed"
+    color: "#5d5a8c"
     layer: HIST
     code_suffix: _H
     description: Historie doménové tabulky – každá změna je nový řádek s platností od–do.
@@ -161,7 +161,7 @@ table_types:
         description_cz: Identifikátor dávky, která verzi vložila.
   - id: reference
     name: Číselník
-    color: "#16a34a"
+    color: "#4a7c6f"
     layer: REF
     code_prefix: REF_
     description: Referenční data / číselník s kódem a názvem hodnoty.
@@ -232,7 +232,7 @@ table_types:
         description_cz: Čas poslední změny záznamu.
   - id: dimension
     name: Dimenze
-    color: "#ea580c"
+    color: "#a8773a"
     layer: MART
     code_prefix: D_
     description: Dimenze pro reporting (Kimball), SCD2 přes platnost od–do.
@@ -288,7 +288,7 @@ table_types:
         description_cz: Identifikátor dávky.
   - id: fact
     name: Fakt
-    color: "#dc2626"
+    color: "#9a4f4f"
     layer: MART
     code_prefix: F_
     description: Faktová tabulka s měřitelnými hodnotami a cizími klíči na dimenze.

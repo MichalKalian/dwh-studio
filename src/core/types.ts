@@ -4,7 +4,7 @@
  */
 
 /** Current version of the on-disk model format. Bump when the YAML layout changes and add a migration. */
-export const MODEL_FORMAT_VERSION = 9;
+export const MODEL_FORMAT_VERSION = 10;
 
 export type SqlDialect = 'oracle' | 'mssql' | 'databricks' | 'snowflake' | 'postgres' | 'duckdb';
 

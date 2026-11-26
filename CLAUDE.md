@@ -75,6 +75,9 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   úložištěm nad localStorage; tak se dá ověřit otevření, uložení, obnova konceptu i zápis `generated/`.
 - **Historie změn:** každá změna modelu jde přes `mutate` v `useModelStore.ts`, který ukládá předchozí stav pro
   Zpět/Znovu (rychle po sobě jdoucí změny slučuje do jednoho kroku) a sbírá přejmenování. Model neměň jinak.
+- **Barvy jsou tlumené** (přání Michala: žádné syté „pastelky“, má to působit jako firemní nástroj). Paleta typů tabulek
+  a oblastí je v `src/core/palette.ts` a `src/defaults/table-types.yaml`; `calmColor` při načtení modelu staršího než
+  formát 10 vymění dřívější syté výchozí barvy. Barvu používej střídmě (značka, tenký okraj), ne jako výplň ploch.
 - **Předvolby prohlížeče** (tmavý režim, skrytí standardních sloupců, sbalená karta vlastností tabulky) jsou v localStorage (`src/ui/prefs.ts`),
   ne v modelu. Barvy piš jen přes CSS proměnné ve `styles.css`, jinak se rozbije tmavý režim; diagram je
   barví třídami `d-*` a export do SVG je převádí na atributy.
@@ -210,6 +213,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.20 – popisy jako komentáře v DDL (`commentDdl`, `tableScript` v `sqlgen.ts`), celý skript tabulky v editoru
    ✅ 0.21 – plán plnění s etapami a Airflow DAG, kontroly kvality dat z modelu (v testu i v `generated/`)
    ✅ 0.22 – nová dokumentace: vždy s diagramem, rozsah (model, vrstva, oblast), režim návrhu
+   ✅ 0.23 – tlumená paleta barev v aplikaci i dokumentaci (formát 10)
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

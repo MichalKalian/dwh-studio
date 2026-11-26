@@ -605,8 +605,8 @@ describe('diagram by areas', () => {
   const base = defaultModel();
   const ctx = createContext(base);
   const areas = [
-    { id: 'customer', name: 'Zákazník', color: '#2563eb' },
-    { id: 'account', name: 'Účty', color: '#16a34a' },
+    { id: 'customer', name: 'Zákazník', color: '#3b5b8c' },
+    { id: 'account', name: 'Účty', color: '#4a7c6f' },
   ];
   const cust = createTable('Customer', 'domain', ctx, ['customer', 'account']);
   const stage = createTable('Customer', 'stage', ctx, ['customer']);
@@ -855,6 +855,19 @@ describe('stable ids of tables and columns', () => {
     // Standard columns get the id a newly created table would give them.
     const fresh = createTable('Customer', 'domain', createContext(one));
     expect(table(one, 'CUST').columns.find((c) => c.code === 'CUST_KEY')!.id).toBe(fresh.columns.find((c) => c.code === 'CUST_KEY')!.id);
+  });
+
+  it('replaces the former saturated default colours of a model saved before format 10, and no others', async () => {
+    const files = await saved(createExampleModel(defaults()));
+    files.set('dwh-model.yaml', files.get('dwh-model.yaml')!.replace(/format_version: \d+/, 'format_version: 9'));
+    files.set('standards/table-types.yaml', files.get('standards/table-types.yaml')!.replace('#3b5b8c', '#2563EB').replace('#9a4f4f', '#123456'));
+    files.set('areas/customer.yaml', files.get('areas/customer.yaml')!.replace(/color: .*/, "color: '#16a34a'"));
+    const old = await open(files);
+    const color = (id: string) => old.standards.tableTypes.find((t) => t.id === id)!.color;
+    expect([color('domain'), color('fact'), old.areas.find((a) => a.id === 'customer')!.color]).toEqual(['#3b5b8c', '#123456', '#4a7c6f']);
+    // A model of the current format keeps whatever colour it has.
+    files.set('dwh-model.yaml', files.get('dwh-model.yaml')!.replace(/format_version: \d+/, `format_version: ${MODEL_FORMAT_VERSION}`));
+    expect((await open(files)).areas.find((a) => a.id === 'customer')!.color).toBe('#16a34a');
   });
 
   it('let two folders agree on renamed tables and columns without asking', async () => {

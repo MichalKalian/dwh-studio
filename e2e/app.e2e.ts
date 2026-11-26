@@ -144,7 +144,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     await app.click('Uložit');
     await sleep(800);
     expect(await app.file('repo', 'tables/CUST.yaml')).toBe(example['tables/CUST.yaml']);
-    expect(await app.file('repo', 'dwh-model.yaml')).toContain('format_version: 9');
+    expect(await app.file('repo', 'dwh-model.yaml')).toContain('format_version: 10');
   });
 
   it('opens a model from a folder, saves it, and brings unsaved work back after a reload', async () => {

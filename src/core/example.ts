@@ -39,14 +39,14 @@ export function createExampleModel(defaults: DefaultTexts, scope: 'core' | 'full
   const model = createNewModel('Ukázkový model – banka', defaults);
   model.manifest.description = 'Ukázka DWH Studio: zákazník, účet, produkt, transakce, číselníky, historie a datamart.';
   model.areas = [
-    { id: 'customer', name: 'Zákazník', description: 'Klienti a jejich údaje.', color: '#2563eb' },
-    { id: 'account', name: 'Účty', description: 'Bankovní účty a zůstatky.', color: '#16a34a' },
-    { id: 'reference', name: 'Číselníky', description: 'Referenční data.', color: '#a855f7' },
-    { id: 'reporting', name: 'Reporting', description: 'Datamart pro reporty.', color: '#ea580c' },
+    { id: 'customer', name: 'Zákazník', description: 'Klienti a jejich údaje.', color: '#3b5b8c' },
+    { id: 'account', name: 'Účty', description: 'Bankovní účty a zůstatky.', color: '#4a7c6f' },
+    { id: 'reference', name: 'Číselníky', description: 'Referenční data.', color: '#6d5f96' },
+    { id: 'reporting', name: 'Reporting', description: 'Datamart pro reporty.', color: '#a8773a' },
     ...(full
       ? [
-          { id: 'product', name: 'Produkty', description: 'Produkty banky.', color: '#0891b2' },
-          { id: 'payment', name: 'Platby a karty', description: 'Transakce na účtech a platební karty.', color: '#db2777' },
+          { id: 'product', name: 'Produkty', description: 'Produkty banky.', color: '#3f7d91' },
+          { id: 'payment', name: 'Platby a karty', description: 'Transakce na účtech a platební karty.', color: '#96597a' },
         ]
       : []),
   ];

@@ -14,6 +14,7 @@ import {
   type DiagramBox,
 } from './diagram.ts';
 import { tableLayer } from './layers.ts';
+import { FALLBACK_COLOR, HISTORY_COLOR } from './palette.ts';
 import { findTableType } from './tables.ts';
 import type { DiagramNode, Model, Table } from './types.ts';
 
@@ -38,8 +39,7 @@ export interface SvgOptions {
   href?: (table: Table) => string | undefined;
 }
 
-const FALLBACK_COLOR = '#475569';
-const C = { surface: '#ffffff', border: '#c4cad3', text: '#1c2430', muted: '#8a929e', line: '#64748b', pk: '#b45309', fk: '#1d4ed8', bk: '#16a34a', hist: '#7c3aed' };
+const C = { surface: '#ffffff', border: '#c4cad3', text: '#1c2430', muted: '#8a929e', line: '#64748b', pk: '#8a5a1c', fk: '#2a528a', bk: '#4a7c6f', hist: HISTORY_COLOR };
 const PAD = 24;
 
 const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
