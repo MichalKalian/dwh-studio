@@ -92,13 +92,20 @@ describe('change scripts', () => {
   });
 
   it('treats confirmed renames as renames and suggests the likely ones', () => {
-    // Renamed inside the app: the tables share their uid, the column kept its place.
+    // Renamed inside the app: the tables share their id, and so do the columns.
     const renamed = updateTableHeader(table(v1, 'PROD'), { name: 'Product Catalog' }, ctx);
     const v2 = change({ ...v1, tables: v1.tables.map((t) => (t.code === 'PROD' ? renamed : t)) }, renamed.code, (t) => ({
       ...t,
       columns: t.columns.map((c) => (c.code === 'PROD_NM' ? { ...c, name: 'Product Title', code: 'PROD_TITLE' } : c)),
     }));
-    const suggested = suggestRenames(v1, v2);
+    // Columns paired by id need no confirmation, so they are not among the suggestions.
+    expect(suggestRenames(v1, v2)).toEqual([{ kind: 'table', from: 'PROD', to: 'PROD_CATALOG' }]);
+    expect(migrationSql(v1, v2, 'postgres').sql).toContain('RENAME COLUMN PROD_NM TO PROD_TITLE;');
+
+    // Models without ids (written by hand, say): the renames are suggested and have to be confirmed.
+    const bare = (m: Model): Model => ({ ...m, tables: m.tables.map((t) => ({ ...t, columns: t.columns.map(({ id: _id, ...c }) => c) })) });
+    const [b1, b2] = [bare(v1), bare(v2)];
+    const suggested = suggestRenames(b1, b2);
     expect(suggested).toEqual(
       expect.arrayContaining([
         { kind: 'table', from: 'PROD', to: 'PROD_CATALOG' },
@@ -106,16 +113,16 @@ describe('change scripts', () => {
         { kind: 'column', table: 'PROD_CATALOG', from: 'PROD_NM', to: 'PROD_TITLE' },
       ]),
     );
-    const m = migrationSql(v1, v2, 'postgres', { renames: suggested });
+    const m = migrationSql(b1, b2, 'postgres', { renames: suggested });
     expect(m.sql).toContain('ALTER TABLE CORE.PROD RENAME TO PROD_CATALOG;\nALTER TABLE CORE.PROD_CATALOG RENAME COLUMN PROD_KEY TO PROD_CATALOG_KEY;\nALTER TABLE CORE.PROD_CATALOG RENAME COLUMN PROD_NM TO PROD_TITLE;');
     expect(m.sql).not.toContain('DROP');
     expect(m.sql).not.toContain('ADD COLUMN');
-    expect(migrationSql(v1, v2, 'mssql', { renames: suggested }).sql).toContain("EXEC sp_rename 'CORE.PROD', 'PROD_CATALOG';\nEXEC sp_rename 'CORE.PROD_CATALOG.PROD_KEY', 'PROD_CATALOG_KEY', 'COLUMN';");
+    expect(migrationSql(b1, b2, 'mssql', { renames: suggested }).sql).toContain("EXEC sp_rename 'CORE.PROD', 'PROD_CATALOG';\nEXEC sp_rename 'CORE.PROD_CATALOG.PROD_KEY', 'PROD_CATALOG_KEY', 'COLUMN';");
     // Without the confirmation of the column renames they are a drop and an add.
-    const plain = migrationSql(v1, v2, 'postgres', { renames: suggested.filter((r) => r.kind === 'table') });
+    const plain = migrationSql(b1, b2, 'postgres', { renames: suggested.filter((r) => r.kind === 'table') });
     expect(plain.summary).toEqual(expect.arrayContaining(['PROD_CATALOG: nový sloupec PROD_TITLE string(200)', 'PROD_CATALOG: odebraný sloupec PROD_NM']));
 
-    // Two separately loaded models have no common uids: a similar table is suggested by its columns.
+    // Tables that do not share an id (the table was deleted and created again): a similar one is suggested by its columns.
     const other = { ...v2, tables: v2.tables.map((t, i) => ({ ...t, uid: `o${i}` })) };
     expect(suggestRenames(v1, other).filter((r) => r.kind === 'table')).toEqual([{ kind: 'table', from: 'PROD', to: 'PROD_CATALOG' }]);
   });
@@ -136,8 +143,9 @@ describe('change scripts', () => {
     let v2 = saveTableType(v1, { ...domain, mandatoryColumns: [...domain.mandatoryColumns, { name: 'Record Source', code: 'REC_SRC', type: 'string(50)', nullable: true, position: 'end' }] });
     v2 = change(v2, 'STG_CUST', (t) => ({ ...t, columns: t.columns.map((c) => (c.code === 'EMAIL' ? { ...c, code: 'EMAIL_ADDR', type: 'string(320)' } : c)) }));
     v2 = { ...v2, tables: [...v2.tables, { ...table(v2, 'PROD'), uid: 'grp', code: 'PROD_GRP', name: 'Product Group' }] };
+    // The renamed column kept its id, so nothing has to be confirmed.
     const renames = suggestRenames(v1, v2);
-    expect(renames).toContainEqual({ kind: 'column', table: 'STG_CUST', from: 'EMAIL', to: 'EMAIL_ADDR' });
+    expect(renames).toEqual([]);
 
     const columns = async (ddl: string[]) => {
       const db = await (await DuckDBInstance.create(':memory:')).connect();

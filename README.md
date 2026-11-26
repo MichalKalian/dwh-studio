@@ -116,7 +116,10 @@ testdata/<KÓD>.expected.csv    očekávaný obsah tabulky po testu
 generated/<dialekt>/ddl, load  vygenerované SQL (volitelně, tlačítkem ve Výstupech); aplikace ho jen zapisuje
 ```
 
-Každý objekt má vlastní soubor, aby byly diffy a merge v gitu malé a čitelné. Ukázkový model je ve složce
+Každý objekt má vlastní soubor, aby byly diffy a merge v gitu malé a čitelné. Tabulky a sloupce mají v YAML
+trvalé `id`, které se při přejmenování nemění; podle něj změnový skript a porovnání verzí poznají přejmenování
+i mezi větvemi. Při ruční úpravě souborů `id` neměňte a při kopírování sloupce ho vynechte (doplní se samo).
+Ukázkový model je ve složce
 [`example-model/`](example-model): banka s 26 tabulkami (staging, číselníky, core, historie, dimenze a fakta),
 15 mappingy a testovacími daty, nad kterou lze na záložce Test spustit celý tok od stagingu po datamart.
 Stejný model se otevře tlačítkem **Vyzkoušet demo model**.

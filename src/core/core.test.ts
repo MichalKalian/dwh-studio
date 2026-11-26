@@ -11,7 +11,7 @@ import {
 } from './mappings.ts';
 import { createCoreExample as createExampleModel } from './example.ts';
 import { MODEL_FORMAT_VERSION, type Mapping } from './types.ts';
-import { createContext, createTable, generateHistorized, newUserColumn, regenerateColumnCodes, updateTableHeader } from './tables.ts';
+import { createContext, createTable, ensureIds, generateHistorized, newUserColumn, regenerateColumnCodes, updateTableHeader } from './tables.ts';
 import { defaultModel } from './testing.ts';
 import { validateModel } from './validate.ts';
 import { compareVersions, checkForUpdate } from './version.ts';
@@ -808,5 +808,96 @@ describe('engine pins and files changed on disk', () => {
       { path: 'tables/PROD.yaml', kind: 'added' },
       { path: 'testdata/CUST.csv', kind: 'added' },
     ]);
+  });
+});
+
+describe('stable ids of tables and columns', () => {
+  const defaults = () => {
+    const files = serializeModel(defaultModel());
+    return { tableTypes: files['standards/table-types.yaml'], glossary: files['glossary/glossary.yaml'] };
+  };
+  const open = async (files: Map<string, string>) => {
+    const storage = new MemoryStorage();
+    for (const [path, text] of files) storage.files.set(path, text);
+    return (await loadModel(storage)).model;
+  };
+  const saved = async (model: ReturnType<typeof defaultModel>) => {
+    const storage = new MemoryStorage();
+    await saveModel(storage, model, {});
+    return storage.files;
+  };
+  const table = (m: ReturnType<typeof defaultModel>, code: string) => m.tables.find((t) => t.code === code)!;
+
+  it('are written to the files and read back', async () => {
+    const model = createExampleModel(defaults());
+    const files = await saved(model);
+    expect(files.get('tables/CUST.yaml')).toMatch(/^id: t\w+\nname: Customer\n/);
+    expect(files.get('tables/CUST.yaml')).toMatch(/columns:\n {2}- id: s\w+\n {4}name: /);
+    const loaded = await open(files);
+    expect(loaded.tables.map((t) => t.uid)).toEqual(model.tables.map((t) => t.uid));
+    expect(table(loaded, 'CUST').columns.map((c) => c.id)).toEqual(table(model, 'CUST').columns.map((c) => c.id));
+    for (const t of loaded.tables) expect(new Set(t.columns.map((c) => c.id)).size).toBe(t.columns.length);
+    // A column copied into the historized table is the same column as in its source.
+    const id = (code: string, column: string) => table(loaded, code).columns.find((c) => c.code === column)!.id;
+    expect(id('CUST_H', 'CUST_NUM')).toBe(id('CUST', 'CUST_NUM'));
+  });
+
+  it('are derived from the codes for a model saved before format 9, the same in every branch', async () => {
+    const files = await saved(createExampleModel(defaults()));
+    for (const [path, text] of files) {
+      if (path.startsWith('tables/')) files.set(path, text.replace(/^ *(- )?id: .*\n/gm, (line, dash) => (dash ? line.replace(/- id: .*\n/, '-') : '')).replace(/-( {4}| +)name:/g, '- name:'));
+    }
+    files.set('dwh-model.yaml', files.get('dwh-model.yaml')!.replace(/format_version: \d+/, 'format_version: 8'));
+    expect(files.get('tables/CUST.yaml')).not.toContain('id:');
+    const [one, two] = [await open(files), await open(files)];
+    expect(one.tables.map((t) => [t.uid, t.columns.map((c) => c.id)])).toEqual(two.tables.map((t) => [t.uid, t.columns.map((c) => c.id)]));
+    expect(one.tables.every((t) => t.uid && t.columns.every((c) => c.id))).toBe(true);
+    // Standard columns get the id a newly created table would give them.
+    const fresh = createTable('Customer', 'domain', createContext(one));
+    expect(table(one, 'CUST').columns.find((c) => c.code === 'CUST_KEY')!.id).toBe(fresh.columns.find((c) => c.code === 'CUST_KEY')!.id);
+  });
+
+  it('let two folders agree on renamed tables and columns without asking', async () => {
+    const { migrationSql, suggestRenames } = await import('./migration.ts');
+    const files = await saved(createExampleModel(defaults()));
+    const main = await open(files);
+    // The other branch: loaded on its own, a table and a column renamed, a column added at the same place.
+    const branch = await open(files);
+    const ctx = createContext(branch);
+    const renamed = updateTableHeader(table(branch, 'PROD'), { name: 'Product Catalog' }, ctx);
+    const columns = renamed.columns.flatMap((c) => (c.code === 'PROD_NM' ? [{ ...newUserColumn('Product Code', ctx), code: 'PROD_NM' }, { ...c, name: 'Product Title', code: 'PROD_TITLE' }] : [c]));
+    const next = { ...branch, tables: branch.tables.map((t) => (t.uid === renamed.uid ? { ...renamed, columns } : t)) };
+    const after = await open(await saved(next));
+
+    expect(suggestRenames(main, after).filter((r) => r.kind === 'column')).toEqual([]);
+    const script = migrationSql(main, after, 'postgres');
+    expect(script.summary).toEqual(
+      expect.arrayContaining(['Přejmenování tabulky PROD → PROD_CATALOG', 'PROD_CATALOG: přejmenování sloupce PROD_NM → PROD_TITLE', 'PROD_CATALOG: nový sloupec PROD_NM string(100)']),
+    );
+    // The rename has to come before the new column takes the old code.
+    expect(script.sql.indexOf('RENAME COLUMN PROD_NM TO PROD_TITLE')).toBeLessThan(script.sql.indexOf('ADD COLUMN PROD_NM'));
+    expect(script.sql).not.toContain('DROP COLUMN');
+  });
+
+  it('repair duplicates and follow renames whatever the order of the columns', () => {
+    const model = defaultModel();
+    const ctx = createContext(model);
+    const cust = { ...createTable('Customer', 'domain', ctx), columns: [...createTable('Customer', 'domain', ctx).columns, newUserColumn('Customer Number', ctx), newUserColumn('Email', ctx)] };
+    // A table file copied by hand: the same id twice.
+    const copy = { ...cust, code: 'CUST_COPY', columns: cust.columns.map((c, i) => (i === 0 ? c : { ...c })) };
+    const fixed = ensureIds([cust, copy], model.standards);
+    expect(fixed[0]).toBe(cust);
+    expect(fixed[1].uid).not.toBe(cust.uid);
+    expect(ensureIds(fixed, model.standards)).toBe(fixed);
+    const twice = ensureIds([{ ...cust, columns: [...cust.columns, { ...cust.columns.at(-1)!, code: 'EMAIL_2' }] }], model.standards)[0];
+    expect(new Set(twice.columns.map((c) => c.id)).size).toBe(twice.columns.length);
+
+    // Moved to the front and renamed at once: still the same column.
+    const email = cust.columns.at(-1)!;
+    const moved = { ...cust, columns: [{ ...email, code: 'EMAIL_ADDR' }, ...cust.columns.slice(0, -1)] };
+    expect([...columnRenames(cust, moved)]).toEqual([[email.code, 'EMAIL_ADDR']]);
+    // Deleted and added again under another code is not a rename.
+    const replaced = { ...cust, columns: [...cust.columns.slice(0, -1), newUserColumn('Phone', ctx)] };
+    expect(columnRenames(cust, replaced).size).toBe(0);
   });
 });

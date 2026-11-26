@@ -1,59 +1,70 @@
+id: tbsl8qu9o0v
 name: Transaction
 code: STG_TXN
 type: stage
 areas:
   - payment
 columns:
-  - name: Transaction Id
+  - id: cofi4571u9f
+    name: Transaction Id
     code: TXN_ID
     type: string(40)
     nullable: true
     origin: user
-  - name: Account Number
+  - id: c5xwfh918sa
+    name: Account Number
     code: ACC_NUM
     type: string(34)
     nullable: true
     origin: user
-  - name: Booking Date
+  - id: c18qaoitfbc
+    name: Booking Date
     code: BOOK_DT
     type: string(10)
     nullable: true
     origin: user
-  - name: Transaction Amount
+  - id: cq1jimcx2uz
+    name: Transaction Amount
     code: TXN_AMT
     type: string(30)
     nullable: true
     origin: user
-  - name: Currency Code
+  - id: c1yfjw7g1o3
+    name: Currency Code
     code: CCY_CD
     type: string(3)
     nullable: true
     origin: user
-  - name: Transaction Type Code
+  - id: cuwbdxk11c7
+    name: Transaction Type Code
     code: TXN_TP_CD
     type: string(10)
     nullable: true
     origin: user
-  - name: Variable Symbol
+  - id: cx8rq3ms7h5
+    name: Variable Symbol
     code: VAR_SYM
     type: string(10)
     nullable: true
     origin: user
-  - name: Load Timestamp
+  - id: sidkz375lax
+    name: Load Timestamp
     code: LOAD_TS
     type: timestamp
     nullable: false
     origin: standard
     description_en: Time the record was loaded into the DWH.
     description_cz: Čas načtení záznamu do DWH.
-  - name: Source System Code
+  - id: shbhdhrr7bs
+    name: Source System Code
     code: SRC_SYS_CD
     type: string(30)
     nullable: false
     origin: standard
     description_en: Source system code.
     description_cz: Kód zdrojového systému.
-  - name: Batch Id
+  - id: s16bteptfv0
+    name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false

@@ -97,6 +97,45 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(await app.page.$('.rename-banner')).toBeNull();
   });
 
+  it('keeps the ids of tables and columns through renames, and gives them to an older model', async () => {
+    const idOf = (yaml: string, code: string) => new RegExp(`- id: (\\w+)\\n {4}name: [^\\n]*\\n {4}code: ${code}\\n`).exec(yaml)?.[1];
+    await folder();
+    const before = (await app.file('repo', 'tables/STG_PROD.yaml'))!;
+    expect(idOf(before, 'PROD_NM')).toMatch(/^c\w+$/);
+    await app.openTable('STG_PROD');
+    const code = await app.page.evaluateHandle(() => [...document.querySelectorAll('table.columns-grid tbody tr')].find((r) => (r.children[1].querySelector('input') as HTMLInputElement | null)?.value === 'Product Name')!.children[2].querySelector('input')!);
+    await (code as unknown as { focus(): Promise<void> }).focus();
+    await app.page.keyboard.type('_TXT', { delay: 20 });
+    await app.setValue('.add-row input', 'Product Group');
+    await app.click('+ Přidat sloupec');
+    await sleep(900);
+    await app.click('Uložit');
+    await sleep(600);
+    const after = (await app.file('repo', 'tables/STG_PROD.yaml'))!;
+    expect(after.split('\n')[0]).toBe(before.split('\n')[0]);
+    expect(idOf(after, 'PROD_NM_TXT')).toBe(idOf(before, 'PROD_NM'));
+    expect(idOf(after, 'PROD_GRP')).toMatch(/^c\w{8}$/);
+    expect(app.errors).toEqual([]);
+    await app.page.close();
+
+    // A model saved before format 9 has no ids: it opens, and saving writes them.
+    const old = Object.fromEntries(
+      Object.entries(example).map(([path, text]) => [
+        path,
+        path.startsWith('tables/') ? text.replace(/^id: .*\n/, '').replace(/- id: .*\n {4}name:/g, '- name:') : path === 'dwh-model.yaml' ? text.replace(/format_version: \d+/, 'format_version: 8') : text,
+      ]),
+    );
+    expect(old['tables/CUST.yaml']).not.toContain('id:');
+    app = await openApp(browser, { repo: old });
+    await app.click('Otevřít složku');
+    await sleep(500);
+    expect((await app.page.$$('rect.d-box')).length).toBe(26);
+    await app.click('Uložit');
+    await sleep(800);
+    expect(await app.file('repo', 'tables/CUST.yaml')).toBe(example['tables/CUST.yaml']);
+    expect(await app.file('repo', 'dwh-model.yaml')).toContain('format_version: 9');
+  });
+
   it('opens a model from a folder, saves it, and brings unsaved work back after a reload', async () => {
     await folder();
     expect((await app.texts('.model-name'))[0]).toContain('repo');

@@ -1,6 +1,6 @@
 import { SOURCE_ALIAS, createMapping, detectSources } from './mappings.ts';
 import { createNewModel, type DefaultTexts } from './newModel.ts';
-import { applyStandardColumns, createContext, createTable, generateHistorized, newUserColumn } from './tables.ts';
+import { applyStandardColumns, createContext, createTable, ensureIds, generateHistorized, newUserColumn, stableId } from './tables.ts';
 import type { Mapping, Model, Column, Table } from './types.ts';
 
 /** Descriptions of the example tables in both languages (by table name; tables of the same entity share them). */
@@ -316,6 +316,11 @@ WHERE C.DEL_FLG = FALSE
   ].sort((a, b) => a.table.localeCompare(b.table));
 
   if (full) extendExample(model, mapping, extra);
+  // Ids derived from the codes: the example is the same every time it is generated.
+  model.tables = ensureIds(
+    model.tables.map((t) => ({ ...t, uid: stableId('t', t.code), columns: t.columns.map(({ id: _id, ...c }) => c) })),
+    model.standards,
+  );
   return model;
 }
 

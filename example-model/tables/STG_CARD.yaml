@@ -1,44 +1,52 @@
+id: t1ekggou1y2
 name: Card
 code: STG_CARD
 type: stage
 areas:
   - payment
 columns:
-  - name: Card Number
+  - id: c35j6m81kl7
+    name: Card Number
     code: CARD_NUM
     type: string(19)
     nullable: true
     origin: user
-  - name: Account Number
+  - id: c5xwfh918sa
+    name: Account Number
     code: ACC_NUM
     type: string(34)
     nullable: true
     origin: user
-  - name: Expiration Date
+  - id: c1510dgc6he
+    name: Expiration Date
     code: EXPIR_DT
     type: string(10)
     nullable: true
     origin: user
-  - name: Status Code
+  - id: c17b5nz31pw
+    name: Status Code
     code: STAT_CD
     type: string(10)
     nullable: true
     origin: user
-  - name: Load Timestamp
+  - id: sidkz375lax
+    name: Load Timestamp
     code: LOAD_TS
     type: timestamp
     nullable: false
     origin: standard
     description_en: Time the record was loaded into the DWH.
     description_cz: Čas načtení záznamu do DWH.
-  - name: Source System Code
+  - id: shbhdhrr7bs
+    name: Source System Code
     code: SRC_SYS_CD
     type: string(30)
     nullable: false
     origin: standard
     description_en: Source system code.
     description_cz: Kód zdrojového systému.
-  - name: Batch Id
+  - id: s16bteptfv0
+    name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false

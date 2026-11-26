@@ -1,54 +1,64 @@
+id: t1nzmvub199
 name: Customer
 code: STG_CUST
 type: stage
 areas:
   - customer
 columns:
-  - name: Customer Number
+  - id: co1nkadqll1
+    name: Customer Number
     code: CUST_NUM
     type: string(20)
     nullable: true
     origin: user
-  - name: First Name
+  - id: csiazqu1bxs
+    name: First Name
     code: FRST_NM
     type: string(100)
     nullable: true
     origin: user
-  - name: Last Name
+  - id: c1hv7am3110
+    name: Last Name
     code: LAST_NM
     type: string(100)
     nullable: true
     origin: user
-  - name: Birth Date
+  - id: c1amlw1f9i5
+    name: Birth Date
     code: BIRTH_DT
     type: string(10)
     nullable: true
     origin: user
-  - name: Email
+  - id: chwjkbr1sxf
+    name: Email
     code: EMAIL
     type: string(200)
     nullable: true
     origin: user
-  - name: Country Code
+  - id: c8nqq2p5ud3
+    name: Country Code
     code: CNTRY_CD
     type: string(2)
     nullable: true
     origin: user
-  - name: Load Timestamp
+  - id: sidkz375lax
+    name: Load Timestamp
     code: LOAD_TS
     type: timestamp
     nullable: false
     origin: standard
     description_en: Time the record was loaded into the DWH.
     description_cz: Čas načtení záznamu do DWH.
-  - name: Source System Code
+  - id: shbhdhrr7bs
+    name: Source System Code
     code: SRC_SYS_CD
     type: string(30)
     nullable: false
     origin: standard
     description_en: Source system code.
     description_cz: Kód zdrojového systému.
-  - name: Batch Id
+  - id: s16bteptfv0
+    name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false

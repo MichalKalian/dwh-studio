@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { draftDiffers, draftKey, makeDraft, modelFromDraft, parseDraft, type Draft } from '../core/draft.ts';
-import { createContext as createModelContext, renameKeyReferences, generateHistorized, renameTableReferences } from '../core/tables.ts';
+import { createContext as createModelContext, ensureIds, renameKeyReferences, generateHistorized, renameTableReferences } from '../core/tables.ts';
 import type { Area, DiagramNode, GlossaryTerm, LayerScheme, Mapping, Model, ModelManifest, Table, TableType } from '../core/types.ts';
 import { followSchemaChanges, followTableChanges, renameMappings } from '../core/mappings.ts';
 import { generatedSqlFiles, syncGeneratedSql } from '../core/outputs.ts';
@@ -257,8 +257,11 @@ export function useModelStore() {
     lastChange.current = now;
     setSession((s) => {
       if (!s) return s;
-      const model = fn(s.model);
-      if (model === s.model) return s;
+      const changed = fn(s.model);
+      if (changed === s.model) return s;
+      // Whatever created the tables and columns (import, templates, a copy), they leave with an id.
+      const tables = ensureIds(changed.tables, changed.standards);
+      const model = tables === changed.tables ? changed : { ...changed, tables };
       const renames = mergeRenames(s.renames, detectRenames(s.model.tables, model.tables));
       const past = coalesce && s.past.length > 0 ? s.past : [...s.past, { model: s.model, renames: s.renames }].slice(-HISTORY_LIMIT);
       return { ...s, model, renames, past, future: [] };

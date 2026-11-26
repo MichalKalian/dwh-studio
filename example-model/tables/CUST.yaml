@@ -1,3 +1,4 @@
+id: tyl5kgy13uv
 name: Customer
 code: CUST
 type: domain
@@ -5,7 +6,8 @@ areas:
   - customer
   - account
 columns:
-  - name: Customer Key
+  - id: s1yxlop01nb
+    name: Customer Key
     code: CUST_KEY
     type: bigint
     nullable: false
@@ -13,78 +15,91 @@ columns:
     pk: true
     description_en: Surrogate key.
     description_cz: Surrogate klíč.
-  - name: Customer Number
+  - id: co1nkadqll1
+    name: Customer Number
     code: CUST_NUM
     type: string(20)
     nullable: false
     origin: user
     bk: true
-  - name: First Name
+  - id: csiazqu1bxs
+    name: First Name
     code: FRST_NM
     type: string(100)
     nullable: true
     origin: user
-  - name: Last Name
+  - id: c1hv7am3110
+    name: Last Name
     code: LAST_NM
     type: string(100)
     nullable: true
     origin: user
-  - name: Birth Date
+  - id: c1amlw1f9i5
+    name: Birth Date
     code: BIRTH_DT
     type: date
     nullable: true
     origin: user
-  - name: Email
+  - id: chwjkbr1sxf
+    name: Email
     code: EMAIL
     type: string(200)
     nullable: true
     origin: user
-  - name: Personal Identification Number
+  - id: c1voxu44ka1
+    name: Personal Identification Number
     code: PIN
     type: string(20)
     nullable: true
     origin: user
-  - name: Country Key
+  - id: c1bw32kd1wz
+    name: Country Key
     code: CNTRY_KEY
     code_locked: true
     type: bigint
     nullable: true
     origin: user
-  - name: Customer Segment Key
+  - id: cp8q07ocg0m
+    name: Customer Segment Key
     code: CUST_SGMT_KEY
     code_locked: true
     type: bigint
     nullable: true
     origin: user
-  - name: Source System Code
+  - id: shbhdhrr7bs
+    name: Source System Code
     code: SRC_SYS_CD
     type: string(30)
     nullable: false
     origin: standard
     description_en: Source system code.
     description_cz: Kód zdrojového systému.
-  - name: Insert Timestamp
+  - id: s7tsy2d1912
+    name: Insert Timestamp
     code: INS_TS
     type: timestamp
     nullable: false
     origin: standard
     description_en: Time the record was inserted.
     description_cz: Čas vložení záznamu.
-  - name: Update Timestamp
+  - id: s13yc04c1t6
+    name: Update Timestamp
     code: UPD_TS
     type: timestamp
     nullable: false
     origin: standard
     description_en: Time of the last change of the record.
     description_cz: Čas poslední změny záznamu.
-  - name: Batch Id
+  - id: s16bteptfv0
+    name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false
     origin: standard
     description_en: Id of the batch that last changed the record.
     description_cz: Identifikátor dávky poslední změny.
-  - name: Deleted Flag
+  - id: s1squu5i1sm
+    name: Deleted Flag
     code: DEL_FLG
     type: boolean
     nullable: false

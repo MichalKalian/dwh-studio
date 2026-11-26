@@ -1,3 +1,4 @@
+id: t1g71yr4d7q
 name: Transaction
 code: F_TXN
 type: fact
@@ -5,51 +6,60 @@ areas:
   - reporting
   - payment
 columns:
-  - name: Account Key
+  - id: ct68rty1wb3
+    name: Account Key
     code: ACC_KEY
     code_locked: true
     type: bigint
     nullable: false
     origin: user
-  - name: Customer Key
+  - id: c1k5n6u61bg
+    name: Customer Key
     code: CUST_KEY
     code_locked: true
     type: bigint
     nullable: false
     origin: user
-  - name: Transaction Id
+  - id: cofi4571u9f
+    name: Transaction Id
     code: TXN_ID
     type: string(40)
     nullable: false
     origin: user
-  - name: Booking Date
+  - id: c18qaoitfbc
+    name: Booking Date
     code: BOOK_DT
     type: date
     nullable: false
     origin: user
-  - name: Transaction Amount
+  - id: cq1jimcx2uz
+    name: Transaction Amount
     code: TXN_AMT
     type: decimal(18,2)
     nullable: false
     origin: user
-  - name: Currency Code
+  - id: c1yfjw7g1o3
+    name: Currency Code
     code: CCY_CD
     type: string(3)
     nullable: true
     origin: user
-  - name: Transaction Type Code
+  - id: cuwbdxk11c7
+    name: Transaction Type Code
     code: TXN_TP_CD
     type: string(50)
     nullable: true
     origin: user
-  - name: Insert Timestamp
+  - id: s7tsy2d1912
+    name: Insert Timestamp
     code: INS_TS
     type: timestamp
     nullable: false
     origin: standard
     description_en: Time the record was inserted.
     description_cz: Čas vložení záznamu.
-  - name: Batch Id
+  - id: s16bteptfv0
+    name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false

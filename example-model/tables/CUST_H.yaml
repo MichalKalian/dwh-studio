@@ -1,3 +1,4 @@
+id: tt019st17zk
 name: Customer History
 code: CUST_H
 type: historized
@@ -5,7 +6,8 @@ areas:
   - customer
   - account
 columns:
-  - name: Customer Key
+  - id: swbpblqkc3r
+    name: Customer Key
     code: CUST_KEY
     type: bigint
     nullable: false
@@ -13,7 +15,8 @@ columns:
     pk: true
     description_en: Key of the historized entity.
     description_cz: Klíč historizované entity.
-  - name: Valid From Timestamp
+  - id: s1rfsjwyomb
+    name: Valid From Timestamp
     code: VALID_FROM_TS
     type: timestamp
     nullable: false
@@ -21,91 +24,105 @@ columns:
     pk: true
     description_en: Start of validity of the record version.
     description_cz: Začátek platnosti verze záznamu.
-  - name: Customer Number
+  - id: co1nkadqll1
+    name: Customer Number
     code: CUST_NUM
     type: string(20)
     nullable: false
     origin: historized
     bk: true
     code_locked: true
-  - name: First Name
+  - id: csiazqu1bxs
+    name: First Name
     code: FRST_NM
     type: string(100)
     nullable: true
     origin: historized
     code_locked: true
-  - name: Last Name
+  - id: c1hv7am3110
+    name: Last Name
     code: LAST_NM
     type: string(100)
     nullable: true
     origin: historized
     code_locked: true
-  - name: Birth Date
+  - id: c1amlw1f9i5
+    name: Birth Date
     code: BIRTH_DT
     type: date
     nullable: true
     origin: historized
     code_locked: true
-  - name: Email
+  - id: chwjkbr1sxf
+    name: Email
     code: EMAIL
     type: string(200)
     nullable: true
     origin: historized
     code_locked: true
-  - name: Personal Identification Number
+  - id: c1voxu44ka1
+    name: Personal Identification Number
     code: PIN
     type: string(20)
     nullable: true
     origin: historized
     code_locked: true
-  - name: Country Key
+  - id: c1bw32kd1wz
+    name: Country Key
     code: CNTRY_KEY
     code_locked: true
     type: bigint
     nullable: true
     origin: historized
-  - name: Customer Segment Key
+  - id: cp8q07ocg0m
+    name: Customer Segment Key
     code: CUST_SGMT_KEY
     code_locked: true
     type: bigint
     nullable: true
     origin: historized
-  - name: Valid To Timestamp
+  - id: s16v8q4t1i4
+    name: Valid To Timestamp
     code: VALID_TO_TS
     type: timestamp
     nullable: false
     origin: standard
     description_en: End of validity of the version (9999-12-31 for the current one).
     description_cz: Konec platnosti verze (9999-12-31 pro aktuální).
-  - name: Current Flag
+  - id: s1gfgtc1s4f
+    name: Current Flag
     code: CURR_FLG
     type: boolean
     nullable: false
     origin: standard
     description_en: Current version flag.
     description_cz: Příznak aktuální verze.
-  - name: Record Hash
+  - id: szpjvpyi1wx
+    name: Record Hash
     code: REC_HASH
     type: string(64)
     nullable: false
     origin: standard
     description_en: Hash of the tracked attributes for change detection.
     description_cz: Hash sledovaných atributů pro detekci změn.
-  - name: Source System Code
+  - id: shbhdhrr7bs
+    name: Source System Code
     code: SRC_SYS_CD
     type: string(30)
     nullable: false
     origin: standard
     description_en: Source system code.
     description_cz: Kód zdrojového systému.
-  - name: Insert Timestamp
+  - id: s7tsy2d1912
+    name: Insert Timestamp
     code: INS_TS
     type: timestamp
     nullable: false
     origin: standard
     description_en: Time the version was inserted.
     description_cz: Čas vložení verze.
-  - name: Batch Id
+  - id: s16bteptfv0
+    name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false

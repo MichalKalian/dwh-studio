@@ -1,44 +1,52 @@
+id: tadqwud1gdj
 name: Branch
 code: STG_BRNCH
 type: stage
 areas:
   - account
 columns:
-  - name: Branch Code
+  - id: c16o00w1xmv
+    name: Branch Code
     code: BRNCH_CD
     type: string(10)
     nullable: true
     origin: user
-  - name: Branch Name
+  - id: c1uwwi4a1mz
+    name: Branch Name
     code: BRNCH_NM
     type: string(100)
     nullable: true
     origin: user
-  - name: City
+  - id: cl074lesn52
+    name: City
     code: CITY
     type: string(100)
     nullable: true
     origin: user
-  - name: Country Code
+  - id: c8nqq2p5ud3
+    name: Country Code
     code: CNTRY_CD
     type: string(2)
     nullable: true
     origin: user
-  - name: Load Timestamp
+  - id: sidkz375lax
+    name: Load Timestamp
     code: LOAD_TS
     type: timestamp
     nullable: false
     origin: standard
     description_en: Time the record was loaded into the DWH.
     description_cz: Čas načtení záznamu do DWH.
-  - name: Source System Code
+  - id: shbhdhrr7bs
+    name: Source System Code
     code: SRC_SYS_CD
     type: string(30)
     nullable: false
     origin: standard
     description_en: Source system code.
     description_cz: Kód zdrojového systému.
-  - name: Batch Id
+  - id: s16bteptfv0
+    name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false

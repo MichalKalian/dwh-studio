@@ -1,10 +1,12 @@
+id: t10rrksa1d4
 name: Account
 code: ACC
 type: domain
 areas:
   - account
 columns:
-  - name: Account Key
+  - id: s1yxlop01nb
+    name: Account Key
     code: ACC_KEY
     type: bigint
     nullable: false
@@ -12,91 +14,106 @@ columns:
     pk: true
     description_en: Surrogate key.
     description_cz: Surrogate klíč.
-  - name: Account Number
+  - id: c5xwfh918sa
+    name: Account Number
     code: ACC_NUM
     type: string(34)
     nullable: false
     origin: user
     bk: true
-  - name: Iban
+  - id: c16irq051mg
+    name: Iban
     code: IBAN
     type: string(34)
     nullable: true
     origin: user
-  - name: Opening Date
+  - id: cdtu25uja7v
+    name: Opening Date
     code: OPEN_DT
     type: date
     nullable: true
     origin: user
-  - name: Closing Date
+  - id: cb546b0hzcn
+    name: Closing Date
     code: CLOSE_DT
     type: date
     nullable: true
     origin: user
-  - name: Balance Amount
+  - id: cm4vrbh1vw4
+    name: Balance Amount
     code: BAL_AMT
     type: decimal(18,2)
     nullable: true
     origin: user
-  - name: Customer Key
+  - id: c1k5n6u61bg
+    name: Customer Key
     code: CUST_KEY
     code_locked: true
     type: bigint
     nullable: false
     origin: user
-  - name: Product Key
+  - id: c1g66jfc168
+    name: Product Key
     code: PROD_KEY
     code_locked: true
     type: bigint
     nullable: false
     origin: user
-  - name: Account Type Key
+  - id: ci0eg03zvy1
+    name: Account Type Key
     code: ACC_TP_KEY
     code_locked: true
     type: bigint
     nullable: false
     origin: user
-  - name: Currency Key
+  - id: c1ol96my1jd
+    name: Currency Key
     code: CCY_KEY
     code_locked: true
     type: bigint
     nullable: false
     origin: user
-  - name: Branch Key
+  - id: c1lhqpiup9y
+    name: Branch Key
     code: BRNCH_KEY
     code_locked: true
     type: bigint
     nullable: true
     origin: user
-  - name: Source System Code
+  - id: shbhdhrr7bs
+    name: Source System Code
     code: SRC_SYS_CD
     type: string(30)
     nullable: false
     origin: standard
     description_en: Source system code.
     description_cz: Kód zdrojového systému.
-  - name: Insert Timestamp
+  - id: s7tsy2d1912
+    name: Insert Timestamp
     code: INS_TS
     type: timestamp
     nullable: false
     origin: standard
     description_en: Time the record was inserted.
     description_cz: Čas vložení záznamu.
-  - name: Update Timestamp
+  - id: s13yc04c1t6
+    name: Update Timestamp
     code: UPD_TS
     type: timestamp
     nullable: false
     origin: standard
     description_en: Time of the last change of the record.
     description_cz: Čas poslední změny záznamu.
-  - name: Batch Id
+  - id: s16bteptfv0
+    name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false
     origin: standard
     description_en: Id of the batch that last changed the record.
     description_cz: Identifikátor dávky poslední změny.
-  - name: Deleted Flag
+  - id: s1squu5i1sm
+    name: Deleted Flag
     code: DEL_FLG
     type: boolean
     nullable: false

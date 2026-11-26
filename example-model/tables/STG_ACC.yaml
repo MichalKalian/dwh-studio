@@ -1,74 +1,88 @@
+id: tbh20p51uy3
 name: Account
 code: STG_ACC
 type: stage
 areas:
   - account
 columns:
-  - name: Account Number
+  - id: c5xwfh918sa
+    name: Account Number
     code: ACC_NUM
     type: string(34)
     nullable: true
     origin: user
-  - name: Iban
+  - id: c16irq051mg
+    name: Iban
     code: IBAN
     type: string(34)
     nullable: true
     origin: user
-  - name: Customer Number
+  - id: co1nkadqll1
+    name: Customer Number
     code: CUST_NUM
     type: string(20)
     nullable: true
     origin: user
-  - name: Product Code
+  - id: c17qt7w61ra
+    name: Product Code
     code: PROD_CD
     type: string(30)
     nullable: true
     origin: user
-  - name: Account Type Code
+  - id: ct1uxcj3ah5
+    name: Account Type Code
     code: ACC_TP_CD
     type: string(10)
     nullable: true
     origin: user
-  - name: Currency Code
+  - id: c1yfjw7g1o3
+    name: Currency Code
     code: CCY_CD
     type: string(3)
     nullable: true
     origin: user
-  - name: Branch Code
+  - id: c16o00w1xmv
+    name: Branch Code
     code: BRNCH_CD
     type: string(10)
     nullable: true
     origin: user
-  - name: Opening Date
+  - id: cdtu25uja7v
+    name: Opening Date
     code: OPEN_DT
     type: string(10)
     nullable: true
     origin: user
-  - name: Closing Date
+  - id: cb546b0hzcn
+    name: Closing Date
     code: CLOSE_DT
     type: string(10)
     nullable: true
     origin: user
-  - name: Balance Amount
+  - id: cm4vrbh1vw4
+    name: Balance Amount
     code: BAL_AMT
     type: string(30)
     nullable: true
     origin: user
-  - name: Load Timestamp
+  - id: sidkz375lax
+    name: Load Timestamp
     code: LOAD_TS
     type: timestamp
     nullable: false
     origin: standard
     description_en: Time the record was loaded into the DWH.
     description_cz: Čas načtení záznamu do DWH.
-  - name: Source System Code
+  - id: shbhdhrr7bs
+    name: Source System Code
     code: SRC_SYS_CD
     type: string(30)
     nullable: false
     origin: standard
     description_en: Source system code.
     description_cz: Kód zdrojového systému.
-  - name: Batch Id
+  - id: s16bteptfv0
+    name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false

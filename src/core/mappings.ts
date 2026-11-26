@@ -205,17 +205,28 @@ export function followSchemaChanges(mappings: Mapping[], before: Pick<Model, 'ma
 }
 
 /**
- * Column codes renamed in place between two versions of a table (same position, new code).
- * Reordering or adding/removing columns is never taken for a rename.
+ * Column codes renamed between two versions of a table. Columns are paired by their id. Columns
+ * without ids and standard columns whose template was changed count as renamed only in place:
+ * same position, new code. There reordering or adding/removing columns is never taken for a rename.
  */
 export function columnRenames(before: Table, after: Table): Map<string, string> {
   const renames = new Map<string, string>();
-  if (before.columns.length !== after.columns.length) return renames;
   const beforeCodes = new Set(before.columns.map((c) => c.code));
   const afterCodes = new Set(after.columns.map((c) => c.code));
+  const beforeIds = new Set(before.columns.map((c) => c.id).filter(Boolean));
+  const byId = new Map(after.columns.filter((c) => c.id).map((c) => [c.id, c]));
+  for (const b of before.columns) {
+    const a = b.id ? byId.get(b.id) : undefined;
+    // The old code is free again only when no other column took it.
+    if (a && a.code !== b.code && !afterCodes.has(b.code)) renames.set(b.code, a.code);
+  }
+  if (before.columns.length !== after.columns.length) return renames;
   before.columns.forEach((b, i) => {
     const a = after.columns[i];
-    if (b.code !== a.code && !afterCodes.has(b.code) && !beforeCodes.has(a.code)) renames.set(b.code, a.code);
+    // Two user columns with ids of their own are two columns: one was deleted, the other added.
+    const comparable = !b.id || !a.id || (b.origin === 'standard' && a.origin === 'standard');
+    const unpaired = comparable && !(b.id && byId.has(b.id)) && !(a.id && beforeIds.has(a.id));
+    if (unpaired && b.code !== a.code && !afterCodes.has(b.code) && !beforeCodes.has(a.code)) renames.set(b.code, a.code);
   });
   return renames;
 }

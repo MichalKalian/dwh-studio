@@ -4,7 +4,7 @@
  */
 
 /** Current version of the on-disk model format. Bump when the YAML layout changes and add a migration. */
-export const MODEL_FORMAT_VERSION = 8;
+export const MODEL_FORMAT_VERSION = 9;
 
 export type SqlDialect = 'oracle' | 'mssql' | 'databricks' | 'snowflake' | 'postgres' | 'duckdb';
 
@@ -164,6 +164,11 @@ export interface Area {
 export type ColumnOrigin = 'standard' | 'user' | 'historized';
 
 export interface Column {
+  /**
+   * Stable identity of the column within its table: it survives renames, so that two versions of
+   * the model (branches, folders) agree on which column is which. Filled in by `ensureIds`.
+   */
+  id?: string;
   /** English name; drives the generated code. */
   name: string;
   code: string;
@@ -196,7 +201,7 @@ export interface Relation {
 }
 
 export interface Table {
-  /** Runtime-only identity used by the editor; never written to YAML. */
+  /** Stable identity of the table, written to YAML as `id`; it survives renames of the code. */
   uid?: string;
   name: string;
   code: string;

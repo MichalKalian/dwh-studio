@@ -3,6 +3,14 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.19.0 – 2026-11-26
+
+- Stabilní ID tabulek a sloupců: každá tabulka a každý sloupec má v YAML trvalé `id`, které se při přejmenování nemění. Dvě verze modelu (větve, složky) se tak shodnou na tom, která tabulka a který sloupec je který.
+- Změnový skript a porovnání verzí poznají přejmenování sloupce i proti jiné složce samy, bez potvrzování, a to i když se sloupec zároveň přesunul. Potvrzují se už jen odhady u modelů bez ID.
+- Přejmenování sloupce se do mappingů a testovacích dat propíše i tehdy, když se současně změní pořadí sloupců. Smazaný a nově přidaný sloupec se už nepovažuje za přejmenování.
+- Starší model dostane ID při otevření; odvozují se z kódů, takže ve všech větvích vyjdou stejně. Po otevření se model ukáže jako změněný a uložením se ID zapíšou. Doporučení: převeďte model v hlavní větvi dřív, než v ostatních větvích začnete přejmenovávat.
+- Formát modelu má verzi 9.
+
 ## 0.18.0 – 2026-11-26
 
 - Ochrana před přepsáním cizích změn: když se soubory modelu na disku změní mimo aplikaci (přepnutí větve, `git pull`, ruční úprava), aplikace na to po návratu do okna upozorní a před uložením se zeptá, zda je přepsat. Nabídne také znovunačtení.

@@ -1,3 +1,4 @@
+id: t1nn9u9gzgf
 name: Product
 code: PROD
 type: domain
@@ -5,7 +6,8 @@ areas:
   - product
   - account
 columns:
-  - name: Product Key
+  - id: s1yxlop01nb
+    name: Product Key
     code: PROD_KEY
     type: bigint
     nullable: false
@@ -13,46 +15,53 @@ columns:
     pk: true
     description_en: Surrogate key.
     description_cz: Surrogate klíč.
-  - name: Product Code
+  - id: c17qt7w61ra
+    name: Product Code
     code: PROD_CD
     type: string(30)
     nullable: false
     origin: user
     bk: true
-  - name: Product Name
+  - id: c10adcv4r86
+    name: Product Name
     code: PROD_NM
     type: string(200)
     nullable: true
     origin: user
-  - name: Source System Code
+  - id: shbhdhrr7bs
+    name: Source System Code
     code: SRC_SYS_CD
     type: string(30)
     nullable: false
     origin: standard
     description_en: Source system code.
     description_cz: Kód zdrojového systému.
-  - name: Insert Timestamp
+  - id: s7tsy2d1912
+    name: Insert Timestamp
     code: INS_TS
     type: timestamp
     nullable: false
     origin: standard
     description_en: Time the record was inserted.
     description_cz: Čas vložení záznamu.
-  - name: Update Timestamp
+  - id: s13yc04c1t6
+    name: Update Timestamp
     code: UPD_TS
     type: timestamp
     nullable: false
     origin: standard
     description_en: Time of the last change of the record.
     description_cz: Čas poslední změny záznamu.
-  - name: Batch Id
+  - id: s16bteptfv0
+    name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false
     origin: standard
     description_en: Id of the batch that last changed the record.
     description_cz: Identifikátor dávky poslední změny.
-  - name: Deleted Flag
+  - id: s1squu5i1sm
+    name: Deleted Flag
     code: DEL_FLG
     type: boolean
     nullable: false

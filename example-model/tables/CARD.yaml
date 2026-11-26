@@ -1,10 +1,12 @@
+id: t111aefzd19
 name: Card
 code: CARD
 type: domain
 areas:
   - payment
 columns:
-  - name: Card Key
+  - id: s1yxlop01nb
+    name: Card Key
     code: CARD_KEY
     type: bigint
     nullable: false
@@ -12,57 +14,66 @@ columns:
     pk: true
     description_en: Surrogate key.
     description_cz: Surrogate klíč.
-  - name: Card Number
+  - id: c35j6m81kl7
+    name: Card Number
     code: CARD_NUM
     type: string(19)
     nullable: false
     origin: user
     bk: true
-  - name: Expiration Date
+  - id: c1510dgc6he
+    name: Expiration Date
     code: EXPIR_DT
     type: date
     nullable: true
     origin: user
-  - name: Status Code
+  - id: c17b5nz31pw
+    name: Status Code
     code: STAT_CD
     type: string(10)
     nullable: true
     origin: user
-  - name: Account Key
+  - id: ct68rty1wb3
+    name: Account Key
     code: ACC_KEY
     code_locked: true
     type: bigint
     nullable: false
     origin: user
-  - name: Source System Code
+  - id: shbhdhrr7bs
+    name: Source System Code
     code: SRC_SYS_CD
     type: string(30)
     nullable: false
     origin: standard
     description_en: Source system code.
     description_cz: Kód zdrojového systému.
-  - name: Insert Timestamp
+  - id: s7tsy2d1912
+    name: Insert Timestamp
     code: INS_TS
     type: timestamp
     nullable: false
     origin: standard
     description_en: Time the record was inserted.
     description_cz: Čas vložení záznamu.
-  - name: Update Timestamp
+  - id: s13yc04c1t6
+    name: Update Timestamp
     code: UPD_TS
     type: timestamp
     nullable: false
     origin: standard
     description_en: Time of the last change of the record.
     description_cz: Čas poslední změny záznamu.
-  - name: Batch Id
+  - id: s16bteptfv0
+    name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false
     origin: standard
     description_en: Id of the batch that last changed the record.
     description_cz: Identifikátor dávky poslední změny.
-  - name: Deleted Flag
+  - id: s1squu5i1sm
+    name: Deleted Flag
     code: DEL_FLG
     type: boolean
     nullable: false

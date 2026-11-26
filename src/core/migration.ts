@@ -54,7 +54,8 @@ function pairTables(before: Model, after: Model, renames: Rename[]): { pairs: Pa
 /**
  * Renames worth confirming: tables that are the same object under another code, and columns of a
  * table that were probably renamed (a column disappeared and one of the same type appeared at its
- * place, or one with the same name).
+ * place, or one with the same name). Columns with the same id are the same column for sure; the
+ * change script renames them without asking.
  */
 export function suggestRenames(before: Model, after: Model): Rename[] {
   const suggestions: Rename[] = [];
@@ -81,8 +82,10 @@ export function suggestRenames(before: Model, after: Model): Rename[] {
     }
   }
   for (const { before: b, after: a } of pairs) {
-    const gone = b.columns.filter((c) => !a.columns.some((x) => x.code === c.code));
-    const added = a.columns.filter((c) => !b.columns.some((x) => x.code === c.code));
+    // Columns paired by id are renamed for sure; only the rest is a guess worth confirming.
+    const sameId = (x: Column, y: Column) => !!x.id && x.id === y.id;
+    const gone = b.columns.filter((c) => !a.columns.some((x) => x.code === c.code || sameId(x, c)));
+    const added = a.columns.filter((c) => !b.columns.some((x) => x.code === c.code || sameId(x, c)));
     for (const old of gone) {
       const sameType = (c: Column) => c.type.replace(/\s/g, '') === old.type.replace(/\s/g, '');
       const match = added.find((c) => c.name === old.name) ?? added.find((c) => sameType(c) && a.columns.indexOf(c) === b.columns.indexOf(old));
@@ -141,11 +144,22 @@ export function migrationSql(before: Model, after: Model, dialect: SqlDialect, o
     }
 
     const columnRenames = new Map(renames.filter((r) => r.kind === 'column' && r.table === a.code).map((r) => [r.from, r.to]));
+    // The same column: by id, then by code, then by a confirmed rename.
     const matched = new Map<Column, Column>();
-    for (const old of b.columns) {
-      const target = a.columns.find((c) => c.code === old.code) ?? a.columns.find((c) => c.code === columnRenames.get(old.code) && !b.columns.some((x) => x.code === c.code));
-      if (target) matched.set(target, old);
-    }
+    const paired = new Set<Column>();
+    const pair = (pick: (old: Column, c: Column) => boolean) => {
+      for (const old of b.columns) {
+        if (paired.has(old)) continue;
+        const target = a.columns.find((c) => !matched.has(c) && pick(old, c));
+        if (target) {
+          matched.set(target, old);
+          paired.add(old);
+        }
+      }
+    };
+    pair((old, c) => !!old.id && c.id === old.id);
+    pair((old, c) => c.code === old.code);
+    pair((old, c) => c.code === columnRenames.get(old.code));
     const kept = new Set(matched.values());
 
     for (const [c, old] of matched) {
@@ -180,7 +194,9 @@ export function migrationSql(before: Model, after: Model, dialect: SqlDialect, o
       }
     }
     const pkOf = (t: Table, map: (code: string) => string) => t.columns.filter((c) => c.pk).map((c) => map(c.code)).join(', ');
-    const oldPk = pkOf(b, (code) => columnRenames.get(code) ?? code);
+    // Renamed key columns (by id or confirmed) are still the same key.
+    const newCodes = new Map([...matched].map(([c, old]) => [old.code, c.code]));
+    const oldPk = pkOf(b, (code) => newCodes.get(code) ?? code);
     const newPk = pkOf(a, (code) => code);
     if (oldPk !== newPk) {
       summary.push(`${a.code}: změna primárního klíče (${oldPk || 'žádný'} → ${newPk || 'žádný'})`);

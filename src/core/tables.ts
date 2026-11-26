@@ -16,12 +16,31 @@ export function createContext(model: Model): ModelContext {
   };
 }
 
-let uidCounter = 0;
-/** Runtime identity for a table (stable while its code is being edited). */
-export function newUid(): string {
-  uidCounter += 1;
-  return `t${Date.now().toString(36)}${uidCounter}`;
+/**
+ * Identity of a new table, column or mapping. Random, so that two people working in different
+ * branches never invent the same one. It starts with a letter, so YAML never reads it as a number.
+ */
+export function newUid(prefix = 't'): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return prefix + [...bytes].map((b) => (b % 36).toString(36)).join('');
 }
+
+/**
+ * Identity derived from a text (FNV-1a). Used for objects that have none yet, such as models saved
+ * before format 9: everybody who opens such a model gets the same ids, in whichever branch.
+ */
+export function stableId(prefix: string, text: string): string {
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  for (let i = 0; i < text.length; i++) {
+    a = Math.imul(a ^ text.charCodeAt(i), 0x01000193);
+    b = Math.imul(b ^ text.charCodeAt(i), 0x811c9dc5) + a;
+  }
+  return prefix + ((a >>> 0).toString(36) + (b >>> 0).toString(36)).padStart(8, '0').slice(0, 10);
+}
+
+/** Id of a standard column: it belongs to the template, so it survives a rename of the table. */
+const templateId = (t: ColumnTemplate) => stableId('s', t.code);
 
 export function findTableType(standards: Standards, id: string): TableType | undefined {
   return standards.tableTypes.find((t) => t.id === id);
@@ -79,6 +98,7 @@ function templateVars(table: Table, type: TableType, standards: Standards, sourc
 
 function columnFromTemplate(t: ColumnTemplate, vars: TemplateVars): Column {
   const col: Column = {
+    id: templateId(t),
     name: fill(t.name, vars),
     code: fill(t.code, vars),
     type: t.type,
@@ -121,6 +141,58 @@ export function columnRoles(table: Table, model: Model): Map<string, ColumnRole>
     if (t.role && standard.has(code)) roles.set(code, t.role);
   }
   return roles;
+}
+
+/**
+ * Gives an id to every table and column that has none, and a new one to duplicates (a table file
+ * copied by hand, for instance). Standard columns take the id of their template, columns copied
+ * into a historized table the id of the source column, the rest is derived from the code.
+ * Returns the same array when nothing was missing, so it is cheap to call after every change.
+ */
+export function ensureIds(tables: Table[], standards: Standards): Table[] {
+  const tableIds = new Set<string>();
+  const done = new Map<Table, Table>();
+  const unique = (used: Set<string>, prefix: string, text: string): string => {
+    let id = stableId(prefix, text);
+    for (let n = 2; used.has(id); n++) id = stableId(prefix, `${text}#${n}`);
+    return id;
+  };
+  const fix = (table: Table): Table => {
+    let uid = table.uid;
+    if (!uid || tableIds.has(uid)) uid = unique(tableIds, 't', table.code);
+    tableIds.add(uid);
+    const used = new Set<string>();
+    const complete = table.columns.every((c) => c.id && !used.has(c.id) && used.add(c.id));
+    if (complete) return uid === table.uid ? table : { ...table, uid };
+
+    const type = findTableType(standards, table.type);
+    const sourceBefore = table.historizes ? tables.find((t) => t.code === table.historizes) : undefined;
+    const source = sourceBefore && (done.get(sourceBefore) ?? sourceBefore);
+    const templates = new Map<string, string>();
+    if (type) {
+      const vars = templateVars(table, type, standards, source);
+      for (const t of type.mandatoryColumns) templates.set(fill(t.code, vars), templateId(t));
+    }
+    used.clear();
+    for (const c of table.columns) if (c.id) used.add(c.id);
+    const seen = new Set<string>();
+    const columns = table.columns.map((c) => {
+      if (c.id && !seen.has(c.id)) {
+        seen.add(c.id);
+        return c;
+      }
+      const wanted = (c.origin === 'standard' && templates.get(c.code)) || (c.origin === 'historized' && source?.columns.find((s) => s.code === c.code)?.id) || undefined;
+      const id = wanted && !used.has(wanted) && !seen.has(wanted) ? wanted : unique(new Set([...used, ...seen]), 'c', c.code);
+      seen.add(id);
+      return { ...c, id };
+    });
+    return { ...table, uid, columns };
+  };
+  // Sources first: a historized table takes the ids of the columns it copies.
+  for (const t of tables) if (!t.historizes) done.set(t, fix(t));
+  for (const t of tables) if (t.historizes) done.set(t, fix(t));
+  const result = tables.map((t) => done.get(t)!);
+  return result.every((t, i) => t === tables[i]) ? tables : result;
 }
 
 /** Roles of the default standards by template code, for models saved before roles existed (format < 3). */
@@ -253,6 +325,7 @@ export function updateTableHeader(
 
 export function newUserColumn(name: string, ctx: ModelContext): Column {
   return {
+    id: newUid('c'),
     name,
     code: ctx.glossary.generate(name, ctx.naming).code,
     type: 'string(100)',

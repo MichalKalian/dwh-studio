@@ -1,5 +1,5 @@
 import { parse, stringify } from 'yaml';
-import { addLegacyRoles, newUid, splitLegacyDescription } from './tables.ts';
+import { addLegacyRoles, ensureIds, splitLegacyDescription } from './tables.ts';
 import { MODEL_FORMAT_VERSION } from './types.ts';
 import { DEFAULT_LAYER_SCHEME, DEFAULT_LAYER_SCHEMES } from './layers.ts';
 import { DEFAULT_MAPPING_TEMPLATE, normalizeMapping, renameMappings } from './mappings.ts';
@@ -91,8 +91,10 @@ export function serializeModel(model: Model, appVersion?: string): FileMap {
   files[GLOSSARY_FILE] = toYaml(model.glossary);
   for (const a of model.areas) files[`${AREAS_DIR}/${fileNameFor(a.id)}`] = toYaml(a);
   for (const t of model.tables) {
-    const { uid: _uid, ...persisted } = t;
-    files[`${TABLES_DIR}/${fileNameFor(t.code)}`] = toYaml(persisted);
+    // The ids come first, so that a rename shows in a diff as a change of the lines below them.
+    const { uid, ...rest } = t;
+    const columns = t.columns.map(({ id, ...column }) => ({ id, ...column }));
+    files[`${TABLES_DIR}/${fileNameFor(t.code)}`] = toYaml({ id: uid, ...rest, columns });
   }
   for (const d of model.diagrams) {
     if (d.nodes.length) files[`${DIAGRAMS_DIR}/${fileNameFor(d.id)}`] = toYaml(d);
@@ -126,12 +128,13 @@ export function serializeModel(model: Model, appVersion?: string): FileMap {
 
 export class ModelFormatError extends Error {}
 
-function normalizeTable(raw: Partial<Table>): Table {
+function normalizeTable(raw: Partial<Table> & { id?: unknown }): Table {
   // Before format 5 tables and columns had a single `description`; it becomes the Czech one.
-  const table = splitLegacyDescription(raw);
+  const { id, ...table } = splitLegacyDescription(raw);
   return {
     ...table,
-    uid: newUid(),
+    // Before format 9 there were no ids; `ensureIds` derives them from the codes.
+    uid: typeof id === 'string' && id ? id : undefined,
     name: table.name ?? '',
     code: table.code ?? '',
     type: table.type ?? '',
@@ -152,6 +155,7 @@ export function migrateManifest(raw: Partial<ModelManifest>): ModelManifest {
       `Model byl uložen novější verzí DWH Studio (formát ${version}, tato aplikace zná ${MODEL_FORMAT_VERSION}). Aktualizujte aplikaci.`,
     );
   }
+  // v8 → v9: tables and columns carry a stable `id` (normalizeTable, ensureIds in loadModel).
   // v1 → v2: the mappings/ directory was added; nothing to convert.
   // v2 → v3: roles of standard columns were added to the standards, see migrateStandards.
   // v3 → v4: the testdata/ directory was added; nothing to convert.
@@ -232,6 +236,8 @@ export async function loadModel(storage: ModelStorage): Promise<{ model: Model; 
     if (text) tables.push(normalizeTable(fromYaml<Partial<Table>>(text)));
   }
   tables.sort((a, b) => a.code.localeCompare(b.code));
+  const identified = ensureIds(tables, standards);
+  tables.splice(0, tables.length, ...identified);
 
   const diagrams: Diagram[] = [];
   for (const f of await storage.list(DIAGRAMS_DIR)) {

@@ -49,6 +49,12 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   `src/core/layers.ts`). Při změně členění se odkazy `schéma.tabulka` v Source SQL přepíšou
   (`followSchemaChanges`). Členění se edituje v `src/ui/LayerSchemesEditor.tsx` jako koncept uložený najednou
   (ne po klávesách, jinak by se Source SQL přepisovalo přes mezistavy); pravidla jsou v `schemeProblems`.
+- **Stabilní ID:** tabulka má `uid` (v YAML `id`), sloupec `id` (unikátní v rámci tabulky). Nové vznikají
+  náhodně (`newUid`), standardní sloupec má ID své šablony, sloupec zkopírovaný do historizované tabulky ID
+  zdrojového sloupce. Cokoli bez ID doplní `ensureIds` v `tables.ts` deterministicky z kódu (volá se při
+  načtení a po každém `mutate`), takže starý model dostane ve všech větvích stejná ID. Při kopírování sloupce
+  do téže tabulky ID nekopíruj. Přejmenování poznává `columnRenames` podle ID; pozice se bere jen u sloupců
+  bez ID a u standardních sloupců po změně šablony.
 - **Popisy:** tabulky, sloupce a šablony sloupců mají `description_en` a `description_cz`, nikdy jedno `description`.
 - **Kontroly:** každé pravidlo je v katalogu `CHECKS` ve `validate.ts` (id, úroveň error/warning/info, skupina).
   Nové pravidlo přidej tam; varování a doporučení jde vypnout (`disabled_checks` v manifestu), chyby ne.
@@ -61,7 +67,8 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   (`src/core/draft.ts`, klíč podle názvu složky a modelu). Při otevření se nabídne obnovení, nikdy se
   neaplikuje sám; uložení, znovunačtení a zavření ho mažou.
 - **Změnový skript** (`src/core/migration.ts`): porovnává model s `session.saved` (stav při načtení nebo
-  uložení, tabulky se párují přes `uid`) nebo s modelem z jiné složky (párování kódem a potvrzená přejmenování).
+  uložení) nebo s modelem z jiné složky. Tabulky se párují přes `uid`, sloupce přes `id`, teprve pak kódem a
+  potvrzeným přejmenováním (odhady `suggestRenames` jen pro to, co ID nespáruje).
 - **Kontrola SQL při psaní** (`src/core/sqlcheck.ts`, `checkSql` v `src/ui/duckdb.ts`): vlastní připojení a
   připojená stínová databáze `dwh_check` s prázdnými tabulkami modelu, aby se nedotkla testovacích dat.
 - **Testování práce se složkou:** v headless prohlížeči jde `window.showDirectoryPicker` nahradit falešným
@@ -137,7 +144,7 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
                          (26 tabulek, 15 mappingů), `createCoreExample` = malé jádro, o které se opírají testy
 src/defaults/            výchozí table-types.yaml a glossary.yaml
 src/storage/             FolderStorage (File System Access API), MemoryStorage (demo)
-src/ui/                  React komponenty; stav v useModelStore.ts (tabulky a mappingy identifikuje runtime `uid`)
+src/ui/                  React komponenty; stav v useModelStore.ts (tabulky identifikuje uložené `uid`, mappingy runtime `uid`)
   SqlEditor.tsx          editor SQL (CodeMirror 6, jediná externí UI knihovna)
 example-model/           ukázkový model (generuje `npm run example-model`)
 e2e/                     testy hotové aplikace v prohlížeči (helpers.ts = falešná složka, app.e2e.ts)
@@ -188,6 +195,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.17 – rozšířený ukázkový model s úplným tokem STG → MART (example.test.ts ho celý spouští v DuckDB)
    ✅ 0.18 – spolehlivost: upozornění na změny na disku, ověření otisku DuckDB, žádné stahování rozšíření,
    testy v PostgreSQL a v prohlížeči
+   ✅ 0.19 – stabilní ID tabulek a sloupců v YAML (formát 9)
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.
