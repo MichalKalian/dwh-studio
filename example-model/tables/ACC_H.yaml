@@ -75,6 +75,12 @@ columns:
     type: bigint
     nullable: false
     origin: historized
+  - name: Branch Key
+    code: BRNCH_KEY
+    code_locked: true
+    type: bigint
+    nullable: true
+    origin: historized
   - name: Valid To Timestamp
     code: VALID_TO_TS
     type: timestamp

@@ -1,0 +1,30 @@
+id: CORE_CARD_MERGE
+target: CARD
+pattern: merge
+description: Platební karty ze stagingu, navázané na účet.
+sources:
+  - table: STG_CARD
+    alias: S
+  - table: ACC
+    alias: A
+columns:
+  - target: CARD_NUM
+    expression: SRC.CARD_NUM
+  - target: EXPIR_DT
+    expression: SRC.EXPIR_DT
+  - target: STAT_CD
+    expression: SRC.STAT_CD
+  - target: ACC_KEY
+    expression: SRC.ACC_KEY
+  - target: SRC_SYS_CD
+    expression: SRC.SRC_SYS_CD
+source_sql: |
+  SELECT
+    S.CARD_NUM,
+    TRY_CAST(S.EXPIR_DT AS DATE) AS EXPIR_DT,
+    S.STAT_CD,
+    A.ACC_KEY,
+    S.SRC_SYS_CD
+  FROM STG.STG_CARD S
+  JOIN CORE.ACC A
+    ON A.ACC_NUM = S.ACC_NUM

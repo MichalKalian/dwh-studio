@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { columnsCsv, modelDocHtml, tablesCsv } from './docs.ts';
-import { createExampleModel } from './example.ts';
+import { createCoreExample as createExampleModel } from './example.ts';
 import { generatedSqlFiles, syncGeneratedSql } from './outputs.ts';
 import { defaultModel } from './testing.ts';
 import type { Model } from './types.ts';

@@ -1,0 +1,64 @@
+name: Product
+code: D_PROD
+type: dimension
+areas:
+  - reporting
+  - product
+columns:
+  - name: Product Key
+    code: PROD_KEY
+    type: bigint
+    nullable: false
+    origin: standard
+    pk: true
+    description_en: Surrogate key of the dimension.
+    description_cz: Surrogate klíč dimenze.
+  - name: Product Code
+    code: PROD_CD
+    type: string(30)
+    nullable: false
+    origin: user
+    bk: true
+  - name: Product Name
+    code: PROD_NM
+    type: string(200)
+    nullable: true
+    origin: user
+  - name: Valid From Timestamp
+    code: VALID_FROM_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description_en: Start of validity of the version.
+    description_cz: Začátek platnosti verze.
+  - name: Valid To Timestamp
+    code: VALID_TO_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description_en: End of validity of the version.
+    description_cz: Konec platnosti verze.
+  - name: Current Flag
+    code: CURR_FLG
+    type: boolean
+    nullable: false
+    origin: standard
+    description_en: Current version flag.
+    description_cz: Příznak aktuální verze.
+  - name: Insert Timestamp
+    code: INS_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description_en: Time the record was inserted.
+    description_cz: Čas vložení záznamu.
+  - name: Batch Id
+    code: BATCH_ID
+    type: bigint
+    nullable: false
+    origin: standard
+    description_en: Batch id.
+    description_cz: Identifikátor dávky.
+relations: []
+description_en: Banking products.
+description_cz: Bankovní produkty.

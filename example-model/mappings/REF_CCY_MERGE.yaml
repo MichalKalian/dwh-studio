@@ -1,0 +1,20 @@
+id: REF_CCY_MERGE
+target: REF_CCY
+pattern: merge
+description: Číselník měn ze stagingu.
+sources:
+  - table: STG_CCY
+    alias: S
+columns:
+  - target: CCY_CD
+    expression: SRC.CCY_CD
+  - target: CCY_NM
+    expression: SRC.CCY_NM
+  - target: SRC_SYS_CD
+    expression: SRC.SRC_SYS_CD
+source_sql: |
+  SELECT
+    S.CCY_CD,
+    S.CCY_NM,
+    S.SRC_SYS_CD
+  FROM STG.STG_CCY S

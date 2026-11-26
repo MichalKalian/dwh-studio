@@ -1,0 +1,47 @@
+id: CORE_TXN_MERGE
+target: TXN
+pattern: merge
+description: Transakce ze stagingu s klíči účtu, měny a typu transakce.
+sources:
+  - table: STG_TXN
+    alias: S
+  - table: ACC
+    alias: A
+  - table: REF_CCY
+    alias: Y
+  - table: REF_TXN_TP
+    alias: T
+columns:
+  - target: TXN_ID
+    expression: SRC.TXN_ID
+  - target: BOOK_DT
+    expression: SRC.BOOK_DT
+  - target: TXN_AMT
+    expression: SRC.TXN_AMT
+  - target: VAR_SYM
+    expression: SRC.VAR_SYM
+  - target: ACC_KEY
+    expression: SRC.ACC_KEY
+  - target: CCY_KEY
+    expression: SRC.CCY_KEY
+  - target: TXN_TP_KEY
+    expression: SRC.TXN_TP_KEY
+  - target: SRC_SYS_CD
+    expression: SRC.SRC_SYS_CD
+source_sql: |
+  SELECT
+    S.TXN_ID,
+    TRY_CAST(S.BOOK_DT AS DATE) AS BOOK_DT,
+    TRY_CAST(S.TXN_AMT AS DECIMAL(18,2)) AS TXN_AMT,
+    S.VAR_SYM,
+    A.ACC_KEY,
+    Y.CCY_KEY,
+    T.TXN_TP_KEY,
+    S.SRC_SYS_CD
+  FROM STG.STG_TXN S
+  JOIN CORE.ACC A
+    ON A.ACC_NUM = S.ACC_NUM
+  JOIN REF.REF_CCY Y
+    ON Y.CCY_CD = S.CCY_CD
+  LEFT JOIN REF.REF_TXN_TP T
+    ON T.TXN_TP_CD = S.TXN_TP_CD

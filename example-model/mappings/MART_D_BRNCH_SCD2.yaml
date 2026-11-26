@@ -1,0 +1,28 @@
+id: MART_D_BRNCH_SCD2
+target: D_BRNCH
+pattern: scd2
+description: Dimenze pobočky s názvem země.
+sources:
+  - table: BRNCH
+    alias: B
+  - table: REF_CNTRY
+    alias: C
+columns:
+  - target: BRNCH_CD
+    expression: SRC.BRNCH_CD
+  - target: BRNCH_NM
+    expression: SRC.BRNCH_NM
+  - target: CITY
+    expression: SRC.CITY
+  - target: CNTRY_NM
+    expression: SRC.CNTRY_NM
+source_sql: |
+  SELECT
+    B.BRNCH_CD,
+    B.BRNCH_NM,
+    B.CITY,
+    C.CNTRY_NM
+  FROM CORE.BRNCH B
+  LEFT JOIN REF.REF_CNTRY C
+    ON C.CNTRY_KEY = B.CNTRY_KEY
+  WHERE B.DEL_FLG = FALSE

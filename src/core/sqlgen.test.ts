@@ -1,6 +1,6 @@
 import { DuckDBInstance, type DuckDBConnection } from '@duckdb/node-api';
 import { describe, expect, it } from 'vitest';
-import { createExampleModel } from './example.ts';
+import { createCoreExample as createExampleModel } from './example.ts';
 import { loadSql, modelDdl, modelLoadSql, orderMappings, physicalType, tableDdl } from './sqlgen.ts';
 import { createContext, createTable, newUserColumn } from './tables.ts';
 import { defaultModel } from './testing.ts';

@@ -120,7 +120,8 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   yamlio.ts              model ⇄ YAML (jeden soubor na objekt, snake_case klíče), migrace formátu
   validate.ts            kontrola modelu: katalog pravidel CHECKS
   version.ts             porovnání verzí, kontrola GitHub Releases
-  example.ts, newModel.ts  ukázkový a nový model
+  example.ts, newModel.ts  ukázkový a nový model; `createExampleModel` = plný model pro demo a example-model/
+                         (26 tabulek, 15 mappingů), `createCoreExample` = malé jádro, o které se opírají testy
 src/defaults/            výchozí table-types.yaml a glossary.yaml
 src/storage/             FolderStorage (File System Access API), MemoryStorage (demo)
 src/ui/                  React komponenty; stav v useModelStore.ts (tabulky a mappingy identifikuje runtime `uid`)
@@ -169,6 +170,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    kontrola SQL při psaní
    ✅ 0.16 – linie sloupců, smazání ve zdroji, očekávané výsledky testu, formátování SQL, porovnání verzí,
    kopie a hromadné akce, najít a nahradit, stavy a poznámky, automatické ukládání SQL, DuckDB offline
+   ✅ 0.17 – rozšířený ukázkový model s úplným tokem STG → MART (example.test.ts ho celý spouští v DuckDB)
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

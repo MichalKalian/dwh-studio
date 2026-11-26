@@ -2,3 +2,5 @@ CUST_NUM,FRST_NM,LAST_NM,BIRTH_DT,EMAIL,CNTRY_CD
 C001,Jan,Novák,1980-05-01,Jan.Novak@example.com,CZ
 C002,Eva,Malá,1992-11-23,eva.mala@example.com,SK
 C003,Hans,Müller,31.12.1975,,DE
+C004,Petr,Svoboda,1988-03-14,petr.svoboda@example.com,CZ
+C005,Anna,Kováčová,1995-07-30,anna.kovacova@example.com,SK

@@ -107,3 +107,4 @@ relations:
 historized_table: CUST_H
 description_en: Bank customers.
 description_cz: Zákazníci banky.
+status: approved

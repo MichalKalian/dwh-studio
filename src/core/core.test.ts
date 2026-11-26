@@ -9,7 +9,7 @@ import {
   setExpression,
   sourceSqlSkeleton,
 } from './mappings.ts';
-import { createExampleModel } from './example.ts';
+import { createCoreExample as createExampleModel } from './example.ts';
 import { MODEL_FORMAT_VERSION, type Mapping } from './types.ts';
 import { createContext, createTable, generateHistorized, newUserColumn, regenerateColumnCodes, updateTableHeader } from './tables.ts';
 import { defaultModel } from './testing.ts';

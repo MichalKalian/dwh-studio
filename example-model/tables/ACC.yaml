@@ -62,6 +62,12 @@ columns:
     type: bigint
     nullable: false
     origin: user
+  - name: Branch Key
+    code: BRNCH_KEY
+    code_locked: true
+    type: bigint
+    nullable: true
+    origin: user
   - name: Source System Code
     code: SRC_SYS_CD
     type: string(30)
@@ -122,6 +128,13 @@ relations:
       - from: CCY_KEY
         to: CCY_KEY
     cardinality: N:1
+  - name: ACC_BRNCH_FK
+    to: BRNCH
+    columns:
+      - from: BRNCH_KEY
+        to: BRNCH_KEY
+    cardinality: N:1
 historized_table: ACC_H
 description_en: Bank accounts of customers.
 description_cz: Bankovní účty zákazníků.
+status: ready

@@ -1,0 +1,48 @@
+id: MART_F_ACC_BAL_INC
+target: F_ACC_BAL
+pattern: incremental
+description: Denní snímek zůstatků účtů; za jeden den se účet zapíše jen jednou.
+sources:
+  - table: ACC
+    alias: A
+  - table: CUST
+    alias: C
+  - table: D_CUST
+    alias: DC
+  - table: REF_CCY
+    alias: Y
+columns:
+  - target: CUST_KEY
+    expression: SRC.CUST_KEY
+  - target: SNAP_DT
+    expression: SRC.SNAP_DT
+  - target: ACC_NUM
+    expression: SRC.ACC_NUM
+  - target: BAL_AMT
+    expression: SRC.BAL_AMT
+  - target: CCY_CD
+    expression: SRC.CCY_CD
+source_sql: |
+  SELECT
+    DC.CUST_KEY,
+    CURRENT_DATE AS SNAP_DT,
+    A.ACC_NUM,
+    A.BAL_AMT,
+    Y.CCY_CD
+  FROM CORE.ACC A
+  JOIN CORE.CUST C
+    ON C.CUST_KEY = A.CUST_KEY
+  JOIN MART.D_CUST DC
+    ON DC.CUST_NUM = C.CUST_NUM
+    AND DC.CURR_FLG = TRUE
+  JOIN REF.REF_CCY Y
+    ON Y.CCY_KEY = A.CCY_KEY
+  WHERE A.DEL_FLG = FALSE
+    AND A.BAL_AMT IS NOT NULL
+    AND NOT EXISTS (
+      SELECT
+        1
+      FROM MART.F_ACC_BAL F
+      WHERE F.ACC_NUM = A.ACC_NUM
+        AND F.SNAP_DT = CURRENT_DATE
+    )

@@ -1,0 +1,64 @@
+id: MART_F_TXN_INC
+target: F_TXN
+pattern: incremental
+description: "Fakt transakcí: přidávají se jen transakce, které ve faktu ještě nejsou. Klíče dimenzí míří na aktuální verze."
+sources:
+  - table: TXN
+    alias: T
+  - table: ACC
+    alias: A
+  - table: CUST
+    alias: C
+  - table: D_ACC
+    alias: DA
+  - table: D_CUST
+    alias: DC
+  - table: REF_CCY
+    alias: Y
+  - table: REF_TXN_TP
+    alias: TT
+columns:
+  - target: ACC_KEY
+    expression: SRC.ACC_KEY
+  - target: CUST_KEY
+    expression: SRC.CUST_KEY
+  - target: TXN_ID
+    expression: SRC.TXN_ID
+  - target: BOOK_DT
+    expression: SRC.BOOK_DT
+  - target: TXN_AMT
+    expression: SRC.TXN_AMT
+  - target: CCY_CD
+    expression: SRC.CCY_CD
+  - target: TXN_TP_CD
+    expression: SRC.TXN_TP_CD
+source_sql: |
+  SELECT
+    DA.ACC_KEY,
+    DC.CUST_KEY,
+    T.TXN_ID,
+    T.BOOK_DT,
+    T.TXN_AMT,
+    Y.CCY_CD,
+    TT.TXN_TP_CD
+  FROM CORE.TXN T
+  JOIN CORE.ACC A
+    ON A.ACC_KEY = T.ACC_KEY
+  JOIN CORE.CUST C
+    ON C.CUST_KEY = A.CUST_KEY
+  JOIN MART.D_ACC DA
+    ON DA.ACC_NUM = A.ACC_NUM
+    AND DA.CURR_FLG = TRUE
+  JOIN MART.D_CUST DC
+    ON DC.CUST_NUM = C.CUST_NUM
+    AND DC.CURR_FLG = TRUE
+  JOIN REF.REF_CCY Y
+    ON Y.CCY_KEY = T.CCY_KEY
+  LEFT JOIN REF.REF_TXN_TP TT
+    ON TT.TXN_TP_KEY = T.TXN_TP_KEY
+  WHERE NOT EXISTS (
+    SELECT
+      1
+    FROM MART.F_TXN F
+    WHERE F.TXN_ID = T.TXN_ID
+  )

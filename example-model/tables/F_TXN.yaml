@@ -1,0 +1,75 @@
+name: Transaction
+code: F_TXN
+type: fact
+areas:
+  - reporting
+  - payment
+columns:
+  - name: Account Key
+    code: ACC_KEY
+    code_locked: true
+    type: bigint
+    nullable: false
+    origin: user
+  - name: Customer Key
+    code: CUST_KEY
+    code_locked: true
+    type: bigint
+    nullable: false
+    origin: user
+  - name: Transaction Id
+    code: TXN_ID
+    type: string(40)
+    nullable: false
+    origin: user
+  - name: Booking Date
+    code: BOOK_DT
+    type: date
+    nullable: false
+    origin: user
+  - name: Transaction Amount
+    code: TXN_AMT
+    type: decimal(18,2)
+    nullable: false
+    origin: user
+  - name: Currency Code
+    code: CCY_CD
+    type: string(3)
+    nullable: true
+    origin: user
+  - name: Transaction Type Code
+    code: TXN_TP_CD
+    type: string(50)
+    nullable: true
+    origin: user
+  - name: Insert Timestamp
+    code: INS_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description_en: Time the record was inserted.
+    description_cz: Čas vložení záznamu.
+  - name: Batch Id
+    code: BATCH_ID
+    type: bigint
+    nullable: false
+    origin: standard
+    description_en: Batch id.
+    description_cz: Identifikátor dávky.
+relations:
+  - name: F_TXN_D_ACC_FK
+    to: D_ACC
+    columns:
+      - from: ACC_KEY
+        to: ACC_KEY
+    cardinality: N:1
+  - name: F_TXN_D_CUST_FK
+    to: D_CUST
+    columns:
+      - from: CUST_KEY
+        to: CUST_KEY
+    cardinality: N:1
+description_en: Transactions on bank accounts.
+description_cz: Transakce na bankovních účtech.
+status: draft
+note: Ověřit s reportingem, zda stačí kód typu transakce.

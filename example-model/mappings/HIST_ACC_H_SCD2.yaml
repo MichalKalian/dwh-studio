@@ -1,0 +1,49 @@
+id: HIST_ACC_H_SCD2
+target: ACC_H
+pattern: scd2
+description: "Historie účtu: každá změna sledovaných atributů založí novou verzi."
+detect_deletes: true
+sources:
+  - table: ACC
+    alias: A
+columns:
+  - target: ACC_KEY
+    expression: SRC.ACC_KEY
+  - target: ACC_NUM
+    expression: SRC.ACC_NUM
+  - target: IBAN
+    expression: SRC.IBAN
+  - target: OPEN_DT
+    expression: SRC.OPEN_DT
+  - target: CLOSE_DT
+    expression: SRC.CLOSE_DT
+  - target: BAL_AMT
+    expression: SRC.BAL_AMT
+  - target: CUST_KEY
+    expression: SRC.CUST_KEY
+  - target: PROD_KEY
+    expression: SRC.PROD_KEY
+  - target: ACC_TP_KEY
+    expression: SRC.ACC_TP_KEY
+  - target: CCY_KEY
+    expression: SRC.CCY_KEY
+  - target: BRNCH_KEY
+    expression: SRC.BRNCH_KEY
+  - target: SRC_SYS_CD
+    expression: SRC.SRC_SYS_CD
+source_sql: |
+  SELECT
+    A.ACC_KEY,
+    A.ACC_NUM,
+    A.IBAN,
+    A.OPEN_DT,
+    A.CLOSE_DT,
+    A.BAL_AMT,
+    A.CUST_KEY,
+    A.PROD_KEY,
+    A.ACC_TP_KEY,
+    A.CCY_KEY,
+    A.BRNCH_KEY,
+    A.SRC_SYS_CD
+  FROM CORE.ACC A
+  WHERE A.DEL_FLG = FALSE

@@ -1,0 +1,89 @@
+name: Account
+code: D_ACC
+type: dimension
+areas:
+  - reporting
+  - account
+columns:
+  - name: Account Key
+    code: ACC_KEY
+    type: bigint
+    nullable: false
+    origin: standard
+    pk: true
+    description_en: Surrogate key of the dimension.
+    description_cz: Surrogate klíč dimenze.
+  - name: Account Number
+    code: ACC_NUM
+    type: string(34)
+    nullable: false
+    origin: user
+    bk: true
+  - name: Iban
+    code: IBAN
+    type: string(34)
+    nullable: true
+    origin: user
+  - name: Opening Date
+    code: OPEN_DT
+    type: date
+    nullable: true
+    origin: user
+  - name: Product Name
+    code: PROD_NM
+    type: string(200)
+    nullable: true
+    origin: user
+  - name: Account Type Name
+    code: ACC_TP_NM
+    type: string(200)
+    nullable: true
+    origin: user
+  - name: Currency Code
+    code: CCY_CD
+    type: string(3)
+    nullable: true
+    origin: user
+  - name: Branch Name
+    code: BRNCH_NM
+    type: string(100)
+    nullable: true
+    origin: user
+  - name: Valid From Timestamp
+    code: VALID_FROM_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description_en: Start of validity of the version.
+    description_cz: Začátek platnosti verze.
+  - name: Valid To Timestamp
+    code: VALID_TO_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description_en: End of validity of the version.
+    description_cz: Konec platnosti verze.
+  - name: Current Flag
+    code: CURR_FLG
+    type: boolean
+    nullable: false
+    origin: standard
+    description_en: Current version flag.
+    description_cz: Příznak aktuální verze.
+  - name: Insert Timestamp
+    code: INS_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description_en: Time the record was inserted.
+    description_cz: Čas vložení záznamu.
+  - name: Batch Id
+    code: BATCH_ID
+    type: bigint
+    nullable: false
+    origin: standard
+    description_en: Batch id.
+    description_cz: Identifikátor dávky.
+relations: []
+description_en: Bank accounts of customers.
+description_cz: Bankovní účty zákazníků.

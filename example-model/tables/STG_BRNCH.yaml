@@ -1,0 +1,50 @@
+name: Branch
+code: STG_BRNCH
+type: stage
+areas:
+  - account
+columns:
+  - name: Branch Code
+    code: BRNCH_CD
+    type: string(10)
+    nullable: true
+    origin: user
+  - name: Branch Name
+    code: BRNCH_NM
+    type: string(100)
+    nullable: true
+    origin: user
+  - name: City
+    code: CITY
+    type: string(100)
+    nullable: true
+    origin: user
+  - name: Country Code
+    code: CNTRY_CD
+    type: string(2)
+    nullable: true
+    origin: user
+  - name: Load Timestamp
+    code: LOAD_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description_en: Time the record was loaded into the DWH.
+    description_cz: Čas načtení záznamu do DWH.
+  - name: Source System Code
+    code: SRC_SYS_CD
+    type: string(30)
+    nullable: false
+    origin: standard
+    description_en: Source system code.
+    description_cz: Kód zdrojového systému.
+  - name: Batch Id
+    code: BATCH_ID
+    type: bigint
+    nullable: false
+    origin: standard
+    description_en: Id of the batch that loaded the record.
+    description_cz: Identifikátor dávky, která záznam načetla.
+relations: []
+description_en: Branches of the bank.
+description_cz: Pobočky banky.

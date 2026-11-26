@@ -3,6 +3,12 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.17.0 – 2026-11-26
+
+- Rozšířený ukázkový model: 26 tabulek místo 13 (účty, transakce, karty, pobočky a produkty se stagingem, historií, dimenzemi a dvěma fakty) v šesti oblastech.
+- 15 mappingů pokrývá celý tok od stagingu po datamart: merge, SCD2, přírůstková fakta a detekce smazaných účtů. Všechny běží v DuckDB.
+- Testovací data pro všechny stagingové tabulky a číselníky, očekávané výsledky pro dvě dimenze a ukázkové stavy s poznámkami.
+
 ## 0.16.0 – 2026-11-26
 
 - Linie sloupců: u tabulky nová sekce „Linie sloupců“ ukazuje, ze kterých zdrojových sloupců se sloupec počítá a kam dál teče. V mappingu je zdroj vidět u každého cílového sloupce.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createExampleModel } from './example.ts';
+import { createCoreExample as createExampleModel } from './example.ts';
 import { cleanTableType, deleteTableType, newTableType, regenerateModel, saveTableType, typeDeletionBlock, typeProblems } from './rebuild.ts';
 import { loadSql, tableDdl } from './sqlgen.ts';
 import { findTableType } from './tables.ts';

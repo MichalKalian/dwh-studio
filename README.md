@@ -3,7 +3,7 @@
 Webový modelovací nástroj pro datové sklady (podobný PowerDesigneru). Model se ukládá jako YAML soubory
 v git repozitáři, takže každá větev může mít vlastní verzi modelu a změny se slučují přes pull requesty.
 
-## Funkce (verze 0.16)
+## Funkce (verze 0.17)
 
 - **Diagram datového modelu**: tabulky barevně podle typu, sloupce s PK/FK/BK, vazby s kardinalitou
   (crow's foot) a historizace. Diagram pro celý model i pro každou oblast, přetahování, zoom, automatické
@@ -114,7 +114,9 @@ generated/<dialekt>/ddl, load  vygenerované SQL (volitelně, tlačítkem ve Vý
 ```
 
 Každý objekt má vlastní soubor, aby byly diffy a merge v gitu malé a čitelné. Ukázkový model je ve složce
-[`example-model/`](example-model).
+[`example-model/`](example-model): banka s 26 tabulkami (staging, číselníky, core, historie, dimenze a fakta),
+15 mappingy a testovacími daty, nad kterou lze na záložce Test spustit celý tok od stagingu po datamart.
+Stejný model se otevře tlačítkem **Vyzkoušet demo model**.
 
 Logické datové typy sloupců: `string(n)`, `text`, `integer`, `bigint`, `decimal(p,s)`, `date`, `timestamp`,
 `boolean`. Na fyzické typy konkrétní databáze se převedou při generování SQL.

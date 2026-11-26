@@ -1,7 +1,7 @@
 import { DuckDBInstance } from '@duckdb/node-api';
 import { describe, expect, it } from 'vitest';
 import { draftDiffers, draftIsCurrent, draftKey, makeDraft, modelFromDraft, parseDraft } from './draft.ts';
-import { createExampleModel } from './example.ts';
+import { createCoreExample as createExampleModel } from './example.ts';
 import { mergeGlossary, parseGlossary, planGlossaryImport } from './glossaryio.ts';
 import { addSelectItem, mapFromSource, matchByName, sourceColumns } from './mapsource.ts';
 import { createMapping } from './mappings.ts';

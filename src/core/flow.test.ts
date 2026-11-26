@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deriveTable, suggestedNextType } from './derive.ts';
-import { createExampleModel } from './example.ts';
+import { createCoreExample as createExampleModel } from './example.ts';
 import { humanizeName, importTable, logicalType, parseColumnList, parseDdl, parseImport } from './importer.ts';
 import { LINEAGE_DIAGRAM, layoutLineage, lineageChain, lineageEdges, lineageLevels, lineageTables } from './lineage.ts';
 import { loadSql } from './sqlgen.ts';

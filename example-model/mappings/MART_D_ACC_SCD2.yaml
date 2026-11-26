@@ -1,0 +1,50 @@
+id: MART_D_ACC_SCD2
+target: D_ACC
+pattern: scd2
+description: Dimenze účtu s názvy produktu, typu účtu a pobočky.
+detect_deletes: true
+sources:
+  - table: ACC
+    alias: A
+  - table: PROD
+    alias: P
+  - table: REF_ACC_TP
+    alias: T
+  - table: REF_CCY
+    alias: Y
+  - table: BRNCH
+    alias: B
+columns:
+  - target: ACC_NUM
+    expression: SRC.ACC_NUM
+  - target: IBAN
+    expression: SRC.IBAN
+  - target: OPEN_DT
+    expression: SRC.OPEN_DT
+  - target: PROD_NM
+    expression: SRC.PROD_NM
+  - target: ACC_TP_NM
+    expression: SRC.ACC_TP_NM
+  - target: CCY_CD
+    expression: SRC.CCY_CD
+  - target: BRNCH_NM
+    expression: SRC.BRNCH_NM
+source_sql: |
+  SELECT
+    A.ACC_NUM,
+    A.IBAN,
+    A.OPEN_DT,
+    P.PROD_NM,
+    T.ACC_TP_NM,
+    Y.CCY_CD,
+    B.BRNCH_NM
+  FROM CORE.ACC A
+  JOIN CORE.PROD P
+    ON P.PROD_KEY = A.PROD_KEY
+  JOIN REF.REF_ACC_TP T
+    ON T.ACC_TP_KEY = A.ACC_TP_KEY
+  JOIN REF.REF_CCY Y
+    ON Y.CCY_KEY = A.CCY_KEY
+  LEFT JOIN CORE.BRNCH B
+    ON B.BRNCH_KEY = A.BRNCH_KEY
+  WHERE A.DEL_FLG = FALSE

@@ -2,6 +2,7 @@ name: Product
 code: PROD
 type: domain
 areas:
+  - product
   - account
 columns:
   - name: Product Key

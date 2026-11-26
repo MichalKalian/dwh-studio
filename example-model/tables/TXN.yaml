@@ -2,6 +2,7 @@ name: Transaction
 code: TXN
 type: domain
 areas:
+  - payment
   - account
 columns:
   - name: Transaction Key
@@ -44,6 +45,12 @@ columns:
     code_locked: true
     type: bigint
     nullable: false
+    origin: user
+  - name: Transaction Type Key
+    code: TXN_TP_KEY
+    code_locked: true
+    type: bigint
+    nullable: true
     origin: user
   - name: Source System Code
     code: SRC_SYS_CD
@@ -92,6 +99,12 @@ relations:
     columns:
       - from: CCY_KEY
         to: CCY_KEY
+    cardinality: N:1
+  - name: TXN_REF_TXN_TP_FK
+    to: REF_TXN_TP
+    columns:
+      - from: TXN_TP_KEY
+        to: TXN_TP_KEY
     cardinality: N:1
 description_en: Transactions on bank accounts.
 description_cz: Transakce na bankovních účtech.

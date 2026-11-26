@@ -1,6 +1,6 @@
 import { DuckDBInstance } from '@duckdb/node-api';
 import { describe, expect, it } from 'vitest';
-import { createExampleModel } from './example.ts';
+import { createCoreExample as createExampleModel } from './example.ts';
 import { createContext, createTable, newUserColumn } from './tables.ts';
 import { followTestData, parseCsv, sampleCsv, setTestData, testDataSql } from './testdata.ts';
 import { defaultModel } from './testing.ts';

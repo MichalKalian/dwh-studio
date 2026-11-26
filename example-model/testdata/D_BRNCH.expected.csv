@@ -1,0 +1,4 @@
+BRNCH_CD,BRNCH_NM,CITY,CNTRY_NM,CURR_FLG
+B001,Praha 1,Praha,Česko,true
+B002,Brno střed,Brno,Česko,true
+B003,Bratislava,Bratislava,Slovensko,true

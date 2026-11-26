@@ -1,0 +1,18 @@
+id: MART_D_PROD_SCD2
+target: D_PROD
+pattern: scd2
+description: Dimenze produktu.
+sources:
+  - table: PROD
+    alias: P
+columns:
+  - target: PROD_CD
+    expression: SRC.PROD_CD
+  - target: PROD_NM
+    expression: SRC.PROD_NM
+source_sql: |
+  SELECT
+    P.PROD_CD,
+    P.PROD_NM
+  FROM CORE.PROD P
+  WHERE P.DEL_FLG = FALSE

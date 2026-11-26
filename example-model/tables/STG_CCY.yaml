@@ -1,0 +1,40 @@
+name: Currency
+code: STG_CCY
+type: stage
+areas:
+  - reference
+columns:
+  - name: Currency Code
+    code: CCY_CD
+    type: string(3)
+    nullable: true
+    origin: user
+  - name: Currency Name
+    code: CCY_NM
+    type: string(100)
+    nullable: true
+    origin: user
+  - name: Load Timestamp
+    code: LOAD_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description_en: Time the record was loaded into the DWH.
+    description_cz: Čas načtení záznamu do DWH.
+  - name: Source System Code
+    code: SRC_SYS_CD
+    type: string(30)
+    nullable: false
+    origin: standard
+    description_en: Source system code.
+    description_cz: Kód zdrojového systému.
+  - name: Batch Id
+    code: BATCH_ID
+    type: bigint
+    nullable: false
+    origin: standard
+    description_en: Id of the batch that loaded the record.
+    description_cz: Identifikátor dávky, která záznam načetla.
+relations: []
+description_en: Currencies (ISO 4217).
+description_cz: Číselník měn (ISO 4217).

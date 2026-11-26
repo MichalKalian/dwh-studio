@@ -1,0 +1,5 @@
+PROD_CD,PROD_NM,CURR_FLG
+P-CUR,Běžný účet Standard,true
+P-SAV,Spořicí účet Plus,true
+P-LOAN,Spotřebitelský úvěr,true
+P-PREM,Prémiový účet,true

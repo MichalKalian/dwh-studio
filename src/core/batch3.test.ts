@@ -1,7 +1,7 @@
 import { DuckDBInstance } from '@duckdb/node-api';
 import { describe, expect, it } from 'vitest';
 import { modelChanges } from './compare.ts';
-import { createExampleModel } from './example.ts';
+import { createCoreExample as createExampleModel } from './example.ts';
 import { mappingColumnLineage, selectItems, tableColumnLineage } from './lineage.ts';
 import { planReplace } from './replace.ts';
 import { formatSql } from './sqlformat.ts';

@@ -1,0 +1,30 @@
+id: CORE_BRNCH_MERGE
+target: BRNCH
+pattern: merge
+description: Pobočky ze stagingu, dohledání klíče země.
+sources:
+  - table: STG_BRNCH
+    alias: S
+  - table: REF_CNTRY
+    alias: C
+columns:
+  - target: BRNCH_CD
+    expression: SRC.BRNCH_CD
+  - target: BRNCH_NM
+    expression: SRC.BRNCH_NM
+  - target: CITY
+    expression: SRC.CITY
+  - target: CNTRY_KEY
+    expression: SRC.CNTRY_KEY
+  - target: SRC_SYS_CD
+    expression: SRC.SRC_SYS_CD
+source_sql: |
+  SELECT
+    S.BRNCH_CD,
+    S.BRNCH_NM,
+    S.CITY,
+    C.CNTRY_KEY,
+    S.SRC_SYS_CD
+  FROM STG.STG_BRNCH S
+  LEFT JOIN REF.REF_CNTRY C
+    ON C.CNTRY_CD = S.CNTRY_CD

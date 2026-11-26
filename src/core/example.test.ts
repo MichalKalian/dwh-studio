@@ -1,0 +1,156 @@
+import { DuckDBInstance } from '@duckdb/node-api';
+import { describe, expect, it } from 'vitest';
+import { modelDocHtml } from './docs.ts';
+import { createCoreExample, createExampleModel } from './example.ts';
+import { lineageEdges, lineageLevels, lineageTables, tableColumnLineage } from './lineage.ts';
+import { generatedSqlFiles } from './outputs.ts';
+import { loadSql, modelDdl, orderMappings } from './sqlgen.ts';
+import { setTestData } from './testdata.ts';
+import { defaultModel } from './testing.ts';
+import { runModelTest, type SqlEngine } from './testrun.ts';
+import { SQL_DIALECTS, type Model } from './types.ts';
+import { countIssues, validateModel } from './validate.ts';
+import { loadModel, serializeModel, type ModelStorage } from './yamlio.ts';
+
+const defaults = () => {
+  const files = serializeModel(defaultModel());
+  return { tableTypes: files['standards/table-types.yaml'], glossary: files['glossary/glossary.yaml'] };
+};
+
+async function duckdb(): Promise<SqlEngine & { rows(sql: string): Promise<(string | null)[][]> }> {
+  const db = await (await DuckDBInstance.create(':memory:')).connect();
+  const query = async (sql: string) => {
+    const r = await db.runAndReadAll(sql);
+    return { columns: r.columnNames(), rows: r.getRowsJson().map((row) => row.map((v) => (v === null ? null : String(v)))) };
+  };
+  return { run: async (sql) => void (await db.run(sql)), query, rows: async (sql) => (await query(sql)).rows };
+}
+
+describe('full example model', () => {
+  const model = createExampleModel(defaults());
+  const layerCount = (m: Model, prefix: string) => m.tables.filter((t) => t.code.startsWith(prefix)).length;
+
+  it('covers every layer and keeps the core example inside it', () => {
+    const core = createCoreExample(defaults());
+    expect([core.tables.length, core.mappings.length]).toEqual([13, 3]);
+    expect([model.tables.length, model.mappings.length, model.areas.length]).toEqual([26, 15, 6]);
+    expect([layerCount(model, 'STG_'), layerCount(model, 'REF_'), layerCount(model, 'D_'), layerCount(model, 'F_')]).toEqual([7, 5, 4, 2]);
+    for (const t of core.tables) expect(model.tables.some((x) => x.code === t.code), t.code).toBe(true);
+    // Every load pattern except the full load is used; the account flow detects deletes.
+    expect([...new Set(model.mappings.map((m) => m.pattern))].sort()).toEqual(['incremental', 'merge', 'scd2']);
+    expect(model.mappings.filter((m) => m.detectDeletes).map((m) => m.id)).toEqual(['CORE_ACC_MERGE', 'HIST_ACC_H_SCD2', 'MART_D_ACC_SCD2']);
+    expect(model.expected.map((d) => d.table)).toEqual(['D_BRNCH', 'D_PROD']);
+    expect(model.tables.filter((t) => t.status).map((t) => `${t.code}:${t.status}`)).toEqual(['ACC:ready', 'CARD:draft', 'CUST:approved', 'F_TXN:draft']);
+  });
+
+  it('has no errors or warnings, and every table is loaded by a mapping or by test data', () => {
+    expect(countIssues(validateModel(model))).toMatchObject({ error: 0, warning: 0 });
+    const loaded = new Set([...model.mappings.map((m) => m.target), ...model.testData.map((d) => d.table)]);
+    expect(model.tables.filter((t) => !loaded.has(t.code)).map((t) => t.code)).toEqual([]);
+    for (const t of model.tables) expect(t.descriptionEn && t.descriptionCz, t.code).toBeTruthy();
+  });
+
+  it('generates DDL and load SQL in every dialect without problems', () => {
+    for (const d of SQL_DIALECTS) {
+      expect(modelDdl(model, d.id, { schemas: true, foreignKeys: true }).problems.filter((p) => p.level === 'error'), d.id).toEqual([]);
+      for (const m of model.mappings) expect(loadSql({ ...m, dialect: d.id }, model).problems, `${d.id} ${m.id}`).toEqual([]);
+    }
+    expect(Object.keys(generatedSqlFiles(model, 'snowflake')).length).toBe(41);
+    expect(modelDocHtml(model).match(/<section class="table"/g)).toHaveLength(26);
+  });
+
+  it('orders the loads along the lineage', () => {
+    const order = orderMappings(model).map((m) => m.id);
+    const before = (a: string, b: string) => expect(order.indexOf(a), `${a} before ${b}`).toBeLessThan(order.indexOf(b));
+    before('REF_CCY_MERGE', 'CORE_ACC_MERGE');
+    before('CORE_CUST_MERGE', 'CORE_ACC_MERGE');
+    before('CORE_ACC_MERGE', 'CORE_TXN_MERGE');
+    before('CORE_ACC_MERGE', 'HIST_ACC_H_SCD2');
+    before('MART_D_ACC_SCD2', 'MART_F_TXN_INC');
+    before('MART_D_CUST_SCD2', 'MART_F_ACC_BAL_INC');
+    const levels = lineageLevels(lineageTables(model).tables.map((t) => t.code), lineageEdges(model));
+    expect([levels.get('STG_ACC'), levels.get('ACC'), levels.get('D_ACC'), levels.get('F_TXN')]).toEqual([0, 2, 3, 4]);
+    // Column lineage goes through the casts of the staging columns.
+    expect(tableColumnLineage(model.tables.find((t) => t.code === 'ACC')!, model).find((f) => f.column === 'BAL_AMT')).toEqual({
+      column: 'BAL_AMT',
+      from: [{ table: 'STG_ACC', column: 'BAL_AMT', mapping: 'CORE_ACC_MERGE' }],
+      to: [
+        { table: 'ACC_H', column: 'BAL_AMT', mapping: 'HIST_ACC_H_SCD2' },
+        { table: 'F_ACC_BAL', column: 'BAL_AMT', mapping: 'MART_F_ACC_BAL_INC' },
+      ],
+    });
+  });
+
+  it('runs end to end in DuckDB and reacts to changed source data', async () => {
+    const db = await duckdb();
+    const run = async (m: Model, batch: number) => {
+      const steps = await runModelTest(db, m, { batch, loadTs: `TIMESTAMP '2026-01-0${batch} 10:00:00'` });
+      expect(steps.filter((s) => !s.ok).map((s) => `${s.name}: ${s.message}`)).toEqual([]);
+      return steps;
+    };
+    const first = await run(model, 1);
+    expect(first.filter((s) => s.kind === 'mapping').map((s) => `${s.name}=${s.rows}`)).toEqual([
+      'REF_CCY_MERGE=3',
+      'CORE_BRNCH_MERGE=3',
+      'CORE_CUST_MERGE=5',
+      'CORE_PROD_MERGE=4',
+      'CORE_ACC_MERGE=6',
+      'CORE_CARD_MERGE=4',
+      'CORE_TXN_MERGE=10',
+      'HIST_ACC_H_SCD2=6',
+      'HIST_CUST_H_SCD2=5',
+      'MART_D_ACC_SCD2=6',
+      'MART_D_BRNCH_SCD2=3',
+      'MART_D_CUST_SCD2=5',
+      'MART_D_PROD_SCD2=4',
+      'MART_F_ACC_BAL_INC=6',
+      'MART_F_TXN_INC=10',
+    ]);
+    expect(first.filter((s) => s.kind === 'check').map((s) => s.name)).toEqual(['D_BRNCH', 'D_PROD']);
+    expect(await db.rows('SELECT A.ACC_NUM, P.PROD_NM, B.BRNCH_NM, CAST(A.BAL_AMT AS VARCHAR) FROM CORE.ACC A JOIN CORE.PROD P USING (PROD_KEY) LEFT JOIN CORE.BRNCH B USING (BRNCH_KEY) ORDER BY 1 LIMIT 2')).toEqual([
+      ['1000000001', 'Běžný účet Standard', 'Praha 1', '45210.50'],
+      ['1000000002', 'Spořicí účet Plus', 'Praha 1', '250000.00'],
+    ]);
+    expect(await db.rows('SELECT TXN_TP_CD, COUNT(*), CAST(SUM(TXN_AMT) AS VARCHAR) FROM MART.F_TXN GROUP BY 1 ORDER BY 1 NULLS LAST')).toEqual([
+      ['CARD', '3', '-1759.90'],
+      ['FEE', '2', '-54.00'],
+      ['PAY', '4', '34000.00'],
+      [null, '1', '-310.00'],
+    ]);
+
+    // Second delivery: a changed balance, a cancelled account, a new transaction, a renamed product.
+    const edit = (m: Model, code: string, fn: (csv: string) => string) => ({ ...m, testData: setTestData(m.testData, code, fn(m.testData.find((d) => d.table === code)!.csv)) });
+    let next = edit(model, 'STG_ACC', (csv) => csv.replace('45210.50', '46000.00').replace(/^1000000006.*\n/m, ''));
+    next = edit(next, 'STG_TXN', (csv) => `${csv}T0011,1000000002,2024-02-05,789.50,CZK,PAY,\n`);
+    next = edit(next, 'STG_PROD', (csv) => csv.replace('Prémiový účet', 'Prémiový účet Gold'));
+    next = { ...next, expected: [] };
+    await run(next, 2);
+    expect(await db.rows("SELECT CAST(BAL_AMT AS VARCHAR), CURR_FLG FROM HIST.ACC_H WHERE ACC_NUM = '1000000001' ORDER BY VALID_FROM_TS")).toEqual([
+      ['45210.50', 'false'],
+      ['46000.00', 'true'],
+    ]);
+    expect(await db.rows("SELECT DEL_FLG FROM CORE.ACC WHERE ACC_NUM = '1000000006'")).toEqual([['true']]);
+    expect(await db.rows("SELECT COUNT(*) FROM MART.D_ACC WHERE ACC_NUM = '1000000006' AND CURR_FLG")).toEqual([['0']]);
+    expect(await db.rows('SELECT COUNT(*) FROM MART.F_TXN')).toEqual([['11']]);
+    expect(await db.rows("SELECT PROD_NM, CURR_FLG FROM MART.D_PROD WHERE PROD_CD = 'P-PREM' ORDER BY VALID_FROM_TS")).toEqual([
+      ['Prémiový účet', 'false'],
+      ['Prémiový účet Gold', 'true'],
+    ]);
+    // The balance snapshot is taken once a day, however many times the load runs.
+    expect(await db.rows('SELECT COUNT(*), COUNT(DISTINCT ACC_NUM) FROM MART.F_ACC_BAL')).toEqual([['6', '6']]);
+  });
+
+  it('survives saving to files and loading back', async () => {
+    const files = serializeModel(model);
+    expect(Object.keys(files).filter((p) => p.startsWith('tables/')).length).toBe(26);
+    const storage: ModelStorage = {
+      label: 't',
+      read: async (p) => files[p],
+      write: async () => {},
+      remove: async () => {},
+      list: async (dir, pattern = /\.ya?ml$/i) => Object.keys(files).filter((k) => k.startsWith(`${dir}/`) && pattern.test(k)).map((k) => k.slice(dir.length + 1)),
+    };
+    const loaded = (await loadModel(storage)).model;
+    expect(serializeModel(loaded)).toEqual(files);
+  });
+});

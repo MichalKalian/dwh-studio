@@ -1,0 +1,20 @@
+id: CORE_PROD_MERGE
+target: PROD
+pattern: merge
+description: Produkty ze stagingu.
+sources:
+  - table: STG_PROD
+    alias: S
+columns:
+  - target: PROD_CD
+    expression: SRC.PROD_CD
+  - target: PROD_NM
+    expression: SRC.PROD_NM
+  - target: SRC_SYS_CD
+    expression: SRC.SRC_SYS_CD
+source_sql: |
+  SELECT
+    S.PROD_CD,
+    S.PROD_NM,
+    S.SRC_SYS_CD
+  FROM STG.STG_PROD S

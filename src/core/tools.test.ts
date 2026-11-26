@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { diffHunks, diffLines, diffStats } from './diff.ts';
-import { createExampleModel } from './example.ts';
+import { createCoreExample as createExampleModel } from './example.ts';
 import { saveTableType } from './rebuild.ts';
 import { normalizeText, searchModel } from './search.ts';
 import { applyRenames, detectRenames, mergeRenames, pendingSqlChanges, renameLabel, rewriteSourceSql, scanSql, type Rename } from './sqlrewrite.ts';

@@ -1,0 +1,67 @@
+name: Transaction Type
+code: REF_TXN_TP
+type: reference
+areas:
+  - reference
+  - payment
+columns:
+  - name: Transaction Type Key
+    code: TXN_TP_KEY
+    type: bigint
+    nullable: false
+    origin: standard
+    pk: true
+    description_en: Surrogate key.
+    description_cz: Surrogate klíč.
+  - name: Transaction Type Code
+    code: TXN_TP_CD
+    type: string(50)
+    nullable: false
+    origin: standard
+    description_en: Business code of the value.
+    description_cz: Business kód hodnoty.
+  - name: Transaction Type Name
+    code: TXN_TP_NM
+    type: string(200)
+    nullable: true
+    origin: standard
+    description_en: Name of the value.
+    description_cz: Název hodnoty.
+  - name: Valid From Date
+    code: VALID_FROM_DT
+    type: date
+    nullable: false
+    origin: standard
+    description_en: Value valid from.
+    description_cz: Platnost hodnoty od.
+  - name: Valid To Date
+    code: VALID_TO_DT
+    type: date
+    nullable: false
+    origin: standard
+    description_en: Value valid to.
+    description_cz: Platnost hodnoty do.
+  - name: Source System Code
+    code: SRC_SYS_CD
+    type: string(30)
+    nullable: false
+    origin: standard
+    description_en: Source system code.
+    description_cz: Kód zdrojového systému.
+  - name: Insert Timestamp
+    code: INS_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description_en: Time the record was inserted.
+    description_cz: Čas vložení záznamu.
+  - name: Update Timestamp
+    code: UPD_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description_en: Time of the last change of the record.
+    description_cz: Čas poslední změny záznamu.
+relations: []
+description_en: Types of transactions.
+description_cz: Číselník typů transakcí.

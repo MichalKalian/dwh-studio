@@ -1,0 +1,65 @@
+id: CORE_ACC_MERGE
+target: ACC
+pattern: merge
+description: Účty ze stagingu s klíči zákazníka, produktu, typu účtu, měny a pobočky. Zdroj je úplný snímek, zrušené účty se označí jako smazané.
+detect_deletes: true
+sources:
+  - table: STG_ACC
+    alias: S
+  - table: CUST
+    alias: C
+  - table: PROD
+    alias: P
+  - table: REF_ACC_TP
+    alias: T
+  - table: REF_CCY
+    alias: Y
+  - table: BRNCH
+    alias: B
+columns:
+  - target: ACC_NUM
+    expression: SRC.ACC_NUM
+  - target: IBAN
+    expression: SRC.IBAN
+  - target: OPEN_DT
+    expression: SRC.OPEN_DT
+  - target: CLOSE_DT
+    expression: SRC.CLOSE_DT
+  - target: BAL_AMT
+    expression: SRC.BAL_AMT
+  - target: CUST_KEY
+    expression: SRC.CUST_KEY
+  - target: PROD_KEY
+    expression: SRC.PROD_KEY
+  - target: ACC_TP_KEY
+    expression: SRC.ACC_TP_KEY
+  - target: CCY_KEY
+    expression: SRC.CCY_KEY
+  - target: BRNCH_KEY
+    expression: SRC.BRNCH_KEY
+  - target: SRC_SYS_CD
+    expression: SRC.SRC_SYS_CD
+source_sql: |
+  SELECT
+    S.ACC_NUM,
+    S.IBAN,
+    TRY_CAST(S.OPEN_DT AS DATE) AS OPEN_DT,
+    TRY_CAST(S.CLOSE_DT AS DATE) AS CLOSE_DT,
+    TRY_CAST(S.BAL_AMT AS DECIMAL(18,2)) AS BAL_AMT,
+    C.CUST_KEY,
+    P.PROD_KEY,
+    T.ACC_TP_KEY,
+    Y.CCY_KEY,
+    B.BRNCH_KEY,
+    S.SRC_SYS_CD
+  FROM STG.STG_ACC S
+  JOIN CORE.CUST C
+    ON C.CUST_NUM = S.CUST_NUM
+  JOIN CORE.PROD P
+    ON P.PROD_CD = S.PROD_CD
+  JOIN REF.REF_ACC_TP T
+    ON T.ACC_TP_CD = S.ACC_TP_CD
+  JOIN REF.REF_CCY Y
+    ON Y.CCY_CD = S.CCY_CD
+  LEFT JOIN CORE.BRNCH B
+    ON B.BRNCH_CD = S.BRNCH_CD

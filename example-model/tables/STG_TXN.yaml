@@ -1,0 +1,65 @@
+name: Transaction
+code: STG_TXN
+type: stage
+areas:
+  - payment
+columns:
+  - name: Transaction Id
+    code: TXN_ID
+    type: string(40)
+    nullable: true
+    origin: user
+  - name: Account Number
+    code: ACC_NUM
+    type: string(34)
+    nullable: true
+    origin: user
+  - name: Booking Date
+    code: BOOK_DT
+    type: string(10)
+    nullable: true
+    origin: user
+  - name: Transaction Amount
+    code: TXN_AMT
+    type: string(30)
+    nullable: true
+    origin: user
+  - name: Currency Code
+    code: CCY_CD
+    type: string(3)
+    nullable: true
+    origin: user
+  - name: Transaction Type Code
+    code: TXN_TP_CD
+    type: string(10)
+    nullable: true
+    origin: user
+  - name: Variable Symbol
+    code: VAR_SYM
+    type: string(10)
+    nullable: true
+    origin: user
+  - name: Load Timestamp
+    code: LOAD_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description_en: Time the record was loaded into the DWH.
+    description_cz: Čas načtení záznamu do DWH.
+  - name: Source System Code
+    code: SRC_SYS_CD
+    type: string(30)
+    nullable: false
+    origin: standard
+    description_en: Source system code.
+    description_cz: Kód zdrojového systému.
+  - name: Batch Id
+    code: BATCH_ID
+    type: bigint
+    nullable: false
+    origin: standard
+    description_en: Id of the batch that loaded the record.
+    description_cz: Identifikátor dávky, která záznam načetla.
+relations: []
+description_en: Transactions on bank accounts.
+description_cz: Transakce na bankovních účtech.
