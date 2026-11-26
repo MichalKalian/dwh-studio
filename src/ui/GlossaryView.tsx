@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { GlossaryIndex } from '../core/codegen.ts';
 import type { GlossaryTerm, Model } from '../core/types.ts';
+import { GlossaryImport } from './GlossaryImport.tsx';
 import type { ModelStore } from './useModelStore.ts';
 
 const DOMAIN_LABEL: Record<string, string> = {
@@ -15,6 +16,7 @@ export function GlossaryView({ model, store, initialQuery = '' }: { model: Model
   const [query, setQuery] = useState(initialQuery);
   const [domain, setDomain] = useState('');
   const [tryName, setTryName] = useState('Customer Account Opening Date');
+  const [importing, setImporting] = useState(false);
   const [draft, setDraft] = useState<GlossaryTerm>({ en: '', abbr: '', domain: 'general' });
 
   const domains = useMemo(() => [...new Set(terms.map((t) => t.domain ?? ''))].filter(Boolean), [terms]);
@@ -41,6 +43,10 @@ export function GlossaryView({ model, store, initialQuery = '' }: { model: Model
     <div className="page">
       <div className="page-head">
         <h2>Glosář</h2>
+        <div className="row">
+          <button onClick={() => setImporting(true)} title="Načíst pojmy z CSV nebo z buněk zkopírovaných z Excelu">
+            Import…
+          </button>
         <button
           title="Přegeneruje kódy tabulek a sloupců, které nejsou zadané ručně"
           onClick={() => {
@@ -51,7 +57,9 @@ export function GlossaryView({ model, store, initialQuery = '' }: { model: Model
         >
           Přegenerovat kódy v modelu
         </button>
+        </div>
       </div>
+      {importing && <GlossaryImport model={model} store={store} onClose={() => setImporting(false)} />}
 
       <div className="panel">
         <label>

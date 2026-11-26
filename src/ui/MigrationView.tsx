@@ -1,0 +1,122 @@
+import { useMemo, useState } from 'react';
+import { migrationSql, suggestRenames } from '../core/migration.ts';
+import { renameLabel } from '../core/sqlrewrite.ts';
+import { SQL_DIALECTS, type Model, type SqlDialect } from '../core/types.ts';
+import { loadModel } from '../core/yamlio.ts';
+import { FolderStorage, isFolderAccessSupported } from '../storage/folderStorage.ts';
+import { SqlOutput } from './SqlOutput.tsx';
+
+interface Props {
+  model: Model;
+  /** The model as it was loaded or last saved. */
+  saved: Model;
+}
+
+/** Change script: CREATE and ALTER statements that take a database from another version of the model to this one. */
+export function MigrationView({ model, saved }: Props) {
+  const [dialect, setDialect] = useState<SqlDialect>(model.manifest.sqlDialect);
+  const [other, setOther] = useState<{ label: string; model: Model }>();
+  const [drops, setDrops] = useState(false);
+  /** Suggested renames the user turned down (by label). */
+  const [declined, setDeclined] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string>();
+  const baseline = other?.model ?? saved;
+
+  const suggested = useMemo(() => suggestRenames(baseline, model), [baseline, model]);
+  const renames = suggested.filter((r) => !declined.has(renameLabel(r)));
+  const migration = useMemo(() => migrationSql(baseline, model, dialect, { renames, drops }), [baseline, model, dialect, renames.map(renameLabel).join('|'), drops]);
+
+  const pickOther = () => {
+    setError(undefined);
+    void (async () => {
+      try {
+        const handle = await window.showDirectoryPicker!({ mode: 'read', id: 'dwh-studio-baseline' });
+        const loaded = await loadModel(new FolderStorage(handle));
+        setOther({ label: handle.name, model: loaded.model });
+        setDeclined(new Set());
+      } catch (e) {
+        if (!(e instanceof DOMException && e.name === 'AbortError')) setError(e instanceof Error ? e.message : String(e));
+      }
+    })();
+  };
+
+  return (
+    <div className="page wide">
+      <h2>Změnový skript</h2>
+      <p className="muted">
+        Co je potřeba spustit v databázi postavené podle jiné verze modelu, aby odpovídala té současné: CREATE pro nové tabulky a ALTER pro
+        změněné. Porovnává se struktura tabulek; plnění ani data skript neřeší.
+      </p>
+      <div className="panel row">
+        <label className="inline">
+          Porovnat s
+          <select value={other ? 'other' : 'saved'} onChange={(e) => e.target.value === 'saved' && setOther(undefined)}>
+            <option value="saved">posledním uloženým stavem</option>
+            {other && <option value="other">složkou „{other.label}“</option>}
+          </select>
+        </label>
+        <button
+          disabled={!isFolderAccessSupported()}
+          onClick={pickOther}
+          title="Například druhý klon repozitáře nebo git worktree s větví main, podle které je postavená databáze"
+        >
+          Jiná složka s modelem…
+        </button>
+        <label className="inline">
+          Dialekt
+          <select value={dialect} onChange={(e) => setDialect(e.target.value as SqlDialect)}>
+            {SQL_DIALECTS.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="inline check" title="Vypnuto: DROP TABLE a DROP COLUMN se zapíšou jen jako komentář, aby skript nesmazal data omylem.">
+          <input type="checkbox" checked={drops} onChange={(e) => setDrops(e.target.checked)} /> včetně mazání (DROP)
+        </label>
+      </div>
+      {error && <p className="warn-text">{error}</p>}
+
+      {suggested.length > 0 && (
+        <div className="panel">
+          <div className="label">Přejmenování (odškrtnuté se vygeneruje jako smazání a nové vytvoření, tedy se ztrátou dat)</div>
+          <div className="chips">
+            {suggested.map((r) => {
+              const label = renameLabel(r);
+              return (
+                <label key={label} className="inline check">
+                  <input
+                    type="checkbox"
+                    checked={!declined.has(label)}
+                    onChange={(e) => {
+                      const next = new Set(declined);
+                      if (e.target.checked) next.delete(label);
+                      else next.add(label);
+                      setDeclined(next);
+                    }}
+                  />
+                  <code>{label}</code>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <h3>Změny ({migration.summary.length})</h3>
+      {migration.summary.length === 0 ? (
+        <p className="muted">Struktura tabulek je stejná jako {other ? `ve složce „${other.label}“` : 'v posledním uloženém stavu'}.</p>
+      ) : (
+        <>
+          <ul className="check-issues">
+            {migration.summary.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+          <SqlOutput sql={migration.sql} problems={migration.problems} dialect={dialect} fileName={`zmeny-${dialect}.sql`} />
+        </>
+      )}
+    </div>
+  );
+}

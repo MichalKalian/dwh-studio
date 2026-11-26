@@ -50,6 +50,15 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   tlačítko Zpět. Nový pohled přidej do `VIEWS` i do `TABS`.
 - **Výstupy mimo model:** dokumentace (`src/core/docs.ts`, HTML a CSV) a vygenerované SQL zapsané do
   `generated/<dialekt>/` (`src/core/outputs.ts`). Složku `generated/` aplikace jen zapisuje, model z ní nečte.
+- **Záloha neuložené práce:** dokud má model neuložené změny, ukládá se koncept do localStorage
+  (`src/core/draft.ts`, klíč podle názvu složky a modelu). Při otevření se nabídne obnovení, nikdy se
+  neaplikuje sám; uložení, znovunačtení a zavření ho mažou.
+- **Změnový skript** (`src/core/migration.ts`): porovnává model s `session.saved` (stav při načtení nebo
+  uložení, tabulky se párují přes `uid`) nebo s modelem z jiné složky (párování kódem a potvrzená přejmenování).
+- **Kontrola SQL při psaní** (`src/core/sqlcheck.ts`, `checkSql` v `src/ui/duckdb.ts`): vlastní připojení a
+  připojená stínová databáze `dwh_check` s prázdnými tabulkami modelu, aby se nedotkla testovacích dat.
+- **Testování práce se složkou:** v headless prohlížeči jde `window.showDirectoryPicker` nahradit falešným
+  úložištěm nad localStorage; tak se dá ověřit otevření, uložení, obnova konceptu i zápis `generated/`.
 - **Historie změn:** každá změna modelu jde přes `mutate` v `useModelStore.ts`, který ukládá předchozí stav pro
   Zpět/Znovu (rychle po sobě jdoucí změny slučuje do jednoho kroku) a sbírá přejmenování. Model neměň jinak.
 - **Předvolby prohlížeče** (tmavý režim, skrytí standardních sloupců) jsou v localStorage (`src/ui/prefs.ts`),
@@ -96,6 +105,9 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   derive.ts              navazující tabulka s mappingem (flow.test.ts pokrývá lineage, import, derive, mřížku)
   diff.ts, search.ts     rozdíl textů po řádcích, hledání v modelu (tools.test.ts)
   docs.ts, outputs.ts    dokumentace modelu (HTML, CSV), vygenerované SQL do složky modelu (outputs.test.ts)
+  migration.ts           změnový skript (CREATE/ALTER) mezi dvěma verzemi modelu
+  mapsource.ts           mapování cílových sloupců ze sloupců zdrojových tabulek
+  draft.ts, glossaryio.ts, sqlcheck.ts  záloha neuložené práce, import glosáře, kontrola SQL (assist.test.ts)
   diagram.ts             rozložení diagramu, rozměry boxů
   layers.ts              členění vrstev (STG/CORE/MART, L0/L1/L2, medallion)
   mappings.ts            mappingy: tvorba, výrazy sloupců, zdroje ze SQL, přejmenování
@@ -120,7 +132,7 @@ rozbije. Používej seznamy objektů. Při změně formátu zvyš `MODEL_FORMAT_
 `migrateManifest` (manifest) nebo `migrateStandards` (standardy).
 
 Bez externích UI knihoven kromě CodeMirroru 6 pro editor SQL (`src/ui/SqlEditor.tsx`): diagram je vlastní SVG,
-styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~985 kB, z toho CodeMirror asi 400 kB).
+styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~1 MB, z toho CodeMirror asi 400 kB).
 
 ## Příkazy
 ```bash
@@ -150,6 +162,8 @@ Před commitem: `npm test` a `npm run build` musí projít.
    testovací data v mřížce
    ✅ 0.14 – méně záložek, Zpět/Vpřed mezi pohledy, editor tabulky po sekcích, výběr více tabulek a hledání
    v diagramu, dokumentace modelu, uložení vygenerovaného SQL do složky modelu
+   ✅ 0.15 – změnový skript (ALTER), mapování ze sloupců zdroje, záloha neuložené práce, import glosáře,
+   kontrola SQL při psaní
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
-7. Později: import glosáře z CSV/Excelu, napojení na vzdálené repo přes API.
+7. Později: napojení na vzdálené repo přes API.

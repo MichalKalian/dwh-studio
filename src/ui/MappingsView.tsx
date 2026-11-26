@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { mapFromSource, matchByName, sourceColumns } from '../core/mapsource.ts';
+import type { SqlCheck } from '../core/sqlcheck.ts';
 import {
   SOURCE_ALIAS,
   createMapping,
@@ -14,6 +16,7 @@ import { groupByLayer } from '../core/layers.ts';
 import { loadSql, qualifiedName } from '../core/sqlgen.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS, type LoadPattern, type Mapping, type Model, type SqlDialect } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
+import { DUCKDB_SOURCE, checkSql } from './duckdb.ts';
 import { useFlag } from './prefs.ts';
 import { SqlEditor } from './SqlEditor.tsx';
 import { modelSqlSchema } from './sqlSchema.ts';
@@ -129,6 +132,39 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
   const [newAlias, setNewAlias] = useState('');
   const [showSql, setShowSql] = useState(false);
   const [hideStandard, setHideStandard] = useFlag('hideStandardColumns');
+  /** Checking the SQL in DuckDB while it is written; off by default, because it downloads the database. */
+  const [checking, setChecking] = useFlag('checkSqlInDuckDb');
+  const [check, setCheck] = useState<SqlCheck | { pending: true } | { failed: string }>();
+  useEffect(() => {
+    if (!checking || !mapping.sourceSql.trim()) {
+      setCheck(undefined);
+      return;
+    }
+    let cancelled = false;
+    // Wait for a pause in typing; an older answer must not overwrite a newer one.
+    const timer = setTimeout(() => {
+      setCheck((c) => c ?? { pending: true });
+      checkSql(model, mapping)
+        .then((result) => !cancelled && setCheck(result))
+        .catch((e: unknown) => !cancelled && setCheck({ failed: e instanceof Error ? e.message : String(e) }));
+    }, 700);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [checking, model, mapping]);
+
+  const sourceCols = useMemo(() => sourceColumns(mapping, model), [mapping, model]);
+  /** Maps target columns from source columns and says which ones the Source SQL could not take. */
+  const mapSources = (pairs: Parameters<typeof mapFromSource>[1]) => {
+    if (pairs.length === 0) {
+      alert('Žádný další sloupec zdrojových tabulek se podle kódu ani názvu neshoduje s nenamapovaným cílovým sloupcem.');
+      return;
+    }
+    const result = mapFromSource(mapping, pairs, model);
+    commit(result.mapping);
+    if (result.manual.length) alert(`Source SQL nemá jednoduchý vnější SELECT … FROM (například obsahuje UNION), proto do něj nešlo doplnit: ${result.manual.join(', ')}. Doplňte je ručně.`);
+  };
 
   const commit = (next: Mapping) => store.actions.updateMapping(next);
   const target = model.tables.find((t) => t.code === mapping.target);
@@ -319,6 +355,23 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
         schema={schema}
         placeholder="SELECT … FROM … – dotaz, který vrátí zdrojové řádky"
       />
+      <div className="row sql-check">
+        <label className="inline check small" title={`Dotaz i výrazy sloupců se průběžně kontrolují proti tabulkám modelu v databázi DuckDB v prohlížeči. Při prvním zapnutí se DuckDB stáhne z ${DUCKDB_SOURCE} (asi 36 MB).`}>
+          <input type="checkbox" checked={checking} onChange={(e) => setChecking(e.target.checked)} /> kontrolovat SQL v DuckDB
+        </label>
+        {check && 'pending' in check && <span className="muted small">kontroluji…</span>}
+        {check && 'failed' in check && <span className="warn-text small">Kontrolu se nepodařilo spustit: {check.failed}</span>}
+        {check && 'ok' in check && check.ok && <span className="ok-text small">✓ SQL i výrazy sloupců jsou v pořádku</span>}
+        {check && 'ok' in check && !check.ok && (
+          <span className="err-text small">
+            ✗ {check.part === 'expressions' ? 'Výrazy sloupců: ' : check.line ? `Řádek ${check.line}: ` : ''}
+            {check.message}
+          </span>
+        )}
+        {checking && dialect !== 'duckdb' && check && 'ok' in check && !check.ok && (
+          <span className="muted small">(SQL je psané pro {dialectLabel(dialect)}; funkci, kterou DuckDB nezná, hlásí jako chybu i když v cílové databázi funguje)</span>
+        )}
+      </div>
       <p className="muted small">
         Zvýraznění podle dialektu {dialectLabel(dialect)}. Ctrl+mezerník nabídne tabulky a sloupce modelu. Výrazy sloupců níže se na výsledek
         dotazu odkazují aliasem <code>{SOURCE_ALIAS}</code>.
@@ -336,6 +389,13 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
             <input type="checkbox" checked={hideStandard} onChange={(e) => setHideStandard(e.target.checked)} /> Skrýt standardní sloupce
           </label>
           <button
+            disabled={!target || sourceCols.length === 0}
+            onClick={() => target && mapSources(matchByName(mapping, target, model))}
+            title="Nenamapovaným sloupcům najde ve zdrojových tabulkách sloupec se stejným kódem nebo názvem, doplní ho do Source SQL a nastaví výraz."
+          >
+            Spárovat se zdroji podle názvu
+          </button>
+          <button
             disabled={!target}
             onClick={() => target && commit(prefillExpressions(mapping, target))}
             title={`Prázdným sloupcům (mimo standardní) doplní ${SOURCE_ALIAS}.<kód sloupce>`}
@@ -351,6 +411,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
               <th>Cílový sloupec</th>
               <th>Datový typ</th>
               <th>Výraz</th>
+              {sourceCols.length > 0 && <th title="Vyberte sloupec zdrojové tabulky: doplní se do Source SQL a nastaví se výraz">Ze zdroje</th>}
             </tr>
           </thead>
           <tbody>
@@ -377,6 +438,24 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
                     onChange={(e) => commit(setExpression(mapping, c.code, e.target.value))}
                   />
                 </td>
+                {sourceCols.length > 0 && (
+                  <td className="from-source">
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        const source = sourceCols[Number(e.target.value)];
+                        if (source) mapSources([{ target: c.code, source }]);
+                      }}
+                    >
+                      <option value="">vybrat…</option>
+                      {sourceCols.map((s, i) => (
+                        <option key={i} value={i}>
+                          {s.alias}.{s.column}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                )}
               </tr>
             ))}
             {orphans.map((c) => (
@@ -386,7 +465,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
                   <span className="badge err">není v tabulce</span>
                 </td>
                 <td />
-                <td>
+                <td colSpan={sourceCols.length > 0 ? 2 : 1}>
                   <div className="row tight">
                     <input className="expr" spellCheck={false} value={c.expression} onChange={(e) => commit(setExpression(mapping, c.target, e.target.value))} />
                     <button title="Odebrat" onClick={() => commit(setExpression(mapping, c.target, ''))}>

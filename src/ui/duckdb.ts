@@ -1,4 +1,7 @@
+import { checkMappingSql, type SqlCheck } from '../core/sqlcheck.ts';
+import { modelDdl } from '../core/sqlgen.ts';
 import type { QueryResult, SqlEngine } from '../core/testrun.ts';
+import type { Mapping, Model } from '../core/types.ts';
 
 /**
  * DuckDB-WASM, loaded on demand from a CDN. The database engine is ~36 MB, far too big for the
@@ -23,8 +26,12 @@ interface ArrowTable {
 interface DuckDbConnection {
   query(sql: string): Promise<ArrowTable>;
 }
+interface DuckDbDatabase {
+  instantiate(wasmUrl: string): Promise<unknown>;
+  connect(): Promise<DuckDbConnection>;
+}
 interface DuckDbModule {
-  AsyncDuckDB: new (logger: unknown, worker: Worker) => { instantiate(wasmUrl: string): Promise<unknown>; connect(): Promise<DuckDbConnection> };
+  AsyncDuckDB: new (logger: unknown, worker: Worker) => DuckDbDatabase;
   VoidLogger: new () => unknown;
 }
 
@@ -67,7 +74,7 @@ function toResult(table: ArrowTable): QueryResult {
   return { columns: fields.map((f) => f.name), rows };
 }
 
-async function start(): Promise<SqlEngine> {
+async function start(): Promise<{ db: DuckDbDatabase; engine: SqlEngine }> {
   let duckdb: DuckDbModule;
   try {
     duckdb = (await import(/* @vite-ignore */ `${CDN}+esm`)) as DuckDbModule;
@@ -83,25 +90,62 @@ async function start(): Promise<SqlEngine> {
     URL.revokeObjectURL(stub);
   }
   const connection = await db.connect();
-  return {
+  const engine: SqlEngine = {
     run: async (sql) => {
       await connection.query(sql);
     },
     query: async (sql) => toResult(await connection.query(sql)),
   };
+  return { db, engine };
 }
 
-let engine: Promise<SqlEngine> | undefined;
+let started: ReturnType<typeof start> | undefined;
+
+function database(): ReturnType<typeof start> {
+  started ??= start().catch((e: unknown) => {
+    started = undefined; // allow a retry
+    throw e;
+  });
+  return started;
+}
 
 /** The shared in-browser database; the first call downloads and starts it. */
 export function duckDb(): Promise<SqlEngine> {
-  engine ??= start().catch((e: unknown) => {
-    engine = undefined; // allow a retry
-    throw e;
-  });
-  return engine;
+  return database().then((d) => d.engine);
 }
 
 export function isDuckDbStarted(): boolean {
-  return engine !== undefined;
+  return started !== undefined;
+}
+
+/**
+ * Checking SQL while it is written. The check has its own connection and its own attached
+ * database with the (empty) tables of the model, so it never touches the test data or the
+ * tables left there by a test run.
+ */
+const SHADOW = 'dwh_check';
+let checker: Promise<DuckDbConnection> | undefined;
+let shadowDdl: string | undefined;
+let queue: Promise<unknown> = Promise.resolve();
+
+async function checkOnce(model: Model, mapping: Mapping): Promise<SqlCheck> {
+  checker ??= database().then((d) => d.db.connect());
+  const connection = await checker;
+  const ddl = modelDdl(model, 'duckdb', { schemas: true }).sql;
+  if (ddl !== shadowDdl) {
+    // The model changed: rebuild the tables of the shadow database.
+    shadowDdl = undefined;
+    await connection.query(`USE memory; DETACH DATABASE IF EXISTS ${SHADOW}; ATTACH ':memory:' AS ${SHADOW}; USE ${SHADOW};`);
+    await connection.query(ddl);
+    shadowDdl = ddl;
+  }
+  return checkMappingSql({ query: async (sql) => toResult(await connection.query(sql)) }, mapping);
+}
+
+/** Plans the Source SQL and the column expressions of a mapping against the tables of the model. */
+export function checkSql(model: Model, mapping: Mapping): Promise<SqlCheck> {
+  // One check at a time: they share the connection and the shadow database.
+  const result = queue.then(() => checkOnce(model, mapping));
+  queue = result.catch(() => undefined);
+  return result;
 }

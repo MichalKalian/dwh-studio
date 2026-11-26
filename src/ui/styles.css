@@ -1400,3 +1400,22 @@ button.grow {
 .diagram-toolbar .find-table {
   width: 150px;
 }
+
+/* Mapping: source picker and SQL check */
+td.from-source {
+  width: 1%;
+}
+td.from-source select {
+  max-width: 170px;
+  font-size: 12px;
+  padding: 3px 4px;
+}
+.sql-check {
+  margin: 6px 0 2px;
+}
+.ok-text {
+  color: var(--d-bk);
+}
+.err-text {
+  color: var(--err);
+}

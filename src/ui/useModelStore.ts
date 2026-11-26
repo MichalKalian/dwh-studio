@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { draftDiffers, draftKey, makeDraft, modelFromDraft, parseDraft, type Draft } from '../core/draft.ts';
 import { createContext as createModelContext, renameKeyReferences, generateHistorized, renameTableReferences } from '../core/tables.ts';
 import type { Area, DiagramNode, GlossaryTerm, LayerScheme, Mapping, Model, ModelManifest, Table, TableType } from '../core/types.ts';
 import { followSchemaChanges, followTableChanges, renameMappings } from '../core/mappings.ts';
@@ -7,6 +8,7 @@ import { applyRenames, detectRenames, mergeRenames, type Rename } from '../core/
 import { followTestData, setTestData } from '../core/testdata.ts';
 import { releaseFromAreaDiagram, renameDiagramArea, renameDiagramTable, setDiagramNodes } from '../core/diagram.ts';
 import { changedFiles, loadModel, saveModel, type FileMap, type ModelStorage } from '../core/yamlio.ts';
+import { MemoryStorage } from '../storage/memoryStorage.ts';
 import { validateModel } from '../core/validate.ts';
 
 /** A state of the model that undo can return to. */
@@ -19,6 +21,10 @@ export interface Session {
   storage: ModelStorage;
   model: Model;
   snapshot: FileMap;
+  /** The model as it was loaded or last saved: the baseline of change scripts. */
+  saved: Model;
+  /** Unsaved work found in the browser from an earlier session, waiting for the user's decision. */
+  recovery?: Draft;
   /** Renamed tables and columns whose references in hand-written Source SQL were not rewritten yet. */
   renames: Rename[];
   past: HistoryEntry[];
@@ -29,7 +35,33 @@ const HISTORY_LIMIT = 100;
 /** Changes that follow each other faster than this (typing) are undone as one step. */
 const COALESCE_MS = 700;
 
-const newSession = (storage: ModelStorage, model: Model, snapshot: FileMap): Session => ({ storage, model, snapshot, renames: [], past: [], future: [] });
+const newSession = (storage: ModelStorage, model: Model, snapshot: FileMap): Session => ({ storage, model, snapshot, saved: model, renames: [], past: [], future: [] });
+
+/** Drafts of unsaved work live in the browser's storage; a blocked or full storage just means no draft. */
+const drafts = {
+  key: (s: { storage: ModelStorage; saved: Model }) => `dwh-studio.${draftKey(s.storage.label, s.saved.manifest.name)}`,
+  read(key: string): Draft | undefined {
+    try {
+      return parseDraft(localStorage.getItem(key));
+    } catch {
+      return undefined;
+    }
+  },
+  write(key: string, draft: Draft) {
+    try {
+      localStorage.setItem(key, JSON.stringify(draft));
+    } catch {
+      /* no draft this time */
+    }
+  },
+  remove(key: string) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* nothing to remove */
+    }
+  },
+};
 
 /** Keeps the historized companion of `source` in sync after the source changed. */
 function syncHistorized(tables: Table[], source: Table, model: Model): Table[] {
@@ -75,7 +107,10 @@ export function useModelStore() {
     setBusy(true);
     try {
       const { model, files } = await loadModel(storage);
-      setSession(newSession(storage, model, files));
+      const session = newSession(storage, model, files);
+      // Unsaved work of an earlier session (closed tab, crash) is offered, never applied silently.
+      const draft = storage instanceof MemoryStorage ? undefined : drafts.read(drafts.key(session));
+      setSession(draft && draftDiffers(draft, files) ? { ...session, recovery: draft } : session);
     } finally {
       setBusy(false);
     }
@@ -93,21 +128,30 @@ export function useModelStore() {
     }
   }, []);
 
-  const close = useCallback(() => setSession(undefined), []);
+  /** Closing and reloading throw the unsaved changes away on purpose, so their draft goes too. */
+  const close = useCallback(() => {
+    setSession((s) => {
+      if (s) drafts.remove(drafts.key(s));
+      return undefined;
+    });
+  }, []);
 
   const save = useCallback(async () => {
     if (!session) return;
     setBusy(true);
     try {
       const snapshot = await saveModel(session.storage, session.model, session.snapshot, __APP_VERSION__);
-      setSession({ ...session, model: { ...session.model, manifest: { ...session.model.manifest, savedWith: __APP_VERSION__ } }, snapshot });
+      const model = { ...session.model, manifest: { ...session.model.manifest, savedWith: __APP_VERSION__ } };
+      setSession({ ...session, model, saved: model, snapshot, recovery: undefined });
     } finally {
       setBusy(false);
     }
   }, [session]);
 
   const reload = useCallback(async () => {
-    if (session) await open(session.storage);
+    if (!session) return;
+    drafts.remove(drafts.key(session));
+    await open(session.storage);
   }, [session, open]);
 
   const lastChange = useRef(0);
@@ -158,9 +202,39 @@ export function useModelStore() {
     });
   }, []);
 
+  /** Brings back the unsaved work found at opening (as one undoable change), or forgets it. */
+  const resolveRecovery = useCallback(
+    async (restore: boolean) => {
+      const draft = session?.recovery;
+      if (!session || !draft) return;
+      if (!restore) {
+        drafts.remove(drafts.key(session));
+        setSession((s) => (s ? { ...s, recovery: undefined } : s));
+        return;
+      }
+      const restored = await modelFromDraft(draft);
+      lastChange.current = 0;
+      setSession((s) => (s ? { ...s, model: restored, recovery: undefined, past: [...s.past, { model: s.model, renames: s.renames }], future: [] } : s));
+    },
+    [session],
+  );
+
   const model = session?.model;
   const dirtyFiles = useMemo(() => (session ? changedFiles(session.model, session.snapshot) : []), [session]);
   const issues = useMemo(() => (model ? validateModel(model) : []), [model]);
+
+  // Keep a draft of unsaved work in the browser; it is removed once the model is saved.
+  const dirty = dirtyFiles.length > 0;
+  useEffect(() => {
+    if (!session || session.storage instanceof MemoryStorage || session.recovery) return;
+    const key = drafts.key(session);
+    if (!dirty) {
+      drafts.remove(key);
+      return;
+    }
+    const timer = setTimeout(() => drafts.write(key, makeDraft(session.model, session.snapshot)), 1500);
+    return () => clearTimeout(timer);
+  }, [session, dirty]);
 
   const actions = useMemo(
     () => ({
@@ -348,7 +422,7 @@ export function useModelStore() {
     [mutate],
   );
 
-  return { session, model, busy, dirtyFiles, issues, open, create, close, save, reload, undo, redo, resolveRenames, actions };
+  return { session, model, busy, dirtyFiles, issues, open, create, close, save, reload, undo, redo, resolveRenames, resolveRecovery, actions };
 }
 
 export type ModelStore = ReturnType<typeof useModelStore>;

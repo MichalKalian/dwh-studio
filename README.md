@@ -3,7 +3,7 @@
 Webový modelovací nástroj pro datové sklady (podobný PowerDesigneru). Model se ukládá jako YAML soubory
 v git repozitáři, takže každá větev může mít vlastní verzi modelu a změny se slučují přes pull requesty.
 
-## Funkce (verze 0.14)
+## Funkce (verze 0.15)
 
 - **Diagram datového modelu**: tabulky barevně podle typu, sloupce s PK/FK/BK, vazby s kardinalitou
   (crow's foot) a historizace. Diagram pro celý model i pro každou oblast, přetahování, zoom, automatické
@@ -16,7 +16,7 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
   Typy a jejich povinné sloupce se upravují na záložce Standardy; změna se promítne do všech tabulek typu.
 - **Glosář**: z anglického názvu tabulky nebo sloupce se automaticky vygeneruje kód
   (např. `Customer Account Opening Date` → `CUST_ACC_OPEN_DT`). Víceslovné pojmy mají přednost.
-  Chybějící slovo lze do glosáře přidat tlačítkem + přímo u názvu.
+  Chybějící slovo lze do glosáře přidat tlačítkem + přímo u názvu, vlastní pojmy naimportovat z CSV nebo Excelu.
   Výchozí glosář obsahuje 446 pojmů pro bankovnictví, pojišťovnictví a energetiku.
 - **Historizace**: k doménové tabulce lze jedním klikem vytvořit historizovanou tabulku (`CUST` → `CUST_H`).
   Sloupce se při změně doménové tabulky synchronizují automaticky.
@@ -32,7 +32,8 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
 - **Vazby** mezi tabulkami. Sloupce cizího klíče se doplní automaticky.
 - **Mappingy**: pro cílovou tabulku se zadá vzor plnění (full load, incremental, merge/SCD1, SCD2), zdroje,
   Source SQL a výraz pro každý cílový sloupec. Mapping se pojmenuje podle standardu vrstva_tabulka_vzor
-  (např. `CORE_CUST_MERGE`), šablonu lze změnit v Nastavení. Editor SQL zvýrazňuje syntaxi a napovídá tabulky a sloupce
+  (např. `CORE_CUST_MERGE`), šablonu lze změnit v Nastavení. Cílové sloupce lze namapovat výběrem sloupce
+  zdrojové tabulky nebo hromadně podle názvu; SQL se volitelně průběžně kontroluje v DuckDB. Editor SQL zvýrazňuje syntaxi a napovídá tabulky a sloupce
   modelu. SQL dialekt (Oracle, MS SQL, Databricks, Snowflake, PostgreSQL, DuckDB) se nastavuje pro celý
   model a mapping si ho může přepsat. Ručně psané SQL se mezi dialekty nepřekládá.
 - **Generované SQL**: DDL (CREATE TABLE) z logických datových typů a plnicí SQL z mappingů pro každý
@@ -45,9 +46,12 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
 - **Kontrola modelu**: záložka **Kontrola** ukazuje chyby, varování a doporučení podle pravidel: duplicitní
   kódy, slova mimo glosář, neplatné vazby, chybějící popisy, klíče, mappingy a další. Varování a doporučení
   lze vypnout, nastavení se ukládá s modelem.
+- **Změnový skript**: CREATE a ALTER příkazy mezi dvěma verzemi modelu (poslední uložený stav nebo jiná
+  složka, například klon s větví main).
 - **Dokumentace modelu**: datový slovník jako jeden soubor HTML a seznamy sloupců a tabulek v CSV pro Excel.
   Vygenerované SQL lze uložit do složky modelu (`generated/<dialekt>/`), jeden soubor na tabulku a mapping.
 - **Tmavý režim** a možnost skrýt standardní sloupce v editoru, diagramu i mappingu.
+- **Záloha neuložené práce** v prohlížeči s nabídkou obnovení po zavření karty nebo pádu.
 - **Zpět a Znovu** (Ctrl+Z, Ctrl+Shift+Z), **hledání v celém modelu** (Ctrl+K) a **přehled neuložených změn**
   s rozdílem po řádcích před uložením.
 - **Přepis Source SQL po přejmenování**: po přejmenování tabulky nebo sloupce aplikace ukáže, co by se

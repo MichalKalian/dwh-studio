@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { draftIsCurrent } from '../core/draft.ts';
 import type { SearchHit } from '../core/search.ts';
 import { pendingSqlChanges, renameLabel } from '../core/sqlrewrite.ts';
 import { MemoryStorage } from '../storage/memoryStorage.ts';
@@ -8,6 +9,7 @@ import { ChecksView } from './ChecksView.tsx';
 import { ChangesDialog, RenamesDialog, SearchPalette } from './Dialogs.tsx';
 import { DiagramView } from './DiagramView.tsx';
 import { DocsView } from './DocsView.tsx';
+import { MigrationView } from './MigrationView.tsx';
 import { GlossaryView } from './GlossaryView.tsx';
 import { MappingsView } from './MappingsView.tsx';
 import { SettingsView, StandardsView } from './StandardsView.tsx';
@@ -19,7 +21,7 @@ import { UpdateBanner } from './UpdateBanner.tsx';
 import { useModelStore } from './useModelStore.ts';
 import { Welcome } from './Welcome.tsx';
 
-type View = 'diagram' | 'tables' | 'mappings' | 'sql' | 'test' | 'docs' | 'checks' | 'areas' | 'glossary' | 'standards' | 'settings';
+type View = 'diagram' | 'tables' | 'mappings' | 'sql' | 'migration' | 'test' | 'docs' | 'checks' | 'areas' | 'glossary' | 'standards' | 'settings';
 
 /** Every view with its full name (search, sub-tabs). */
 const VIEWS: { id: View; label: string }[] = [
@@ -27,6 +29,7 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'tables', label: 'Tabulky' },
   { id: 'mappings', label: 'Mappingy' },
   { id: 'sql', label: 'Generované SQL' },
+  { id: 'migration', label: 'Změnový skript' },
   { id: 'test', label: 'Test v DuckDB' },
   { id: 'docs', label: 'Dokumentace' },
   { id: 'checks', label: 'Kontrola' },
@@ -41,7 +44,7 @@ const TABS: { label: string; views: View[] }[] = [
   { label: 'Diagram', views: ['diagram'] },
   { label: 'Tabulky', views: ['tables'] },
   { label: 'Mappingy', views: ['mappings'] },
-  { label: 'Výstupy', views: ['sql', 'test', 'docs'] },
+  { label: 'Výstupy', views: ['sql', 'migration', 'test', 'docs'] },
   { label: 'Kontrola', views: ['checks'] },
   { label: 'Oblasti', views: ['areas'] },
   { label: 'Nastavení', views: ['settings', 'glossary', 'standards'] },
@@ -238,6 +241,18 @@ export function App() {
               Zavřít
             </button>
           </header>
+          {session.recovery && (
+            <div className="rename-banner">
+              <span>
+                V prohlížeči zůstala neuložená práce na tomto modelu z {new Date(session.recovery.savedAt).toLocaleString('cs-CZ')}.
+                {!draftIsCurrent(session.recovery, session.snapshot) && ' Model ve složce se od té doby změnil (například přepnutím větve), obnovení ho přepíše stavem ze zálohy.'}
+              </span>
+              <button className="primary" onClick={() => store.resolveRecovery(true).catch(report)} title="Načte zálohu jako neuložené změny; krok lze vrátit tlačítkem Zpět">
+                Obnovit
+              </button>
+              <button onClick={() => store.resolveRecovery(false).catch(report)}>Zahodit zálohu</button>
+            </div>
+          )}
           {staleSql.length > 0 && (
             <div className="rename-banner">
               <span>
@@ -313,6 +328,7 @@ export function App() {
               />
             )}
             {view === 'sql' && <SqlView model={model} storage={isDemo ? undefined : session.storage} />}
+            {view === 'migration' && <MigrationView model={model} saved={session.saved} />}
             {view === 'docs' && <DocsView model={model} />}
             {view === 'test' && <TestView model={model} store={store} session={testSession} onSession={setTestSession} />}
             {view === 'checks' && (

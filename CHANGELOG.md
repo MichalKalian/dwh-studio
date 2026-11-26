@@ -3,6 +3,14 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.15.0 – 2026-11-26
+
+- Změnový skript (Výstupy): CREATE a ALTER příkazy, které databázi převedou ze starší verze modelu na současnou. Porovnává se s posledním uloženým stavem nebo s jinou složkou s modelem (například s větví main). Přejmenování se potvrzují, mazání je ve výchozím stavu jen jako komentář.
+- Mapování ze zdroje: u každého cílového sloupce lze vybrat sloupec zdrojové tabulky; doplní se do Source SQL a nastaví se výraz. Tlačítko „Spárovat se zdroji podle názvu“ to udělá pro všechny shodné sloupce najednou.
+- Záchrana neuložené práce: rozpracované změny se průběžně zálohují v prohlížeči. Po zavření karty nebo pádu se při příštím otevření modelu nabídne jejich obnovení.
+- Import glosáře z CSV nebo z buněk zkopírovaných z Excelu, s náhledem nových pojmů, změněných zkratek a kolizí.
+- Kontrola SQL při psaní: volitelně se Source SQL i výrazy sloupců průběžně ověřují v DuckDB proti tabulkám modelu, včetně čísla řádku s chybou.
+
 ## 0.14.0 – 2026-11-26
 
 - Méně záložek: SQL, Test a nová Dokumentace jsou pod záložkou Výstupy; Nastavení modelu, Glosář a Standardy pod záložkou Nastavení.
