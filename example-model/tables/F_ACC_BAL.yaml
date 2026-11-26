@@ -5,13 +5,6 @@ areas:
   - reporting
   - account
 columns:
-  - name: Insert Timestamp
-    code: INS_TS
-    type: timestamp
-    nullable: false
-    origin: standard
-    description_en: Time the record was inserted.
-    description_cz: Čas vložení záznamu.
   - name: Customer Key
     code: CUST_KEY
     code_locked: true
@@ -38,6 +31,13 @@ columns:
     type: string(3)
     nullable: false
     origin: user
+  - name: Insert Timestamp
+    code: INS_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description_en: Time the record was inserted.
+    description_cz: Čas vložení záznamu.
   - name: Batch Id
     code: BATCH_ID
     type: bigint

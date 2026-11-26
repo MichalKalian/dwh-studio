@@ -17,6 +17,10 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   aktualizaci ukáže sekci z `CHANGELOG.md` v okně „Co je nového“. Při každé verzi zvyš `version` v
   `package.json` a doplň sekci do `CHANGELOG.md`. Release vznikne pushnutím tagu `v<verze>`
   (`.github/workflows/release.yml`).
+- **Standardy se editují v aplikaci** (záložka Standardy: `LayerSchemesEditor.tsx`, `TableTypesEditor.tsx`), vždy
+  jako koncept uložený najednou. Uložení typu tabulky volá `saveTableType` → `regenerateModel` v
+  `src/core/rebuild.ts`, který přegeneruje tabulky typu a vše, co na ně odkazuje. Jakoukoli novou změnu
+  standardů nebo glosáře veď přes `regenerateModel`, ne ručním přepisem tabulek.
 - **Standardy podle best practice** (vlastní standardy uživatel nemá). Vrstvy jsou STG, REF, CORE, HIST a MART,
   typy tabulek stage, domain, historized (SCD2), reference, dimension a fact. Povinné sloupce (`<KÓD>_KEY`,
   auditní sloupce) jsou definované v `src/defaults/table-types.yaml`. K doménové tabulce lze vygenerovat
@@ -75,6 +79,7 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   types.ts               doménové typy, MODEL_FORMAT_VERSION
   codegen.ts             GlossaryIndex – generování kódů z glosáře
   tables.ts              tvorba tabulek, povinné sloupce, historizace, přejmenování referencí
+  rebuild.ts             přegenerování modelu po změně standardů nebo glosáře, pravidla typů tabulek (rebuild.test.ts)
   diagram.ts             rozložení diagramu, rozměry boxů
   layers.ts              členění vrstev (STG/CORE/MART, L0/L1/L2, medallion)
   mappings.ts            mappingy: tvorba, výrazy sloupců, zdroje ze SQL, přejmenování
@@ -123,7 +128,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.8 – editace členění vrstev v aplikaci (záložka Standardy)
    ✅ 0.9 – diagram celého modelu seskupený podle oblastí s rámci oblastí
    ✅ 0.10 – volba zakreslit tabulku v každé její oblasti (zástupci)
+   ✅ 0.11 – editace typů tabulek v aplikaci (záložka Standardy)
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
-7. Později: import glosáře z CSV/Excelu, editace typů tabulek v UI (členění vrstev už editovat jde), napojení
-   na vzdálené repo přes API.
+7. Později: import glosáře z CSV/Excelu, napojení na vzdálené repo přes API.

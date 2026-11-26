@@ -1,80 +1,22 @@
-import { activeScheme, schemaOf } from '../core/layers.ts';
+import { activeScheme } from '../core/layers.ts';
 import { DEFAULT_MAPPING_TEMPLATE, mappingIdFor } from '../core/mappings.ts';
-import { COLUMN_ROLES, SQL_DIALECTS, type Model, type SqlDialect } from '../core/types.ts';
+import { SQL_DIALECTS, type Model, type SqlDialect } from '../core/types.ts';
 import { TABLE_TYPES_FILE } from '../core/yamlio.ts';
 import { LayerSchemesEditor } from './LayerSchemesEditor.tsx';
+import { TableTypesEditor } from './TableTypesEditor.tsx';
 import type { ModelStore } from './useModelStore.ts';
 
 export function StandardsView({ model, store }: { model: Model; store: ModelStore }) {
   return (
     <div className="page">
-      <h2>Standardy typů tabulek</h2>
+      <h2>Standardy</h2>
       <p className="muted">
-        Členění vrstev a typy tabulek s povinnými sloupci jsou uložené v <code>{TABLE_TYPES_FILE}</code> v repozitáři modelu. Členění vrstev
-        upravíte zde, typy tabulek zatím přímo v YAML (pak model znovu načtěte). Zástupné symboly jako <code>{'{base_code}'}</code> se nahradí kódem tabulky. Role říká generátoru SQL, co do sloupce patří
-        (časové razítko, ID dávky, platnost, hash…).
+        Členění vrstev a typy tabulek s povinnými sloupci jsou standardy modelu. Upravují se zde a ukládají do{' '}
+        <code>{TABLE_TYPES_FILE}</code> v repozitáři modelu.
       </p>
       <LayerSchemesEditor model={model} store={store} />
 
-      <h3>Typy tabulek</h3>
-      {model.standards.tableTypes.map((t) => (
-        <div key={t.id} className="panel">
-          <div className="row spread">
-            <strong>
-              {t.name} <span className="muted">({t.id})</span>
-            </strong>
-            <span className="small">
-              vrstva <b>{t.layer}</b> · schéma <code>{schemaOf({ type: t.id } as Parameters<typeof schemaOf>[0], model)}</code>
-              {t.codePrefix && (
-                <>
-                  {' '}
-                  · prefix <code>{t.codePrefix}</code>
-                </>
-              )}
-              {t.codeSuffix && (
-                <>
-                  {' '}
-                  · sufix <code>{t.codeSuffix}</code>
-                </>
-              )}
-              {t.historizedType && <> · lze historizovat → {t.historizedType}</>}
-            </span>
-          </div>
-          {t.description && <p className="small">{t.description}</p>}
-          <table className="grid compact">
-            <thead>
-              <tr>
-                <th>Pozice</th>
-                <th>Název</th>
-                <th>Kód</th>
-                <th>Typ</th>
-                <th>PK</th>
-                <th>Null</th>
-                <th title="Význam sloupce pro generované SQL">Role</th>
-                <th>Popis EN</th>
-                <th>Popis CZ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {t.mandatoryColumns.map((c, i) => (
-                <tr key={i}>
-                  <td className="small">{c.position === 'start' ? 'začátek' : 'konec'}</td>
-                  <td>{c.name}</td>
-                  <td>
-                    <code>{c.code}</code>
-                  </td>
-                  <td>{c.type}</td>
-                  <td className="center">{c.pk ? '✓' : ''}</td>
-                  <td className="center">{c.nullable ? '✓' : ''}</td>
-                  <td className="small">{c.role ? (COLUMN_ROLES.find((r) => r.id === c.role)?.label ?? c.role) : ''}</td>
-                  <td className="small muted">{c.descriptionEn}</td>
-                  <td className="small muted">{c.descriptionCz}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ))}
+      <TableTypesEditor model={model} store={store} />
     </div>
   );
 }

@@ -306,19 +306,20 @@ export function generateHistorized(
   const ownColumns = base.columns.filter((c) => c.origin === 'user');
   base.columns = [...copiedColumns(source), ...ownColumns];
 
+  const historized = applyStandardColumns(base, ctx, source);
+  // The history table refers to its source by its own key column, whatever the two types call their keys.
   const sourceKey = source.columns.find((c) => c.pk && c.origin === 'standard');
+  const ownKey = historized.columns.find((c) => c.pk && c.origin === 'standard');
   const relations = base.relations.filter((r) => r.to !== source.code);
-  if (sourceKey) {
+  if (sourceKey && ownKey) {
     relations.unshift({
       name: `${base.code}_${source.code}_FK`,
       to: source.code,
-      columns: [{ from: sourceKey.code, to: sourceKey.code }],
+      columns: [{ from: ownKey.code, to: sourceKey.code }],
       cardinality: 'N:1',
     });
   }
-  base.relations = relations;
-
-  const historized = applyStandardColumns(base, ctx, source);
+  historized.relations = relations;
   return { source: { ...source, historizedTable: historized.code }, historized };
 }
 

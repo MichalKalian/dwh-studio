@@ -1,6 +1,6 @@
 import { SOURCE_ALIAS, createMapping, detectSources } from './mappings.ts';
 import { createNewModel, type DefaultTexts } from './newModel.ts';
-import { createContext, createTable, generateHistorized, newUserColumn } from './tables.ts';
+import { applyStandardColumns, createContext, createTable, generateHistorized, newUserColumn } from './tables.ts';
 import type { Mapping, Model, Column, Table } from './types.ts';
 
 /** Descriptions of the example tables in both languages (by table name; tables of the same entity share them). */
@@ -36,11 +36,8 @@ export function createExampleModel(defaults: DefaultTexts): Model {
   const ctx = createContext(model);
 
   const col = (name: string, type: string, extra: Partial<Column> = {}): Column => ({ ...newUserColumn(name, ctx), type, ...extra });
-  const withColumns = (t: Table, cols: Column[]): Table => {
-    const firstEnd = t.columns.findIndex((c, i) => i > 0 && c.origin === 'standard' && !c.pk);
-    const at = firstEnd === -1 ? t.columns.length : firstEnd;
-    return { ...t, columns: [...t.columns.slice(0, at), ...cols, ...t.columns.slice(at)] };
-  };
+  // New columns go between the leading and the trailing standard columns of the table type.
+  const withColumns = (t: Table, cols: Column[]): Table => applyStandardColumns({ ...t, columns: [...t.columns, ...cols] }, ctx);
 
   const fk = (t: Table, parent: Table, extra: Partial<Column> = {}): Table => {
     const key = parent.columns.find((c) => c.pk)!;
@@ -110,7 +107,6 @@ export function createExampleModel(defaults: DefaultTexts): Model {
     col('Email', 'string(200)'),
     col('Country Code', 'string(2)'),
   ]);
-  stage = { ...stage, columns: [...stage.columns.filter((c) => c.origin !== 'standard'), ...stage.columns.filter((c) => c.origin === 'standard')] };
 
   // Data mart
   let customerDim = createTable('Customer', 'dimension', ctx, ['reporting', 'customer']);

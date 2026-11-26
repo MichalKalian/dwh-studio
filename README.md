@@ -3,13 +3,14 @@
 Webový modelovací nástroj pro datové sklady (podobný PowerDesigneru). Model se ukládá jako YAML soubory
 v git repozitáři, takže každá větev může mít vlastní verzi modelu a změny se slučují přes pull requesty.
 
-## Funkce (verze 0.10)
+## Funkce (verze 0.11)
 
 - **Diagram datového modelu**: tabulky barevně podle typu, sloupce s PK/FK/BK, vazby s kardinalitou
   (crow's foot) a historizace. Diagram pro celý model i pro každou oblast, přetahování, zoom, automatické
   rozložení a export do SVG.
 - **Tabulky podle standardních typů**: Staging, Doménová, Historizovaná (SCD2), Číselník, Dimenze, Fakt.
   Povinné sloupce (surrogate klíč `_KEY`, auditní sloupce) se vytvoří automaticky podle typu.
+  Typy a jejich povinné sloupce se upravují na záložce Standardy; změna se promítne do všech tabulek typu.
 - **Glosář**: z anglického názvu tabulky nebo sloupce se automaticky vygeneruje kód
   (např. `Customer Account Opening Date` → `CUST_ACC_OPEN_DT`). Víceslovné pojmy mají přednost.
   Chybějící slovo lze do glosáře přidat tlačítkem + přímo u názvu.

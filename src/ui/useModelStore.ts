@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
-import { createContext as createModelContext, renameKeyReferences, generateHistorized, regenerateColumnCodes, renameTableReferences, tableCodeFor, findTableType, applyStandardColumns } from '../core/tables.ts';
-import type { Area, DiagramNode, GlossaryTerm, LayerScheme, Mapping, Model, ModelManifest, Table } from '../core/types.ts';
+import { createContext as createModelContext, renameKeyReferences, generateHistorized, renameTableReferences } from '../core/tables.ts';
+import type { Area, DiagramNode, GlossaryTerm, LayerScheme, Mapping, Model, ModelManifest, Table, TableType } from '../core/types.ts';
 import { followSchemaChanges, followTableChanges, renameMappings } from '../core/mappings.ts';
+import { deleteTableType, regenerateModel, saveTableType } from '../core/rebuild.ts';
 import { followTestData, setTestData } from '../core/testdata.ts';
 import { releaseFromAreaDiagram, renameDiagramArea, renameDiagramTable, setDiagramNodes } from '../core/diagram.ts';
 import { changedFiles, loadModel, saveModel, type FileMap, type ModelStorage } from '../core/yamlio.ts';
@@ -47,49 +48,7 @@ function withSchemas(m: Model, next: Model): Model {
 }
 
 /** Regenerates all unlocked table and column codes from the current glossary. */
-function regenerateCodes(m: Model): Model {
-    const ctx = createModelContext(m);
-    let tables = m.tables;
-    const renames: [string, string][] = [];
-    tables = tables.map((t) => {
-      const type = findTableType(m.standards, t.type);
-      if (!type) return t;
-      let next = t;
-      if (!t.codeLocked && !t.historizes) {
-        const code = tableCodeFor(t.name, type, ctx);
-        if (code !== t.code) renames.push([t.code, code]);
-        next = { ...t, code };
-      }
-      return regenerateColumnCodes(next, ctx);
-    });
-    for (const [from, to] of renames) tables = renameTableReferences(tables, from, to);
-    // Standard columns depend on table codes; rebuild them, then historized tables from their sources.
-    tables = tables.map((t) => (t.historizes ? t : applyStandardColumns(t, ctx)));
-    let result = { ...m, tables };
-    for (const t of tables.filter((x) => x.historizedTable)) {
-      const src = result.tables.find((x) => x.uid === t.uid)!;
-      const hist = result.tables.find((x) => x.code === src.historizedTable);
-      if (!hist) continue;
-      const { historized } = generateHistorized(src, ctx, { ...hist, codeLocked: hist.codeLocked });
-      result = {
-        ...result,
-        tables: renameTableReferences(
-          result.tables.map((x) => (x.uid === hist.uid ? historized : x)),
-          hist.code,
-          historized.code,
-        ),
-      };
-    }
-    // Move diagram positions to the new codes in one pass (old code → new code by uid).
-    const codeMap = new Map<string, string>();
-    for (const before of m.tables) {
-      const after = result.tables.find((t) => t.uid === before.uid);
-      if (after) codeMap.set(before.code, after.code);
-    }
-    const diagrams = m.diagrams.map((d) => ({ ...d, nodes: d.nodes.map((n) => ({ ...n, table: codeMap.get(n.table) ?? n.table })) }));
-    const mappings = sortMappings(renameMappings(followTableChanges(m.mappings, m.tables, result.tables), result));
-    return { ...result, tables: sortTables(result.tables), diagrams, mappings, testData: followTestData(m.testData, m.tables, result.tables) };
-}
+const regenerateCodes = (m: Model) => regenerateModel(m, m, 'all');
 
 export function useModelStore() {
   const [session, setSession] = useState<Session>();
@@ -289,6 +248,16 @@ export function useModelStore() {
         });
       },
 
+      /** Adds or replaces a table type; tables of the type get its new prefix, suffix and standard columns. */
+      saveTableType(type: TableType) {
+        mutate((m) => saveTableType(m, type));
+      },
+
+      /** Removes a table type that no table and no other type uses. */
+      deleteTableType(id: string) {
+        mutate((m) => deleteTableType(m, id));
+      },
+
       /** Removes a layer scheme (never the last one); an active scheme hands over to the first remaining one. */
       deleteLayerScheme(id: string) {
         mutate((m) => {
@@ -307,7 +276,7 @@ export function useModelStore() {
 
       /** Adds a term and regenerates the codes that were waiting for it. */
       addGlossaryTerm(term: GlossaryTerm) {
-        mutate((m) => regenerateCodes({ ...m, glossary: { ...m.glossary, terms: [...m.glossary.terms, term] } }));
+        mutate((m) => regenerateModel({ ...m, glossary: { ...m.glossary, terms: [...m.glossary.terms, term] } }, m, 'all'));
       },
     }),
     [mutate],

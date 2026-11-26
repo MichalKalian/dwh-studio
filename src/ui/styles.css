@@ -1026,3 +1026,17 @@ button.mini {
   stroke: var(--canvas);
   stroke-width: 1.5;
 }
+
+/* Table type editor */
+.type-editor table.grid {
+  margin: 12px 0 8px;
+}
+.type-editor table.grid td select {
+  width: 100%;
+}
+.type-editor input.narrow {
+  min-width: 110px;
+}
+.page:has(.type-editor) {
+  max-width: 1500px;
+}

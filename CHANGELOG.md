@@ -3,6 +3,14 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.11.0 – 2026-11-26
+
+- Typy tabulek lze upravovat přímo v aplikaci na záložce Standardy: název, vrstva, barva, prefix a sufix kódu, historizace a povinné sloupce včetně role a popisů. Nový typ lze založit prázdný nebo jako kopii.
+- Uložením typu se přegenerují tabulky, které ho používají: standardní sloupce, kódy podle prefixu a sufixu a schéma podle vrstvy. Vazby, cizí klíče, mappingy, diagramy a testovací data se přizpůsobí.
+- Editor nedovolí uložit typ s neplatným kódem, neznámým zástupným symbolem nebo datovým typem ani s duplicitní rolí. Typ, který používá nějaká tabulka, nelze smazat.
+- Historizovaná tabulka se na zdrojovou tabulku váže vlastním klíčem, takže funguje i při rozdílném pojmenování klíčů obou typů.
+- Přegenerování kódů z glosáře nově opraví i cizí klíče v podřízených tabulkách.
+
 ## 0.10.0 – 2026-11-26
 
 - Diagram podle oblastí má volbu „tabulku v každé její oblasti“: tabulka ve více oblastech se zakreslí v každé z nich, mimo svou hlavní oblast jako zástupce (čárkovaný, průsvitný rámeček).
