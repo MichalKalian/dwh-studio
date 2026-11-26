@@ -22,14 +22,16 @@ export type SqlSchema = Record<string, string[]>;
 
 interface Props {
   value: string;
-  onChange: (value: string) => void;
+  onChange?: (value: string) => void;
   dialect: SqlDialect;
   schema?: SqlSchema;
   placeholder?: string;
+  /** Shows generated SQL: no editing, no active line. */
+  readOnly?: boolean;
 }
 
 /** SQL editor with syntax highlighting and completion of model tables and columns (CodeMirror 6). */
-export function SqlEditor({ value, onChange, dialect, schema, placeholder }: Props) {
+export function SqlEditor({ value, onChange, dialect, schema, placeholder, readOnly }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(undefined);
   const language = useRef(new Compartment());
@@ -51,13 +53,13 @@ export function SqlEditor({ value, onChange, dialect, schema, placeholder }: Pro
           bracketMatching(),
           closeBrackets(),
           autocompletion(),
-          highlightActiveLine(),
+          ...(readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : [highlightActiveLine()]),
           syntaxHighlighting(defaultHighlightStyle),
           keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
           placeholderExt(placeholder ?? ''),
           language.current.of(languageExt()),
           EditorView.updateListener.of((u) => {
-            if (u.docChanged) onChangeRef.current(u.state.doc.toString());
+            if (u.docChanged) onChangeRef.current?.(u.state.doc.toString());
           }),
         ],
       }),
@@ -77,5 +79,5 @@ export function SqlEditor({ value, onChange, dialect, schema, placeholder }: Pro
     if (v && v.state.doc.toString() !== value) v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: value } });
   }, [value]);
 
-  return <div className="sql-editor" ref={host} />;
+  return <div className={`sql-editor ${readOnly ? 'read-only' : ''}`} ref={host} />;
 }

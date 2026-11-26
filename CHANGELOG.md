@@ -3,6 +3,17 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.4.0 – 2026-11-26
+
+- Generování DDL: CREATE TABLE z logických datových typů pro Oracle, MS SQL, Databricks, Snowflake, PostgreSQL a DuckDB, včetně primárních klíčů, generovaných surrogate klíčů a volitelně schémat a cizích klíčů.
+- Generování plnicího SQL z mappingů podle vzoru plnění: full load, incremental, merge/SCD1 a SCD2. Časová razítka, ID dávky, platnost od–do, příznak aktuální verze a hash doplní vzor sám.
+- Nová záložka SQL: DDL celého modelu a plnicí skript všech mappingů v pořadí podle zdrojů, s volbou dialektu, kopírováním a stažením souboru.
+- U tabulky je sekce DDL, u mappingu sekce Plnicí SQL.
+- Parametry běhu `{{BATCH_ID}}` a `{{LOAD_TS}}` zůstávají v SQL jako zástupné symboly, na záložce SQL za ně lze dosadit hodnotu.
+- Standardní sloupce mají v `standards/table-types.yaml` nově roli (např. `valid_to`, `batch_id`), podle které generátor pozná jejich význam. Starším modelům se role doplní při načtení.
+- Kontrola modelu hlásí, co brání vygenerování plnění (chybějící klíč, povinný sloupec bez hodnoty).
+- Formát modelu má verzi 3.
+
 ## 0.3.0 – 2026-11-26
 
 - Mappingy: nová záložka, kde se pro cílovou tabulku popíše plnění. Vzor plnění (full load, incremental, merge/SCD1, SCD2), zdroje, Source SQL a výraz pro každý cílový sloupec.

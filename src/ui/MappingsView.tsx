@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
   SOURCE_ALIAS,
-  composeSelect,
   createMapping,
   detectSources,
   effectiveDialect,
@@ -11,10 +10,12 @@ import {
   setExpression,
   sourceSqlSkeleton,
 } from '../core/mappings.ts';
+import { loadSql } from '../core/sqlgen.ts';
 import { findTableType } from '../core/tables.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS, type LoadPattern, type Mapping, type Model, type SqlDialect } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
 import { SqlEditor, type SqlSchema } from './SqlEditor.tsx';
+import { SqlOutput } from './SqlOutput.tsx';
 import type { ModelStore } from './useModelStore.ts';
 
 interface Props {
@@ -130,7 +131,7 @@ interface EditorProps {
 function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: EditorProps) {
   const [newSource, setNewSource] = useState('');
   const [newAlias, setNewAlias] = useState('');
-  const [showPreview, setShowPreview] = useState(false);
+  const [showSql, setShowSql] = useState(false);
 
   const commit = (next: Mapping) => store.actions.updateMapping(next);
   const target = model.tables.find((t) => t.code === mapping.target);
@@ -177,7 +178,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
     commit({ ...mapping, sourceSql: sourceSqlSkeleton(mapping, model) });
   };
 
-  const preview = composeSelect(mapping, target);
+  const generated = useMemo(() => (showSql ? loadSql(mapping, model) : undefined), [showSql, mapping, model]);
 
   return (
     <div className="editor">
@@ -405,19 +406,19 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
       </p>
 
       <h3>
-        <button className="link plain" onClick={() => setShowPreview(!showPreview)}>
-          {showPreview ? '▾' : '▸'} Náhled dotazu
+        <button className="link plain" onClick={() => setShowSql(!showSql)}>
+          {showSql ? '▾' : '▸'} Plnicí SQL
         </button>
       </h3>
-      {showPreview &&
-        (preview ? (
-          <>
-            <pre className="sql-preview">{preview}</pre>
-            <p className="muted small">Výrazy sloupců nad Source SQL. Vzor plnění ({pattern?.label ?? mapping.pattern}) se doplní při generování SQL.</p>
-          </>
-        ) : (
-          <p className="muted small">Nejdřív napište Source SQL.</p>
-        ))}
+      {generated && (
+        <>
+          <p className="muted small">
+            Vygenerováno podle vzoru {pattern?.label ?? mapping.pattern} pro {dialectLabel(dialect)}. Standardní sloupce bez výrazu (časová razítka,
+            dávka, platnost, hash) doplňuje vzor; surrogate klíč generuje databáze.
+          </p>
+          <SqlOutput sql={generated.sql} problems={generated.sql ? [] : generated.problems} dialect={dialect} fileName={`${mapping.id}.sql`} />
+        </>
+      )}
 
       {issues.length > 0 && (
         <>

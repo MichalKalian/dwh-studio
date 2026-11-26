@@ -1,4 +1,4 @@
-import { SQL_DIALECTS, type Model, type SqlDialect } from '../core/types.ts';
+import { COLUMN_ROLES, SQL_DIALECTS, type Model, type SqlDialect } from '../core/types.ts';
 import { TABLE_TYPES_FILE } from '../core/yamlio.ts';
 import type { ModelStore } from './useModelStore.ts';
 
@@ -8,7 +8,8 @@ export function StandardsView({ model }: { model: Model }) {
       <h2>Standardy typů tabulek</h2>
       <p className="muted">
         Typy tabulek a jejich povinné sloupce jsou uložené v <code>{TABLE_TYPES_FILE}</code> v repozitáři modelu. Upravíte je přímo v
-        YAML a model znovu načtete. Zástupné symboly jako <code>{'{base_code}'}</code> se nahradí kódem tabulky.
+        YAML a model znovu načtete. Zástupné symboly jako <code>{'{base_code}'}</code> se nahradí kódem tabulky. Role říká generátoru SQL, co do sloupce patří
+        (časové razítko, ID dávky, platnost, hash…).
       </p>
       {model.standards.tableTypes.map((t) => (
         <div key={t.id} className="panel">
@@ -43,6 +44,7 @@ export function StandardsView({ model }: { model: Model }) {
                 <th>Typ</th>
                 <th>PK</th>
                 <th>Null</th>
+                <th title="Význam sloupce pro generované SQL">Role</th>
                 <th>Popis</th>
               </tr>
             </thead>
@@ -57,6 +59,7 @@ export function StandardsView({ model }: { model: Model }) {
                   <td>{c.type}</td>
                   <td className="center">{c.pk ? '✓' : ''}</td>
                   <td className="center">{c.nullable ? '✓' : ''}</td>
+                  <td className="small">{c.role ? (COLUMN_ROLES.find((r) => r.id === c.role)?.label ?? c.role) : ''}</td>
                   <td className="small muted">{c.description}</td>
                 </tr>
               ))}

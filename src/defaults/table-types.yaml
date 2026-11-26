@@ -10,6 +10,9 @@
 # Zástupné symboly v šablonách sloupců:
 #   {code} kód tabulky, {base_code} kód bez prefixu/sufixu, {name} název tabulky,
 #   {source_code}/{source_base_code}/{source_name} – tabulka, kterou historizovaná tabulka historizuje.
+# role = význam standardního sloupce pro generované SQL (DDL a plnění):
+#   surrogate_key (klíč generuje databáze), business_key, load_ts, insert_ts, update_ts, batch_id,
+#   deleted_flag, valid_from, valid_to, current_flag, record_hash, source_system.
 # color = barva hlavičky tabulky v diagramu.
 # Logické datové typy: string(n), text, integer, bigint, decimal(p,s), date, timestamp, boolean.
 
@@ -22,9 +25,9 @@ table_types:
     code_prefix: STG_
     description: Načtená data ze zdrojového systému beze změny struktury.
     mandatory_columns:
-      - { name: Load Timestamp, code: LOAD_TS, type: timestamp, nullable: false, position: end, description: Čas načtení záznamu do DWH. }
-      - { name: Source System Code, code: SRC_SYS_CD, type: string(30), nullable: false, position: end, description: Kód zdrojového systému. }
-      - { name: Batch Id, code: BATCH_ID, type: bigint, nullable: false, position: end, description: Identifikátor dávky, která záznam načetla. }
+      - { name: Load Timestamp, code: LOAD_TS, type: timestamp, nullable: false, role: load_ts, position: end, description: Čas načtení záznamu do DWH. }
+      - { name: Source System Code, code: SRC_SYS_CD, type: string(30), nullable: false, role: source_system, position: end, description: Kód zdrojového systému. }
+      - { name: Batch Id, code: BATCH_ID, type: bigint, nullable: false, role: batch_id, position: end, description: Identifikátor dávky, která záznam načetla. }
 
   - id: domain
     name: Doménová tabulka
@@ -35,12 +38,12 @@ table_types:
     historized_type: historized
     historized_name_suffix: History
     mandatory_columns:
-      - { name: "{name} Key", code: "{base_code}_KEY", type: bigint, nullable: false, pk: true, position: start, description: Surrogate klíč. }
-      - { name: Source System Code, code: SRC_SYS_CD, type: string(30), nullable: false, position: end, description: Kód zdrojového systému. }
-      - { name: Insert Timestamp, code: INS_TS, type: timestamp, nullable: false, position: end, description: Čas vložení záznamu. }
-      - { name: Update Timestamp, code: UPD_TS, type: timestamp, nullable: false, position: end, description: Čas poslední změny záznamu. }
-      - { name: Batch Id, code: BATCH_ID, type: bigint, nullable: false, position: end, description: Identifikátor dávky poslední změny. }
-      - { name: Deleted Flag, code: DEL_FLG, type: boolean, nullable: false, position: end, description: Příznak smazání ve zdroji (soft delete). }
+      - { name: "{name} Key", code: "{base_code}_KEY", type: bigint, nullable: false, pk: true, role: surrogate_key, position: start, description: Surrogate klíč. }
+      - { name: Source System Code, code: SRC_SYS_CD, type: string(30), nullable: false, role: source_system, position: end, description: Kód zdrojového systému. }
+      - { name: Insert Timestamp, code: INS_TS, type: timestamp, nullable: false, role: insert_ts, position: end, description: Čas vložení záznamu. }
+      - { name: Update Timestamp, code: UPD_TS, type: timestamp, nullable: false, role: update_ts, position: end, description: Čas poslední změny záznamu. }
+      - { name: Batch Id, code: BATCH_ID, type: bigint, nullable: false, role: batch_id, position: end, description: Identifikátor dávky poslední změny. }
+      - { name: Deleted Flag, code: DEL_FLG, type: boolean, nullable: false, role: deleted_flag, position: end, description: Příznak smazání ve zdroji (soft delete). }
 
   - id: historized
     name: Historizovaná tabulka (SCD2)
@@ -51,13 +54,13 @@ table_types:
     description: Historie doménové tabulky – každá změna je nový řádek s platností od–do.
     mandatory_columns:
       - { name: "{source_name} Key", code: "{source_base_code}_KEY", type: bigint, nullable: false, pk: true, position: start, description: Klíč historizované entity. }
-      - { name: Valid From Timestamp, code: VALID_FROM_TS, type: timestamp, nullable: false, pk: true, position: start, description: Začátek platnosti verze záznamu. }
-      - { name: Valid To Timestamp, code: VALID_TO_TS, type: timestamp, nullable: false, position: end, description: "Konec platnosti verze (9999-12-31 pro aktuální)." }
-      - { name: Current Flag, code: CURR_FLG, type: boolean, nullable: false, position: end, description: Příznak aktuální verze. }
-      - { name: Record Hash, code: REC_HASH, type: string(64), nullable: false, position: end, description: Hash sledovaných atributů pro detekci změn. }
-      - { name: Source System Code, code: SRC_SYS_CD, type: string(30), nullable: false, position: end, description: Kód zdrojového systému. }
-      - { name: Insert Timestamp, code: INS_TS, type: timestamp, nullable: false, position: end, description: Čas vložení verze. }
-      - { name: Batch Id, code: BATCH_ID, type: bigint, nullable: false, position: end, description: Identifikátor dávky, která verzi vložila. }
+      - { name: Valid From Timestamp, code: VALID_FROM_TS, type: timestamp, nullable: false, pk: true, role: valid_from, position: start, description: Začátek platnosti verze záznamu. }
+      - { name: Valid To Timestamp, code: VALID_TO_TS, type: timestamp, nullable: false, role: valid_to, position: end, description: "Konec platnosti verze (9999-12-31 pro aktuální)." }
+      - { name: Current Flag, code: CURR_FLG, type: boolean, nullable: false, role: current_flag, position: end, description: Příznak aktuální verze. }
+      - { name: Record Hash, code: REC_HASH, type: string(64), nullable: false, role: record_hash, position: end, description: Hash sledovaných atributů pro detekci změn. }
+      - { name: Source System Code, code: SRC_SYS_CD, type: string(30), nullable: false, role: source_system, position: end, description: Kód zdrojového systému. }
+      - { name: Insert Timestamp, code: INS_TS, type: timestamp, nullable: false, role: insert_ts, position: end, description: Čas vložení verze. }
+      - { name: Batch Id, code: BATCH_ID, type: bigint, nullable: false, role: batch_id, position: end, description: Identifikátor dávky, která verzi vložila. }
 
   - id: reference
     name: Číselník
@@ -67,14 +70,14 @@ table_types:
     code_prefix: REF_
     description: Referenční data / číselník s kódem a názvem hodnoty.
     mandatory_columns:
-      - { name: "{name} Key", code: "{base_code}_KEY", type: bigint, nullable: false, pk: true, position: start, description: Surrogate klíč. }
-      - { name: "{name} Code", code: "{base_code}_CD", type: string(50), nullable: false, position: start, description: Business kód hodnoty. }
+      - { name: "{name} Key", code: "{base_code}_KEY", type: bigint, nullable: false, pk: true, role: surrogate_key, position: start, description: Surrogate klíč. }
+      - { name: "{name} Code", code: "{base_code}_CD", type: string(50), nullable: false, role: business_key, position: start, description: Business kód hodnoty. }
       - { name: "{name} Name", code: "{base_code}_NM", type: string(200), nullable: true, position: start, description: Název hodnoty. }
-      - { name: Valid From Date, code: VALID_FROM_DT, type: date, nullable: false, position: end, description: Platnost hodnoty od. }
-      - { name: Valid To Date, code: VALID_TO_DT, type: date, nullable: false, position: end, description: Platnost hodnoty do. }
-      - { name: Source System Code, code: SRC_SYS_CD, type: string(30), nullable: false, position: end, description: Kód zdrojového systému. }
-      - { name: Insert Timestamp, code: INS_TS, type: timestamp, nullable: false, position: end, description: Čas vložení záznamu. }
-      - { name: Update Timestamp, code: UPD_TS, type: timestamp, nullable: false, position: end, description: Čas poslední změny záznamu. }
+      - { name: Valid From Date, code: VALID_FROM_DT, type: date, nullable: false, role: valid_from, position: end, description: Platnost hodnoty od. }
+      - { name: Valid To Date, code: VALID_TO_DT, type: date, nullable: false, role: valid_to, position: end, description: Platnost hodnoty do. }
+      - { name: Source System Code, code: SRC_SYS_CD, type: string(30), nullable: false, role: source_system, position: end, description: Kód zdrojového systému. }
+      - { name: Insert Timestamp, code: INS_TS, type: timestamp, nullable: false, role: insert_ts, position: end, description: Čas vložení záznamu. }
+      - { name: Update Timestamp, code: UPD_TS, type: timestamp, nullable: false, role: update_ts, position: end, description: Čas poslední změny záznamu. }
 
   - id: dimension
     name: Dimenze
@@ -84,12 +87,12 @@ table_types:
     code_prefix: D_
     description: Dimenze pro reporting (Kimball), SCD2 přes platnost od–do.
     mandatory_columns:
-      - { name: "{name} Key", code: "{base_code}_KEY", type: bigint, nullable: false, pk: true, position: start, description: Surrogate klíč dimenze. }
-      - { name: Valid From Timestamp, code: VALID_FROM_TS, type: timestamp, nullable: false, position: end, description: Začátek platnosti verze. }
-      - { name: Valid To Timestamp, code: VALID_TO_TS, type: timestamp, nullable: false, position: end, description: Konec platnosti verze. }
-      - { name: Current Flag, code: CURR_FLG, type: boolean, nullable: false, position: end, description: Příznak aktuální verze. }
-      - { name: Insert Timestamp, code: INS_TS, type: timestamp, nullable: false, position: end, description: Čas vložení záznamu. }
-      - { name: Batch Id, code: BATCH_ID, type: bigint, nullable: false, position: end, description: Identifikátor dávky. }
+      - { name: "{name} Key", code: "{base_code}_KEY", type: bigint, nullable: false, pk: true, role: surrogate_key, position: start, description: Surrogate klíč dimenze. }
+      - { name: Valid From Timestamp, code: VALID_FROM_TS, type: timestamp, nullable: false, role: valid_from, position: end, description: Začátek platnosti verze. }
+      - { name: Valid To Timestamp, code: VALID_TO_TS, type: timestamp, nullable: false, role: valid_to, position: end, description: Konec platnosti verze. }
+      - { name: Current Flag, code: CURR_FLG, type: boolean, nullable: false, role: current_flag, position: end, description: Příznak aktuální verze. }
+      - { name: Insert Timestamp, code: INS_TS, type: timestamp, nullable: false, role: insert_ts, position: end, description: Čas vložení záznamu. }
+      - { name: Batch Id, code: BATCH_ID, type: bigint, nullable: false, role: batch_id, position: end, description: Identifikátor dávky. }
 
   - id: fact
     name: Fakt
@@ -99,5 +102,5 @@ table_types:
     code_prefix: F_
     description: Faktová tabulka s měřitelnými hodnotami a cizími klíči na dimenze.
     mandatory_columns:
-      - { name: Insert Timestamp, code: INS_TS, type: timestamp, nullable: false, position: end, description: Čas vložení záznamu. }
-      - { name: Batch Id, code: BATCH_ID, type: bigint, nullable: false, position: end, description: Identifikátor dávky. }
+      - { name: Insert Timestamp, code: INS_TS, type: timestamp, nullable: false, role: insert_ts, position: end, description: Čas vložení záznamu. }
+      - { name: Batch Id, code: BATCH_ID, type: bigint, nullable: false, role: batch_id, position: end, description: Identifikátor dávky. }

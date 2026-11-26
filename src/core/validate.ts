@@ -1,6 +1,7 @@
 import { GlossaryIndex } from './codegen.ts';
 import { findTableType } from './tables.ts';
-import { orphanColumns, unmappedRequired } from './mappings.ts';
+import { orphanColumns } from './mappings.ts';
+import { loadSql } from './sqlgen.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS, type Model } from './types.ts';
 
 export type IssueLevel = 'error' | 'warning';
@@ -111,8 +112,8 @@ export function validateModel(model: Model): Issue[] {
       if (seen.has(c.target)) add('error', `Sloupec ${c.target} je namapován vícekrát.`);
       seen.add(c.target);
     }
-    const missing = unmappedRequired(mp, target);
-    if (missing.length) add('warning', `Povinné sloupce bez výrazu: ${missing.join(', ')}.`);
+    // Whatever stops or weakens the generated load SQL (missing key, columns without a value…).
+    if (mp.sourceSql.trim()) for (const p of loadSql(mp, model).problems) add(p.level, p.message);
   }
   return issues;
 }

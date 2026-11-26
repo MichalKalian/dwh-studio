@@ -3,7 +3,7 @@
 Webový modelovací nástroj pro datové sklady (podobný PowerDesigneru). Model se ukládá jako YAML soubory
 v git repozitáři, takže každá větev může mít vlastní verzi modelu a změny se slučují přes pull requesty.
 
-## Funkce (verze 0.3)
+## Funkce (verze 0.4)
 
 - **Diagram datového modelu**: tabulky barevně podle typu, sloupce s PK/FK/BK, vazby s kardinalitou
   (crow's foot) a historizace. Diagram pro celý model i pro každou oblast, přetahování, zoom, automatické
@@ -21,11 +21,15 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
   Source SQL a výraz pro každý cílový sloupec. Editor SQL zvýrazňuje syntaxi a napovídá tabulky a sloupce
   modelu. SQL dialekt (Oracle, MS SQL, Databricks, Snowflake, PostgreSQL, DuckDB) se nastavuje pro celý
   model a mapping si ho může přepsat. Ručně psané SQL se mezi dialekty nepřekládá.
+- **Generované SQL**: DDL (CREATE TABLE) z logických datových typů a plnicí SQL z mappingů pro každý
+  dialekt. Plnění podle vzoru: full load (TRUNCATE + INSERT), incremental (INSERT), merge/SCD1 (MERGE,
+  v PostgreSQL a DuckDB UPDATE + INSERT) a SCD2 (uzavření změněných verzí a vložení nových). Záložka **SQL**
+  vygeneruje DDL celého modelu a plnicí skript všech mappingů ke zkopírování nebo stažení.
 - **Kontrola modelu**: duplicitní kódy, slova mimo glosář, neplatné vazby, příliš dlouhé kódy, mappingy
   na neexistující tabulky a sloupce.
 - **Upozornění na novou verzi** aplikace a okno „Co je nového“ po aktualizaci.
 
-Připravujeme: generování DDL a plnicího SQL podle vzoru plnění a testování SQL v prohlížeči (DuckDB).
+Připravujeme: testování DDL a plnění nad zkušebními daty přímo v prohlížeči (DuckDB).
 
 ## Spuštění
 
@@ -65,6 +69,16 @@ Každý objekt má vlastní soubor, aby byly diffy a merge v gitu malé a čitel
 
 Logické datové typy sloupců: `string(n)`, `text`, `integer`, `bigint`, `decimal(p,s)`, `date`, `timestamp`,
 `boolean`. Na fyzické typy konkrétní databáze se převedou při generování SQL.
+
+### Generované plnění
+
+Výrazy sloupců mappingu se počítají nad výsledkem Source SQL (alias `SRC`). Standardní sloupce bez výrazu
+doplní vzor plnění podle jejich role ve standardech: časová razítka a platnost od dostanou `{{LOAD_TS}}`,
+ID dávky `{{BATCH_ID}}`, platnost do `9999-12-31`, hash se spočítá ze sledovaných atributů a surrogate klíč
+generuje databáze (identity nebo sekvence). Oba zástupné symboly nahraďte při spuštění, typicky
+v orchestraci. Merge a SCD2 párují řádky podle sloupců označených jako BK. Smazání ve zdroji se zatím
+negeneruje. Ověřeno spuštěním je SQL pro DuckDB; ostatní dialekty vznikají ze stejných šablon, ale před
+nasazením je vyzkoušejte v cílové databázi.
 
 ## Vývoj
 

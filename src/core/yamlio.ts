@@ -1,5 +1,5 @@
 import { parse, stringify } from 'yaml';
-import { newUid } from './tables.ts';
+import { addLegacyRoles, newUid } from './tables.ts';
 import { MODEL_FORMAT_VERSION } from './types.ts';
 import { normalizeMapping } from './mappings.ts';
 import type { Area, Diagram, Glossary, Mapping, Model, ModelManifest, Standards, Table } from './types.ts';
@@ -132,7 +132,8 @@ export function migrateManifest(raw: Partial<ModelManifest>): ModelManifest {
     );
   }
   // v1 → v2: the mappings/ directory was added; nothing to convert.
-  // Future migrations go here: if (version < 3) { ... }
+  // v2 → v3: roles of standard columns were added to the standards, see migrateStandards.
+  // Future migrations go here: if (version < 4) { ... }
   return {
     name: raw.name ?? 'Model',
     description: raw.description,
@@ -141,6 +142,11 @@ export function migrateManifest(raw: Partial<ModelManifest>): ModelManifest {
     sqlDialect: raw.sqlDialect ?? 'snowflake',
     naming: { separator: raw.naming?.separator ?? '_', maxLength: raw.naming?.maxLength ?? 30 },
   };
+}
+
+/** Upgrades standards written by an older format version (`fromVersion` is the version found in the manifest). */
+export function migrateStandards(standards: Standards, fromVersion: number): Standards {
+  return fromVersion < 3 ? addLegacyRoles(standards) : standards;
 }
 
 export async function hasModel(storage: ModelStorage): Promise<boolean> {
@@ -157,11 +163,13 @@ export async function loadModel(storage: ModelStorage): Promise<{ model: Model; 
 
   const manifestText = await readInto(MANIFEST_FILE);
   if (manifestText === undefined) throw new ModelFormatError(`Ve složce chybí ${MANIFEST_FILE}.`);
-  const manifest = migrateManifest(fromYaml<Partial<ModelManifest>>(manifestText));
+  const rawManifest = fromYaml<Partial<ModelManifest>>(manifestText);
+  const manifest = migrateManifest(rawManifest);
 
   const standardsText = await readInto(TABLE_TYPES_FILE);
-  const standards: Standards = standardsText ? fromYaml<Standards>(standardsText) : { tableTypes: [] };
-  standards.tableTypes ??= [];
+  const rawStandards: Standards = standardsText ? fromYaml<Standards>(standardsText) : { tableTypes: [] };
+  rawStandards.tableTypes ??= [];
+  const standards = migrateStandards(rawStandards, rawManifest.formatVersion ?? 1);
 
   const glossaryText = await readInto(GLOSSARY_FILE);
   const glossary: Glossary = glossaryText ? fromYaml<Glossary>(glossaryText) : { terms: [] };

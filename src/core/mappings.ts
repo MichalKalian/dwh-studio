@@ -90,12 +90,6 @@ export function orphanColumns(mapping: Mapping, target: Table | undefined): Mapp
   return mapping.columns.filter((c) => !codes.has(c.target));
 }
 
-/** NOT NULL business columns of the target without an expression. */
-export function unmappedRequired(mapping: Mapping, target: Table): string[] {
-  const mapped = new Set(mapping.columns.filter((c) => c.expression.trim()).map((c) => c.target));
-  return target.columns.filter((c) => isBusinessColumn(c) && c.nullable === false && !mapped.has(c.code)).map((c) => c.code);
-}
-
 function qualifiedName(code: string, model: Model): string {
   const table = model.tables.find((t) => t.code === code);
   const schema = table ? findTableType(model.standards, table.type)?.schema : undefined;
@@ -129,22 +123,6 @@ export function sourceSqlSkeleton(mapping: Mapping, model: Model): string {
   const select = table?.columns.length ? table.columns.map((c) => `  ${a}.${c.code}`).join(',\n') : `  ${a}.*`;
   const joins = rest.map((s, i) => `\nLEFT JOIN ${qualifiedName(s.table, model)} ${alias(s, i + 1)}\n  ON 1 = 1 -- doplňte podmínku spojení`);
   return `SELECT\n${select}\nFROM ${qualifiedName(first.table, model)} ${a}${joins.join('')}\n`;
-}
-
-/**
- * The query whose result is loaded into the target: column expressions (in the order of the
- * target table) over the Source SQL. The load pattern is applied on top of it when SQL is generated.
- */
-export function composeSelect(mapping: Mapping, target: Table | undefined): string {
-  const sql = mapping.sourceSql.trim().replace(/;\s*$/, '');
-  if (!sql) return '';
-  const order = new Map((target?.columns ?? []).map((c, i) => [c.code, i]));
-  const cols = mapping.columns
-    .filter((c) => c.expression.trim())
-    .sort((a, b) => (order.get(a.target) ?? Infinity) - (order.get(b.target) ?? Infinity));
-  const list = cols.length ? cols.map((c) => `  ${c.expression.trim()} AS ${c.target}`).join(',\n') : `  ${SOURCE_ALIAS}.*`;
-  const body = sql.split('\n').map((l) => (l ? `  ${l}` : l)).join('\n');
-  return `SELECT\n${list}\nFROM (\n${body}\n) ${SOURCE_ALIAS}`;
 }
 
 /**

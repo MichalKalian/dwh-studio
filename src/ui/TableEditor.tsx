@@ -7,8 +7,10 @@ import {
   updateTableHeader,
 } from '../core/tables.ts';
 import { createMapping } from '../core/mappings.ts';
+import { tableDdl } from '../core/sqlgen.ts';
 import type { Cardinality, Column, Model, Relation, Table } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
+import { SqlOutput } from './SqlOutput.tsx';
 import type { ModelStore } from './useModelStore.ts';
 
 export const LOGICAL_TYPES = ['string(50)', 'string(100)', 'string(200)', 'text', 'integer', 'bigint', 'decimal(18,2)', 'decimal(38,10)', 'date', 'timestamp', 'boolean'];
@@ -29,6 +31,8 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
   const type = findTableType(model.standards, table.type);
   const source = table.historizes ? model.tables.find((t) => t.code === table.historizes) : undefined;
   const [newColumn, setNewColumn] = useState('');
+  const [showDdl, setShowDdl] = useState(false);
+  const ddl = useMemo(() => (showDdl ? tableDdl(table, model, model.manifest.sqlDialect) : undefined), [showDdl, table, model]);
 
   const commit = (next: Table) => store.actions.updateTable(next);
   const header = (changes: { name?: string; type?: string; code?: string }) => commit(updateTableHeader(table, changes, ctx, source));
@@ -310,6 +314,18 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
           </span>
         )}
       </div>
+
+      <h3>
+        <button className="link plain" onClick={() => setShowDdl(!showDdl)}>
+          {showDdl ? '▾' : '▸'} DDL
+        </button>
+      </h3>
+      {ddl && (
+        <>
+          <p className="muted small">CREATE TABLE pro výchozí dialekt modelu. DDL celého modelu a jiné dialekty jsou na záložce SQL.</p>
+          <SqlOutput sql={ddl.sql} problems={ddl.problems} dialect={model.manifest.sqlDialect} fileName={`${table.code}.sql`} />
+        </>
+      )}
 
       {issues.length > 0 && (
         <>

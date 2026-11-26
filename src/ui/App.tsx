@@ -5,17 +5,19 @@ import { DiagramView } from './DiagramView.tsx';
 import { GlossaryView } from './GlossaryView.tsx';
 import { MappingsView } from './MappingsView.tsx';
 import { SettingsView, StandardsView } from './StandardsView.tsx';
+import { SqlView } from './SqlView.tsx';
 import { TablesView } from './TablesView.tsx';
 import { UpdateBanner } from './UpdateBanner.tsx';
 import { useModelStore } from './useModelStore.ts';
 import { Welcome } from './Welcome.tsx';
 
-type View = 'diagram' | 'tables' | 'mappings' | 'areas' | 'glossary' | 'standards' | 'settings';
+type View = 'diagram' | 'tables' | 'mappings' | 'sql' | 'areas' | 'glossary' | 'standards' | 'settings';
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'diagram', label: 'Diagram' },
   { id: 'tables', label: 'Tabulky' },
   { id: 'mappings', label: 'Mappingy' },
+  { id: 'sql', label: 'SQL' },
   { id: 'areas', label: 'Oblasti' },
   { id: 'glossary', label: 'Glosář' },
   { id: 'standards', label: 'Standardy' },
@@ -151,6 +153,7 @@ export function App() {
                 }}
               />
             )}
+            {view === 'sql' && <SqlView model={model} />}
             {view === 'areas' && (
               <AreasView
                 model={model}

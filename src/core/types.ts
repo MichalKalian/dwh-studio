@@ -4,7 +4,7 @@
  */
 
 /** Current version of the on-disk model format. Bump when the YAML layout changes and add a migration. */
-export const MODEL_FORMAT_VERSION = 2;
+export const MODEL_FORMAT_VERSION = 3;
 
 export type SqlDialect = 'oracle' | 'mssql' | 'databricks' | 'snowflake' | 'postgres' | 'duckdb';
 
@@ -36,6 +36,39 @@ export interface ModelManifest {
   naming: NamingConvention;
 }
 
+/**
+ * What a standard column means for generated SQL: identity keys in DDL and the values
+ * the load patterns fill in by themselves (timestamps, batch, validity, hash).
+ */
+export type ColumnRole =
+  | 'surrogate_key'
+  | 'business_key'
+  | 'load_ts'
+  | 'insert_ts'
+  | 'update_ts'
+  | 'batch_id'
+  | 'deleted_flag'
+  | 'valid_from'
+  | 'valid_to'
+  | 'current_flag'
+  | 'record_hash'
+  | 'source_system';
+
+export const COLUMN_ROLES: { id: ColumnRole; label: string }[] = [
+  { id: 'surrogate_key', label: 'surrogate klíč (generuje databáze)' },
+  { id: 'business_key', label: 'business klíč' },
+  { id: 'load_ts', label: 'čas načtení' },
+  { id: 'insert_ts', label: 'čas vložení' },
+  { id: 'update_ts', label: 'čas změny' },
+  { id: 'batch_id', label: 'ID dávky' },
+  { id: 'deleted_flag', label: 'příznak smazání' },
+  { id: 'valid_from', label: 'platnost od' },
+  { id: 'valid_to', label: 'platnost do' },
+  { id: 'current_flag', label: 'aktuální verze' },
+  { id: 'record_hash', label: 'hash atributů' },
+  { id: 'source_system', label: 'zdrojový systém' },
+];
+
 /** Placeholders usable in column templates: {code}, {base_code}, {name}, {base_name}, {source_code}, {source_base_code}, {source_name}. */
 export interface ColumnTemplate {
   name: string;
@@ -44,6 +77,8 @@ export interface ColumnTemplate {
   nullable?: boolean;
   pk?: boolean;
   description?: string;
+  /** Meaning of the column for generated SQL. */
+  role?: ColumnRole;
   /** Where the column is placed relative to user columns. */
   position: 'start' | 'end';
 }

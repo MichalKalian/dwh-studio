@@ -631,16 +631,6 @@ td.actions button {
   color: var(--muted);
   border-right: 1px solid var(--border);
 }
-.sql-preview {
-  margin: 0;
-  padding: 10px 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
-  font-size: 12.5px;
-  overflow: auto;
-}
 input.expr {
   font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
   font-size: 12.5px;
@@ -672,4 +662,41 @@ button.link.plain {
 }
 .row.spread h3 {
   margin-bottom: 8px;
+}
+
+/* Generated SQL */
+.page.wide {
+  max-width: 1400px;
+}
+.sql-editor.read-only .cm-editor {
+  background: #fbfcfd;
+}
+.sql-actions {
+  margin-bottom: 6px;
+}
+.sql-output .issues {
+  margin-bottom: 8px;
+}
+label.inline,
+.panel > label.inline {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+label.inline select,
+label.inline input {
+  color: var(--text);
+  font-size: 14px;
+}
+label.inline.check {
+  color: var(--text);
+  font-size: 14px;
+}
+input.param {
+  width: 190px;
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: 12.5px;
 }

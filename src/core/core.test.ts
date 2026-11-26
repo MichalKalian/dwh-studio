@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { GlossaryIndex, splitWords } from './codegen.ts';
 import {
   columnRenames,
-  composeSelect,
   createMapping,
   detectSources,
   followTableChanges,
@@ -208,7 +207,7 @@ describe('yaml round trip', () => {
       'tables/CUST.yaml',
       'tables/CUST_H.yaml',
     ]);
-    expect(storage.files.get('dwh-model.yaml')).toContain('format_version: 2');
+    expect(storage.files.get('dwh-model.yaml')).toContain('format_version: 3');
     expect(storage.files.get('tables/CUST.yaml')).toContain('historized_table: CUST_H');
 
     const loaded = await loadModel(storage);
@@ -330,7 +329,7 @@ describe('mappings', () => {
   const ctx = createContext(model);
   const stage = { ...createTable('Customer', 'stage', ctx), columns: [newUserColumn('Customer Number', ctx), ...createTable('Customer', 'stage', ctx).columns] };
   const cust = createTable('Customer', 'domain', ctx);
-  const target = { ...cust, columns: [cust.columns[0], { ...newUserColumn('Customer Number', ctx), nullable: false }, newUserColumn('Email', ctx), ...cust.columns.slice(1)] };
+  const target = { ...cust, columns: [cust.columns[0], { ...newUserColumn('Customer Number', ctx), nullable: false, bk: true }, newUserColumn('Email', ctx), ...cust.columns.slice(1)] };
   const withTables = { ...model, tables: [stage, target] };
 
   it('creates a mapping with a pattern by table type and a unique id', () => {
@@ -340,7 +339,7 @@ describe('mappings', () => {
     expect(createMapping(target, { ...withTables, mappings: [m] }).id).toBe('CUST_2');
   });
 
-  it('prefills business columns and composes the select in target column order', () => {
+  it('prefills business columns and removes emptied expressions', () => {
     let m = createMapping(target, withTables);
     m = setExpression(m, 'EMAIL', 'LOWER(SRC.EMAIL)');
     m = prefillExpressions(m, target);
@@ -348,9 +347,6 @@ describe('mappings', () => {
       { target: 'EMAIL', expression: 'LOWER(SRC.EMAIL)' },
       { target: 'CUST_NUM', expression: 'SRC.CUST_NUM' },
     ]);
-    expect(composeSelect(m, target)).toBe('');
-    m = { ...m, sourceSql: 'SELECT *\nFROM STG.STG_CUST;\n' };
-    expect(composeSelect(m, target)).toBe('SELECT\n  SRC.CUST_NUM AS CUST_NUM,\n  LOWER(SRC.EMAIL) AS EMAIL\nFROM (\n  SELECT *\n  FROM STG.STG_CUST\n) SRC');
     expect(setExpression(m, 'EMAIL', ' ').columns).toEqual([{ target: 'CUST_NUM', expression: 'SRC.CUST_NUM' }]);
   });
 
@@ -394,8 +390,14 @@ describe('mappings', () => {
     expect(issues).toContain('error: Sloupec NOPE v cílové tabulce CUST neexistuje.');
     expect(issues).toContain('error: Cílová tabulka GONE neexistuje.');
     expect(issues).toContain('warning: Chybí Source SQL.');
-    expect(issues).toContain('warning: Povinné sloupce bez výrazu: CUST_NUM.');
-    expect(text([{ ...prefillExpressions({ ...m, columns: [] }, target), sourceSql: 'SELECT 1' }])).toBe('');
+    // Problems of the generated load SQL are reported once there is a Source SQL.
+    const noKey = { ...m, columns: [{ target: 'EMAIL', expression: 'SRC.EMAIL' }], sourceSql: 'SELECT 1' };
+    expect(text([noKey])).toContain('error: Vzor Merge / SCD1 potřebuje klíč');
+    const complete = setExpression(prefillExpressions({ ...m, columns: [], sourceSql: 'SELECT 1' }, target), 'SRC_SYS_CD', "'CRM'");
+    expect(text([{ ...complete, columns: complete.columns.filter((c) => c.target !== 'SRC_SYS_CD') }])).toBe(
+      'warning: Sloupec SRC_SYS_CD je NOT NULL a nemá výraz ani hodnotu ze vzoru plnění.',
+    );
+    expect(text([complete])).toBe('');
   });
 
   it('ships an example model whose mappings are valid', () => {

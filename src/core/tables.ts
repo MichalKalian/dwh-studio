@@ -1,5 +1,5 @@
 import { GlossaryIndex } from './codegen.ts';
-import type { Column, ColumnTemplate, Model, NamingConvention, Standards, Table, TableType } from './types.ts';
+import type { Column, ColumnRole, ColumnTemplate, Model, NamingConvention, Standards, Table, TableType } from './types.ts';
 
 /** Everything the table operations need: standards, glossary lookup and naming. */
 export interface ModelContext {
@@ -64,8 +64,8 @@ function fill(text: string, vars: TemplateVars): string {
   return text.replace(/\{(\w+)\}/g, (m, key: string) => (key in vars ? vars[key as keyof TemplateVars] : m));
 }
 
-function templateVars(table: Table, type: TableType, ctx: ModelContext, source?: Table): TemplateVars {
-  const sourceType = source ? findTableType(ctx.standards, source.type) : undefined;
+function templateVars(table: Table, type: TableType, standards: Standards, source?: Table): TemplateVars {
+  const sourceType = source ? findTableType(standards, source.type) : undefined;
   return {
     code: table.code,
     base_code: baseCodeOf(table, type),
@@ -96,12 +96,68 @@ function columnFromTemplate(t: ColumnTemplate, vars: TemplateVars): Column {
  */
 export function applyStandardColumns(table: Table, ctx: ModelContext, source?: Table): Table {
   const type = requireTableType(ctx.standards, table.type);
-  const vars = templateVars(table, type, ctx, source);
+  const vars = templateVars(table, type, ctx.standards, source);
   const start = type.mandatoryColumns.filter((t) => t.position === 'start').map((t) => columnFromTemplate(t, vars));
   const end = type.mandatoryColumns.filter((t) => t.position === 'end').map((t) => columnFromTemplate(t, vars));
   const standardCodes = new Set([...start, ...end].map((c) => c.code));
   const middle = table.columns.filter((c) => c.origin !== 'standard' && !standardCodes.has(c.code));
   return { ...table, columns: [...start, ...middle, ...end] };
+}
+
+/**
+ * Roles of the table's standard columns (column code → role), resolved from the templates
+ * of its type. Roles live only in the standards, so changing them needs no table edits.
+ */
+export function columnRoles(table: Table, model: Model): Map<string, ColumnRole> {
+  const roles = new Map<string, ColumnRole>();
+  const type = findTableType(model.standards, table.type);
+  if (!type) return roles;
+  const source = table.historizes ? model.tables.find((t) => t.code === table.historizes) : undefined;
+  const vars = templateVars(table, type, model.standards, source);
+  const standard = new Set(table.columns.filter((c) => c.origin === 'standard').map((c) => c.code));
+  for (const t of type.mandatoryColumns) {
+    const code = fill(t.code, vars);
+    if (t.role && standard.has(code)) roles.set(code, t.role);
+  }
+  return roles;
+}
+
+/** Roles of the default standards by template code, for models saved before roles existed (format < 3). */
+const LEGACY_ROLES: Record<string, ColumnRole> = {
+  LOAD_TS: 'load_ts',
+  INS_TS: 'insert_ts',
+  UPD_TS: 'update_ts',
+  BATCH_ID: 'batch_id',
+  DEL_FLG: 'deleted_flag',
+  VALID_FROM_TS: 'valid_from',
+  VALID_FROM_DT: 'valid_from',
+  VALID_TO_TS: 'valid_to',
+  VALID_TO_DT: 'valid_to',
+  CURR_FLG: 'current_flag',
+  REC_HASH: 'record_hash',
+  SRC_SYS_CD: 'source_system',
+  '{base_code}_KEY': 'surrogate_key',
+  '{base_code}_CD': 'business_key',
+};
+
+export function addLegacyRoles(standards: Standards): Standards {
+  return {
+    ...standards,
+    tableTypes: standards.tableTypes.map((t) => ({
+      ...t,
+      mandatoryColumns: (t.mandatoryColumns ?? []).map((c) => {
+        const role = LEGACY_ROLES[c.code];
+        if (c.role || !role || (role === 'surrogate_key' && !c.pk)) return c;
+        // Same key order as in the default file: role goes right before position.
+        const out: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(c)) {
+          if (k === 'position') out.role = role;
+          out[k] = v;
+        }
+        return out as unknown as ColumnTemplate;
+      }),
+    })),
+  };
 }
 
 /** Recomputes codes of user columns whose code is not locked. */
