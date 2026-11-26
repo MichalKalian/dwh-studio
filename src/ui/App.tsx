@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MemoryStorage } from '../storage/memoryStorage.ts';
 import { AreasView } from './AreasView.tsx';
+import { DiagramView } from './DiagramView.tsx';
 import { GlossaryView } from './GlossaryView.tsx';
 import { SettingsView, StandardsView } from './StandardsView.tsx';
 import { TablesView } from './TablesView.tsx';
@@ -8,9 +9,10 @@ import { UpdateBanner } from './UpdateBanner.tsx';
 import { useModelStore } from './useModelStore.ts';
 import { Welcome } from './Welcome.tsx';
 
-type View = 'tables' | 'areas' | 'glossary' | 'standards' | 'settings';
+type View = 'diagram' | 'tables' | 'areas' | 'glossary' | 'standards' | 'settings';
 
 const VIEWS: { id: View; label: string }[] = [
+  { id: 'diagram', label: 'Diagram' },
   { id: 'tables', label: 'Tabulky' },
   { id: 'areas', label: 'Oblasti' },
   { id: 'glossary', label: 'Glosář' },
@@ -21,7 +23,7 @@ const VIEWS: { id: View; label: string }[] = [
 export function App() {
   const store = useModelStore();
   const { session, model, dirtyFiles, issues, busy } = store;
-  const [view, setView] = useState<View>('tables');
+  const [view, setView] = useState<View>('diagram');
   const [selected, setSelected] = useState<string>();
   const [error, setError] = useState<string>();
   const isDemo = session?.storage instanceof MemoryStorage;
@@ -109,6 +111,16 @@ export function App() {
             </button>
           </header>
           <main className="main">
+            {view === 'diagram' && (
+              <DiagramView
+                model={model}
+                store={store}
+                onOpenTable={(uid) => {
+                  setSelected(uid);
+                  setView('tables');
+                }}
+              />
+            )}
             {view === 'tables' && <TablesView model={model} store={store} issues={issues} selected={selected} onSelect={setSelected} />}
             {view === 'areas' && (
               <AreasView

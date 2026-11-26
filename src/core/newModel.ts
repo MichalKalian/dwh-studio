@@ -21,5 +21,6 @@ export function createNewModel(name: string, defaults: DefaultTexts, sqlDialect:
     glossary: fromYaml<Glossary>(defaults.glossary),
     areas: [{ id: 'general', name: 'Obecné', description: 'Výchozí oblast.', color: '#64748b' }],
     tables: [],
+    diagrams: [],
   };
 }

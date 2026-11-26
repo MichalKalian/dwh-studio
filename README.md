@@ -3,8 +3,11 @@
 Webový modelovací nástroj pro datové sklady (podobný PowerDesigneru). Model se ukládá jako YAML soubory
 v git repozitáři, takže každá větev může mít vlastní verzi modelu a změny se slučují přes pull requesty.
 
-## Funkce (verze 0.1)
+## Funkce (verze 0.2)
 
+- **Diagram datového modelu**: tabulky barevně podle typu, sloupce s PK/FK/BK, vazby s kardinalitou
+  (crow's foot) a historizace. Diagram pro celý model i pro každou oblast, přetahování, zoom, automatické
+  rozložení a export do SVG.
 - **Tabulky podle standardních typů**: Staging, Doménová, Historizovaná (SCD2), Číselník, Dimenze, Fakt.
   Povinné sloupce (surrogate klíč `_KEY`, auditní sloupce) se vytvoří automaticky podle typu.
 - **Glosář**: z anglického názvu tabulky nebo sloupce se automaticky vygeneruje kód
@@ -17,7 +20,7 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
 - **Kontrola modelu**: duplicitní kódy, slova mimo glosář, neplatné vazby, příliš dlouhé kódy.
 - **Upozornění na novou verzi** aplikace a okno „Co je nového“ po aktualizaci.
 
-Připravujeme: diagram (ERD), mapování plnění podle vzorů se Source SQL a volbou SQL dialektu
+Připravujeme: mapování plnění podle vzorů se Source SQL a volbou SQL dialektu
 (Oracle, MS SQL, Databricks, Snowflake, PostgreSQL), generování DDL a testování SQL v prohlížeči (DuckDB).
 
 ## Spuštění
@@ -49,6 +52,7 @@ standards/table-types.yaml     typy tabulek a jejich povinné sloupce (lze uprav
 glossary/glossary.yaml         glosář: anglický pojem → zkratka
 areas/<id>.yaml                jeden soubor na oblast
 tables/<KÓD>.yaml              jeden soubor na tabulku (sloupce a vazby)
+diagrams/<id>.yaml             rozmístění tabulek v diagramu (all = celý model, jinak ID oblasti)
 ```
 
 Každý objekt má vlastní soubor, aby byly diffy a merge v gitu malé a čitelné. Ukázkový model je ve složce

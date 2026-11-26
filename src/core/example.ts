@@ -5,11 +5,12 @@ import type { Column, Model, Table } from './types.ts';
 /** A small banking example used by the demo mode and by `npm run example-model`. */
 export function createExampleModel(defaults: DefaultTexts): Model {
   const model = createNewModel('Ukázkový model – banka', defaults);
-  model.manifest.description = 'Ukázka DWH Studio: zákazník, účet, měna a jejich historie.';
+  model.manifest.description = 'Ukázka DWH Studio: zákazník, účet, produkt, transakce, číselníky, historie a datamart.';
   model.areas = [
     { id: 'customer', name: 'Zákazník', description: 'Klienti a jejich údaje.', color: '#2563eb' },
     { id: 'account', name: 'Účty', description: 'Bankovní účty a zůstatky.', color: '#16a34a' },
     { id: 'reference', name: 'Číselníky', description: 'Referenční data.', color: '#a855f7' },
+    { id: 'reporting', name: 'Reporting', description: 'Datamart pro reporty.', color: '#ea580c' },
   ];
   const ctx = createContext(model);
 
@@ -20,8 +21,22 @@ export function createExampleModel(defaults: DefaultTexts): Model {
     return { ...t, columns: [...t.columns.slice(0, at), ...cols, ...t.columns.slice(at)] };
   };
 
-  const currency = createTable('Currency', 'reference', ctx, ['reference']);
+  const fk = (t: Table, parent: Table, extra: Partial<Column> = {}): Table => {
+    const key = parent.columns.find((c) => c.pk)!;
+    const column: Column = { name: key.name, code: key.code, codeLocked: true, type: key.type, nullable: false, origin: 'user', ...extra };
+    return {
+      ...withColumns(t, [column]),
+      relations: [...t.relations, { name: `${t.code}_${parent.code}_FK`, to: parent.code, columns: [{ from: key.code, to: key.code }], cardinality: 'N:1' }],
+    };
+  };
 
+  // Reference data
+  const currency = createTable('Currency', 'reference', ctx, ['reference', 'account']);
+  const country = createTable('Country', 'reference', ctx, ['reference', 'customer']);
+  const accountType = createTable('Account Type', 'reference', ctx, ['reference', 'account']);
+  const segment = createTable('Customer Segment', 'reference', ctx, ['reference', 'customer']);
+
+  // Core domain tables
   let customer = createTable('Customer', 'domain', ctx, ['customer', 'account']);
   customer = withColumns(customer, [
     col('Customer Number', 'string(20)', { bk: true, nullable: false }),
@@ -31,24 +46,40 @@ export function createExampleModel(defaults: DefaultTexts): Model {
     col('Email', 'string(200)'),
     col('Personal Identification Number', 'string(20)'),
   ]);
-  const hist = generateHistorized(customer, ctx);
-  customer = hist.source;
+  customer = fk(customer, country, { nullable: true });
+  customer = fk(customer, segment, { nullable: true });
+  const custHist = generateHistorized(customer, ctx);
+  customer = custHist.source;
+
+  let product = createTable('Product', 'domain', ctx, ['account']);
+  product = withColumns(product, [col('Product Code', 'string(30)', { bk: true, nullable: false }), col('Product Name', 'string(200)')]);
 
   let account = createTable('Account', 'domain', ctx, ['account']);
   account = withColumns(account, [
     col('Account Number', 'string(34)', { bk: true, nullable: false }),
     col('Iban', 'string(34)'),
-    col('Customer Key', 'bigint', { nullable: false }),
-    col('Currency Key', 'bigint', { nullable: false }),
     col('Opening Date', 'date'),
     col('Closing Date', 'date'),
     col('Balance Amount', 'decimal(18,2)'),
   ]);
-  account.relations = [
-    { name: 'ACC_CUST_FK', to: 'CUST', columns: [{ from: 'CUST_KEY', to: 'CUST_KEY' }], cardinality: 'N:1' },
-    { name: 'ACC_CCY_FK', to: 'REF_CCY', columns: [{ from: 'CCY_KEY', to: 'CCY_KEY' }], cardinality: 'N:1' },
-  ];
+  account = fk(account, customer);
+  account = fk(account, product);
+  account = fk(account, accountType);
+  account = fk(account, currency);
+  const accHist = generateHistorized(account, ctx);
+  account = accHist.source;
 
+  let transaction = createTable('Transaction', 'domain', ctx, ['account']);
+  transaction = withColumns(transaction, [
+    col('Transaction Id', 'string(40)', { bk: true, nullable: false }),
+    col('Booking Date', 'date', { nullable: false }),
+    col('Transaction Amount', 'decimal(18,2)', { nullable: false }),
+    col('Variable Symbol', 'string(10)'),
+  ]);
+  transaction = fk(transaction, account);
+  transaction = fk(transaction, currency);
+
+  // Staging
   let stage = createTable('Customer', 'stage', ctx, ['customer']);
   stage = withColumns(stage, [
     col('Customer Number', 'string(20)'),
@@ -56,9 +87,41 @@ export function createExampleModel(defaults: DefaultTexts): Model {
     col('Last Name', 'string(100)'),
     col('Birth Date', 'string(10)'),
     col('Email', 'string(200)'),
+    col('Country Code', 'string(2)'),
   ]);
   stage = { ...stage, columns: [...stage.columns.filter((c) => c.origin !== 'standard'), ...stage.columns.filter((c) => c.origin === 'standard')] };
 
-  model.tables = [account, customer, hist.historized, currency, stage].sort((a, b) => a.code.localeCompare(b.code));
+  // Data mart
+  let customerDim = createTable('Customer', 'dimension', ctx, ['customer', 'reporting']);
+  customerDim = withColumns(customerDim, [
+    col('Customer Number', 'string(20)', { bk: true, nullable: false }),
+    col('Full Name', 'string(200)'),
+    col('Country Name', 'string(200)'),
+    col('Customer Segment Name', 'string(200)'),
+  ]);
+  let balanceFact = createTable('Account Balance', 'fact', ctx, ['account', 'reporting']);
+  balanceFact = fk(balanceFact, customerDim);
+  balanceFact = withColumns(balanceFact, [
+    col('Snapshot Date', 'date', { nullable: false }),
+    col('Account Number', 'string(34)', { nullable: false }),
+    col('Balance Amount', 'decimal(18,2)', { nullable: false }),
+    col('Currency Code', 'string(3)', { nullable: false }),
+  ]);
+
+  model.tables = [
+    currency,
+    country,
+    accountType,
+    segment,
+    customer,
+    custHist.historized,
+    product,
+    account,
+    accHist.historized,
+    transaction,
+    stage,
+    customerDim,
+    balanceFact,
+  ].sort((a, b) => a.code.localeCompare(b.code));
   return model;
 }

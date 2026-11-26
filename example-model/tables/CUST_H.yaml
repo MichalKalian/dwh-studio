@@ -56,6 +56,18 @@ columns:
     nullable: true
     origin: historized
     code_locked: true
+  - name: Country Key
+    code: CNTRY_KEY
+    code_locked: true
+    type: bigint
+    nullable: true
+    origin: historized
+  - name: Customer Segment Key
+    code: CUST_SGMT_KEY
+    code_locked: true
+    type: bigint
+    nullable: true
+    origin: historized
   - name: Valid To Timestamp
     code: VALID_TO_TS
     type: timestamp

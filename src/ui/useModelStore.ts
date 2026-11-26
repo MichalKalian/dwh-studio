@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { createContext as createModelContext, renameKeyReferences, generateHistorized, regenerateColumnCodes, renameTableReferences, tableCodeFor, findTableType, applyStandardColumns } from '../core/tables.ts';
-import type { Area, GlossaryTerm, Model, ModelManifest, Table } from '../core/types.ts';
+import type { Area, DiagramNode, GlossaryTerm, Model, ModelManifest, Table } from '../core/types.ts';
+import { renameDiagramTable, setDiagramNodes } from '../core/diagram.ts';
 import { changedFiles, loadModel, saveModel, type FileMap, type ModelStorage } from '../core/yamlio.ts';
 import { validateModel } from '../core/validate.ts';
 
@@ -109,15 +110,26 @@ export function useModelStore() {
           }
           const updated = tables.find((t) => t.uid === next.uid)!;
           tables = syncHistorized(tables, updated, m);
-          return { ...m, tables: sortTables(tables) };
+          // Diagram positions follow renamed tables (incl. a renamed historized companion).
+          let diagrams = m.diagrams;
+          if (old.code !== next.code && !m.tables.some((t) => t.uid !== next.uid && t.code === next.code)) {
+            diagrams = renameDiagramTable(diagrams, old.code, next.code);
+          }
+          for (const before of m.tables) {
+            const after = tables.find((t) => t.uid === before.uid);
+            if (after && before.uid !== next.uid && after.code !== before.code) diagrams = renameDiagramTable(diagrams, before.code, after.code);
+          }
+          return { ...m, tables: sortTables(tables), diagrams };
         });
       },
 
       deleteTable(uid: string) {
         mutate((m) => {
           const code = m.tables.find((t) => t.uid === uid)?.code;
+          const duplicate = m.tables.some((t) => t.uid !== uid && t.code === code);
           return {
           ...m,
+          diagrams: code && !duplicate ? renameDiagramTable(m.diagrams, code, undefined) : m.diagrams,
           tables: m.tables
             .filter((t) => t.uid !== uid)
             .map((t) => {
@@ -169,6 +181,10 @@ export function useModelStore() {
         mutate((m) => ({ ...m, glossary: { ...m.glossary, terms } }));
       },
 
+      setDiagramNodes(id: string, nodes: DiagramNode[]) {
+        mutate((m) => ({ ...m, diagrams: setDiagramNodes(m.diagrams, id, nodes) }));
+      },
+
       setManifest(manifest: ModelManifest) {
         mutate((m) => ({ ...m, manifest }));
       },
@@ -208,7 +224,14 @@ export function useModelStore() {
               ),
             };
           }
-          return { ...result, tables: sortTables(result.tables) };
+          // Move diagram positions to the new codes in one pass (old code → new code by uid).
+          const codeMap = new Map<string, string>();
+          for (const before of m.tables) {
+            const after = result.tables.find((t) => t.uid === before.uid);
+            if (after) codeMap.set(before.code, after.code);
+          }
+          const diagrams = m.diagrams.map((d) => ({ ...d, nodes: d.nodes.map((n) => ({ ...n, table: codeMap.get(n.table) ?? n.table })) }));
+          return { ...result, tables: sortTables(result.tables), diagrams };
         });
       },
     }),

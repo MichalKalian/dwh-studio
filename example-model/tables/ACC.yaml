@@ -22,16 +22,6 @@ columns:
     type: string(34)
     nullable: true
     origin: user
-  - name: Customer Key
-    code: CUST_KEY
-    type: bigint
-    nullable: false
-    origin: user
-  - name: Currency Key
-    code: CCY_KEY
-    type: bigint
-    nullable: false
-    origin: user
   - name: Opening Date
     code: OPEN_DT
     type: date
@@ -46,6 +36,30 @@ columns:
     code: BAL_AMT
     type: decimal(18,2)
     nullable: true
+    origin: user
+  - name: Customer Key
+    code: CUST_KEY
+    code_locked: true
+    type: bigint
+    nullable: false
+    origin: user
+  - name: Product Key
+    code: PROD_KEY
+    code_locked: true
+    type: bigint
+    nullable: false
+    origin: user
+  - name: Account Type Key
+    code: ACC_TP_KEY
+    code_locked: true
+    type: bigint
+    nullable: false
+    origin: user
+  - name: Currency Key
+    code: CCY_KEY
+    code_locked: true
+    type: bigint
+    nullable: false
     origin: user
   - name: Source System Code
     code: SRC_SYS_CD
@@ -84,9 +98,22 @@ relations:
       - from: CUST_KEY
         to: CUST_KEY
     cardinality: N:1
-  - name: ACC_CCY_FK
+  - name: ACC_PROD_FK
+    to: PROD
+    columns:
+      - from: PROD_KEY
+        to: PROD_KEY
+    cardinality: N:1
+  - name: ACC_REF_ACC_TP_FK
+    to: REF_ACC_TP
+    columns:
+      - from: ACC_TP_KEY
+        to: ACC_TP_KEY
+    cardinality: N:1
+  - name: ACC_REF_CCY_FK
     to: REF_CCY
     columns:
       - from: CCY_KEY
         to: CCY_KEY
     cardinality: N:1
+historized_table: ACC_H

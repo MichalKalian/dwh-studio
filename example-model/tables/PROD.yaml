@@ -1,0 +1,55 @@
+name: Product
+code: PROD
+type: domain
+areas:
+  - account
+columns:
+  - name: Product Key
+    code: PROD_KEY
+    type: bigint
+    nullable: false
+    origin: standard
+    pk: true
+    description: Surrogate klíč.
+  - name: Product Code
+    code: PROD_CD
+    type: string(30)
+    nullable: false
+    origin: user
+    bk: true
+  - name: Product Name
+    code: PROD_NM
+    type: string(200)
+    nullable: true
+    origin: user
+  - name: Source System Code
+    code: SRC_SYS_CD
+    type: string(30)
+    nullable: false
+    origin: standard
+    description: Kód zdrojového systému.
+  - name: Insert Timestamp
+    code: INS_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Čas vložení záznamu.
+  - name: Update Timestamp
+    code: UPD_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Čas poslední změny záznamu.
+  - name: Batch Id
+    code: BATCH_ID
+    type: bigint
+    nullable: false
+    origin: standard
+    description: Identifikátor dávky poslední změny.
+  - name: Deleted Flag
+    code: DEL_FLG
+    type: boolean
+    nullable: false
+    origin: standard
+    description: Příznak smazání ve zdroji (soft delete).
+relations: []

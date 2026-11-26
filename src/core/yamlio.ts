@@ -1,7 +1,7 @@
 import { parse, stringify } from 'yaml';
 import { newUid } from './tables.ts';
 import { MODEL_FORMAT_VERSION } from './types.ts';
-import type { Area, Glossary, Model, ModelManifest, Standards, Table } from './types.ts';
+import type { Area, Diagram, Glossary, Model, ModelManifest, Standards, Table } from './types.ts';
 
 /**
  * Model ⇄ YAML files. The model is stored as one file per object so that
@@ -12,6 +12,7 @@ import type { Area, Glossary, Model, ModelManifest, Standards, Table } from './t
  *   glossary/glossary.yaml         English term → abbreviation
  *   areas/<id>.yaml                one file per area
  *   tables/<CODE>.yaml             one file per table (columns + relations)
+ *   diagrams/<id>.yaml             positions of tables in a diagram (`all` or an area id)
  */
 
 export const MANIFEST_FILE = 'dwh-model.yaml';
@@ -19,6 +20,7 @@ export const TABLE_TYPES_FILE = 'standards/table-types.yaml';
 export const GLOSSARY_FILE = 'glossary/glossary.yaml';
 export const AREAS_DIR = 'areas';
 export const TABLES_DIR = 'tables';
+export const DIAGRAMS_DIR = 'diagrams';
 
 /** Minimal file access the model needs; implemented for local folders and in-memory demo models. */
 export interface ModelStorage {
@@ -79,6 +81,9 @@ export function serializeModel(model: Model, appVersion?: string): FileMap {
   for (const t of model.tables) {
     const { uid: _uid, ...persisted } = t;
     files[`${TABLES_DIR}/${fileNameFor(t.code)}`] = toYaml(persisted);
+  }
+  for (const d of model.diagrams) {
+    if (d.nodes.length) files[`${DIAGRAMS_DIR}/${fileNameFor(d.id)}`] = toYaml(d);
   }
   return files;
 }
@@ -158,7 +163,16 @@ export async function loadModel(storage: ModelStorage): Promise<{ model: Model; 
   }
   tables.sort((a, b) => a.code.localeCompare(b.code));
 
-  return { model: { manifest, standards, glossary, areas, tables }, files };
+  const diagrams: Diagram[] = [];
+  for (const f of await storage.list(DIAGRAMS_DIR)) {
+    const text = await readInto(`${DIAGRAMS_DIR}/${f}`);
+    if (text) {
+      const d = fromYaml<Partial<Diagram>>(text);
+      if (d.id) diagrams.push({ id: d.id, nodes: d.nodes ?? [] });
+    }
+  }
+
+  return { model: { manifest, standards, glossary, areas, tables, diagrams }, files };
 }
 
 /**
@@ -176,7 +190,8 @@ export async function saveModel(
     if (previous[path] !== content) await storage.write(path, content);
   }
   for (const path of Object.keys(previous)) {
-    if (!(path in next) && (path.startsWith(`${AREAS_DIR}/`) || path.startsWith(`${TABLES_DIR}/`))) {
+    const managed = [AREAS_DIR, TABLES_DIR, DIAGRAMS_DIR].some((dir) => path.startsWith(`${dir}/`));
+    if (!(path in next) && managed) {
       await storage.remove(path);
     }
   }

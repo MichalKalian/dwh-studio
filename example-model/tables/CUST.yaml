@@ -43,6 +43,18 @@ columns:
     type: string(20)
     nullable: true
     origin: user
+  - name: Country Key
+    code: CNTRY_KEY
+    code_locked: true
+    type: bigint
+    nullable: true
+    origin: user
+  - name: Customer Segment Key
+    code: CUST_SGMT_KEY
+    code_locked: true
+    type: bigint
+    nullable: true
+    origin: user
   - name: Source System Code
     code: SRC_SYS_CD
     type: string(30)
@@ -73,5 +85,17 @@ columns:
     nullable: false
     origin: standard
     description: Příznak smazání ve zdroji (soft delete).
-relations: []
+relations:
+  - name: CUST_REF_CNTRY_FK
+    to: REF_CNTRY
+    columns:
+      - from: CNTRY_KEY
+        to: CNTRY_KEY
+    cardinality: N:1
+  - name: CUST_REF_CUST_SGMT_FK
+    to: REF_CUST_SGMT
+    columns:
+      - from: CUST_SGMT_KEY
+        to: CUST_SGMT_KEY
+    cardinality: N:1
 historized_table: CUST_H

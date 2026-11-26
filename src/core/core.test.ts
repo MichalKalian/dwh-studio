@@ -254,3 +254,39 @@ describe('rename propagation', () => {
     expect(validateModel({ ...model, tables }).filter((i) => i.level === 'error')).toEqual([]);
   });
 });
+
+describe('diagram', () => {
+  it('lays out tables by layer, keeps stored positions and follows renames', async () => {
+    const { layoutDiagram, renameDiagramTable, setDiagramNodes, diagramTables } = await import('./diagram.ts');
+    const model = defaultModel();
+    const ctx = createContext(model);
+    const stg = createTable('Customer', 'stage', ctx, ['a']);
+    const ref = createTable('Country', 'reference', ctx, ['b']);
+    const cust = { ...createTable('Customer', 'domain', ctx, ['a']), relations: [{ to: 'REF_CNTRY', columns: [], cardinality: 'N:1' as const }] };
+    const m = { ...model, tables: [stg, ref, cust] };
+    const pos = layoutDiagram(m, m.tables, undefined, 'all');
+    expect(pos.get('STG_CUST')!.x).toBeLessThan(pos.get('REF_CNTRY')!.x);
+    expect(pos.get('REF_CNTRY')!.x).toBeLessThan(pos.get('CUST')!.x);
+
+    const stored = layoutDiagram(m, m.tables, [{ table: 'CUST', x: 5, y: 7 }], 'all');
+    expect(stored.get('CUST')).toEqual({ table: 'CUST', x: 5, y: 7 });
+
+    let diagrams = setDiagramNodes([], 'all', [{ table: 'CUST', x: 1.4, y: 2.6 }]);
+    expect(diagrams).toEqual([{ id: 'all', nodes: [{ table: 'CUST', x: 1, y: 3 }] }]);
+    diagrams = renameDiagramTable(diagrams, 'CUST', 'CLNT');
+    expect(diagrams[0].nodes[0].table).toBe('CLNT');
+    expect(renameDiagramTable(diagrams, 'CLNT', undefined)[0].nodes).toEqual([]);
+
+    // Area diagram shows referenced tables from other areas as shortcuts.
+    const area = diagramTables(m, 'a', true);
+    expect(area.tables.map((t) => t.code).sort()).toEqual(['CUST', 'REF_CNTRY', 'STG_CUST']);
+    expect([...area.external]).toEqual(['REF_CNTRY']);
+    expect(diagramTables(m, 'a', false).tables).toHaveLength(2);
+  });
+
+  it('saves diagrams to diagrams/<id>.yaml', () => {
+    const model = { ...defaultModel(), diagrams: [{ id: 'all', nodes: [{ table: 'CUST_H', x: 10, y: 20 }] }] };
+    const files = serializeModel(model);
+    expect(files['diagrams/all.yaml']).toContain('table: CUST_H');
+  });
+});
