@@ -2,10 +2,20 @@ import { useEffect, useRef } from 'react';
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { MSSQL, PLSQL, PostgreSQL, StandardSQL, sql, type SQLDialect } from '@codemirror/lang-sql';
-import { bracketMatching, defaultHighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, bracketMatching, indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers, placeholder as placeholderExt } from '@codemirror/view';
+import { tags } from '@lezer/highlight';
 import type { SqlDialect } from '../core/types.ts';
+
+/** Colours are CSS variables (see styles.css), so the same style serves the light and the dark theme. */
+const HIGHLIGHT = HighlightStyle.define([
+  { tag: [tags.keyword, tags.operatorKeyword], color: 'var(--sql-keyword)' },
+  { tag: [tags.string, tags.special(tags.string)], color: 'var(--sql-string)' },
+  { tag: [tags.number, tags.bool, tags.null], color: 'var(--sql-number)' },
+  { tag: [tags.lineComment, tags.blockComment], color: 'var(--sql-comment)', fontStyle: 'italic' },
+  { tag: [tags.typeName, tags.standard(tags.name)], color: 'var(--sql-type)' },
+]);
 
 /** Closest CodeMirror grammar for each supported dialect (keywords and quoting rules). */
 const DIALECTS: Record<SqlDialect, SQLDialect> = {
@@ -54,7 +64,7 @@ export function SqlEditor({ value, onChange, dialect, schema, placeholder, readO
           closeBrackets(),
           autocompletion(),
           ...(readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : [highlightActiveLine()]),
-          syntaxHighlighting(defaultHighlightStyle),
+          syntaxHighlighting(HIGHLIGHT),
           keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
           placeholderExt(placeholder ?? ''),
           language.current.of(languageExt()),

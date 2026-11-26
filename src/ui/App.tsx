@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import { MemoryStorage } from '../storage/memoryStorage.ts';
+import { countIssues } from '../core/validate.ts';
 import { AreasView } from './AreasView.tsx';
+import { ChecksView } from './ChecksView.tsx';
 import { DiagramView } from './DiagramView.tsx';
 import { GlossaryView } from './GlossaryView.tsx';
 import { MappingsView } from './MappingsView.tsx';
 import { SettingsView, StandardsView } from './StandardsView.tsx';
+import { useTheme } from './prefs.ts';
 import { SqlView } from './SqlView.tsx';
 import { EMPTY_TEST_SESSION, TestView } from './TestView.tsx';
 import { TablesView } from './TablesView.tsx';
@@ -12,7 +15,7 @@ import { UpdateBanner } from './UpdateBanner.tsx';
 import { useModelStore } from './useModelStore.ts';
 import { Welcome } from './Welcome.tsx';
 
-type View = 'diagram' | 'tables' | 'mappings' | 'sql' | 'test' | 'areas' | 'glossary' | 'standards' | 'settings';
+type View = 'diagram' | 'tables' | 'mappings' | 'sql' | 'test' | 'checks' | 'areas' | 'glossary' | 'standards' | 'settings';
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'diagram', label: 'Diagram' },
@@ -20,6 +23,7 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'mappings', label: 'Mappingy' },
   { id: 'sql', label: 'SQL' },
   { id: 'test', label: 'Test' },
+  { id: 'checks', label: 'Kontrola' },
   { id: 'areas', label: 'Oblasti' },
   { id: 'glossary', label: 'Glosář' },
   { id: 'standards', label: 'Standardy' },
@@ -34,6 +38,7 @@ export function App() {
   const [selectedMapping, setSelectedMapping] = useState<string>();
   const [testSession, setTestSession] = useState(EMPTY_TEST_SESSION);
   const [error, setError] = useState<string>();
+  const [theme, setTheme] = useTheme();
   const isDemo = session?.storage instanceof MemoryStorage;
   const dirty = dirtyFiles.length > 0 && !isDemo;
 
@@ -57,8 +62,12 @@ export function App() {
     };
   }, [dirty, store]);
 
-  const errors = issues.filter((i) => i.level === 'error').length;
-  const warnings = issues.length - errors;
+  const counts = countIssues(issues);
+  const themeButton = (
+    <button className="theme-toggle" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? 'Přepnout na světlý režim' : 'Přepnout na tmavý režim'}>
+      {theme === 'dark' ? '☀' : '☾'}
+    </button>
+  );
 
   return (
     <div className="app">
@@ -69,7 +78,10 @@ export function App() {
         </div>
       )}
       {!session || !model ? (
-        <Welcome store={store} onError={report} />
+        <>
+          <div className="welcome-tools">{themeButton}</div>
+          <Welcome store={store} onError={report} />
+        </>
       ) : (
         <>
           <header className="topbar">
@@ -86,10 +98,12 @@ export function App() {
               ))}
             </nav>
             <div className="spacer" />
-            <span className="small" title={issues.map((i) => `${i.table ?? (i.mapping ? `Mapping ${i.mapping}:` : '')} ${i.message}`).join('\n')}>
-              {errors > 0 && <span className="badge err">{errors} chyb</span>}
-              {warnings > 0 && <span className="badge warn">{warnings} varování</span>}
-            </span>
+            <button className="issue-summary" onClick={() => setView('checks')} title="Otevřít kontrolu modelu">
+              {counts.error > 0 && <span className="badge err">{counts.error} chyb</span>}
+              {counts.warning > 0 && <span className="badge warn">{counts.warning} varování</span>}
+              {counts.info > 0 && <span className="badge info">{counts.info} doporučení</span>}
+            </button>
+            {themeButton}
             {isDemo ? (
               <span className="muted small">Demo – změny se neukládají</span>
             ) : (
@@ -159,6 +173,21 @@ export function App() {
             )}
             {view === 'sql' && <SqlView model={model} />}
             {view === 'test' && <TestView model={model} store={store} session={testSession} onSession={setTestSession} />}
+            {view === 'checks' && (
+              <ChecksView
+                model={model}
+                store={store}
+                issues={issues}
+                onOpenTable={(code) => {
+                  setSelected(model.tables.find((t) => t.code === code)?.uid);
+                  setView('tables');
+                }}
+                onOpenMapping={(id) => {
+                  setSelectedMapping(model.mappings.find((m) => m.id === id)?.uid);
+                  setView('mappings');
+                }}
+              />
+            )}
             {view === 'areas' && (
               <AreasView
                 model={model}

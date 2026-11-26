@@ -1,7 +1,8 @@
 import { parse, stringify } from 'yaml';
-import { addLegacyRoles, newUid } from './tables.ts';
+import { addLegacyRoles, newUid, splitLegacyDescription } from './tables.ts';
 import { MODEL_FORMAT_VERSION } from './types.ts';
-import { normalizeMapping } from './mappings.ts';
+import { DEFAULT_LAYER_SCHEME, DEFAULT_LAYER_SCHEMES } from './layers.ts';
+import { DEFAULT_MAPPING_TEMPLATE, normalizeMapping, renameMappings } from './mappings.ts';
 import type { Area, Diagram, Glossary, Mapping, Model, ModelManifest, Standards, Table, TestData } from './types.ts';
 
 /**
@@ -78,6 +79,8 @@ export function serializeModel(model: Model, appVersion?: string): FileMap {
     savedWith: appVersion ?? m.savedWith,
     sqlDialect: m.sqlDialect,
     naming: m.naming,
+    layerScheme: m.layerScheme,
+    disabledChecks: [...m.disabledChecks].sort(),
   };
   files[MANIFEST_FILE] = toYaml(manifest);
   files[TABLE_TYPES_FILE] = toYaml(model.standards);
@@ -94,6 +97,7 @@ export function serializeModel(model: Model, appVersion?: string): FileMap {
     // Explicit key order: header first, the long SQL text last.
     const persisted: Omit<Mapping, 'uid'> = {
       id: mp.id,
+      idLocked: mp.idLocked || undefined,
       target: mp.target,
       pattern: mp.pattern,
       dialect: mp.dialect,
@@ -113,15 +117,17 @@ export function serializeModel(model: Model, appVersion?: string): FileMap {
 export class ModelFormatError extends Error {}
 
 function normalizeTable(raw: Partial<Table>): Table {
+  // Before format 5 tables and columns had a single `description`; it becomes the Czech one.
+  const table = splitLegacyDescription(raw);
   return {
-    ...raw,
+    ...table,
     uid: newUid(),
-    name: raw.name ?? '',
-    code: raw.code ?? '',
-    type: raw.type ?? '',
-    areas: raw.areas ?? [],
-    columns: (raw.columns ?? []).map((c) => ({ ...c, origin: c.origin ?? 'user' })),
-    relations: raw.relations ?? [],
+    name: table.name ?? '',
+    code: table.code ?? '',
+    type: table.type ?? '',
+    areas: table.areas ?? [],
+    columns: (table.columns ?? []).map((c) => ({ ...splitLegacyDescription(c), origin: c.origin ?? 'user' })),
+    relations: table.relations ?? [],
   };
 }
 
@@ -139,6 +145,8 @@ export function migrateManifest(raw: Partial<ModelManifest>): ModelManifest {
   // v1 → v2: the mappings/ directory was added; nothing to convert.
   // v2 → v3: roles of standard columns were added to the standards, see migrateStandards.
   // v3 → v4: the testdata/ directory was added; nothing to convert.
+  // v4 → v5: descriptions in EN/CZ (normalizeTable, migrateStandards), layer schemes, mapping naming
+  // (loadModel), checks. The manifest only gets defaults for the new settings.
   // Future migrations go here: if (version < 5) { ... }
   return {
     name: raw.name ?? 'Model',
@@ -146,13 +154,24 @@ export function migrateManifest(raw: Partial<ModelManifest>): ModelManifest {
     formatVersion: MODEL_FORMAT_VERSION,
     savedWith: raw.savedWith,
     sqlDialect: raw.sqlDialect ?? 'snowflake',
-    naming: { separator: raw.naming?.separator ?? '_', maxLength: raw.naming?.maxLength ?? 30 },
+    naming: {
+      separator: raw.naming?.separator ?? '_',
+      maxLength: raw.naming?.maxLength ?? 30,
+      mappingTemplate: raw.naming?.mappingTemplate || DEFAULT_MAPPING_TEMPLATE,
+    },
+    layerScheme: raw.layerScheme || DEFAULT_LAYER_SCHEME,
+    disabledChecks: Array.isArray(raw.disabledChecks) ? raw.disabledChecks : [],
   };
 }
 
 /** Upgrades standards written by an older format version (`fromVersion` is the version found in the manifest). */
 export function migrateStandards(standards: Standards, fromVersion: number): Standards {
-  return fromVersion < 3 ? addLegacyRoles(standards) : standards;
+  let result = fromVersion < 3 ? addLegacyRoles(standards) : standards;
+  if (fromVersion < 5) {
+    result = { ...result, tableTypes: result.tableTypes.map((t) => ({ ...t, mandatoryColumns: (t.mandatoryColumns ?? []).map(splitLegacyDescription) })) };
+  }
+  // Also repairs a standards file whose layer schemes were deleted by hand.
+  return result.layerSchemes?.length ? result : { ...result, layerSchemes: DEFAULT_LAYER_SCHEMES };
 }
 
 export async function hasModel(storage: ModelStorage): Promise<boolean> {
@@ -173,7 +192,7 @@ export async function loadModel(storage: ModelStorage): Promise<{ model: Model; 
   const manifest = migrateManifest(rawManifest);
 
   const standardsText = await readInto(TABLE_TYPES_FILE);
-  const rawStandards: Standards = standardsText ? fromYaml<Standards>(standardsText) : { tableTypes: [] };
+  const rawStandards: Standards = standardsText ? fromYaml<Standards>(standardsText) : { tableTypes: [], layerSchemes: [] };
   rawStandards.tableTypes ??= [];
   const standards = migrateStandards(rawStandards, rawManifest.formatVersion ?? 1);
 
@@ -209,7 +228,11 @@ export async function loadModel(storage: ModelStorage): Promise<{ model: Model; 
     const text = await readInto(`${MAPPINGS_DIR}/${f}`);
     if (text) mappings.push(normalizeMapping(fromYaml<Partial<Mapping>>(text), f.replace(/\.ya?ml$/, '')));
   }
-  mappings.sort((a, b) => a.id.localeCompare(b.id));
+  const fromVersion = rawManifest.formatVersion ?? 1;
+  // Before format 5 a mapping was named after its target; any other id was chosen by the user.
+  const named = fromVersion < 5 ? mappings.map((m) => (m.id === m.target ? m : { ...m, idLocked: true })) : mappings;
+  const renamed = renameMappings(named, { manifest, standards, tables });
+  renamed.sort((a, b) => a.id.localeCompare(b.id));
 
   const testData: TestData[] = [];
   for (const f of await storage.list(TESTDATA_DIR, /\.csv$/i)) {
@@ -218,7 +241,7 @@ export async function loadModel(storage: ModelStorage): Promise<{ model: Model; 
   }
   testData.sort((a, b) => a.table.localeCompare(b.table));
 
-  return { model: { manifest, standards, glossary, areas, tables, diagrams, mappings, testData }, files };
+  return { model: { manifest, standards, glossary, areas, tables, diagrams, mappings: renamed, testData }, files };
 }
 
 /**

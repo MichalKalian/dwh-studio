@@ -25,7 +25,17 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   spojeno `_`). Výchozí glosář pro bankovnictví, pojišťovnictví a energetiku je v `src/defaults/glossary.yaml`
   (446 pojmů, unikátní EN i zkratky, hlídá test).
 - **Oblasti:** tabulka může patřit do více oblastí. Diagram existuje pro celý model i pro každou oblast.
-- **Mappingy:** mapping (`mappings/<id>.yaml`, ID je standardně kód cílové tabulky) má cílovou tabulku, vzor
+- **Vrstvy:** typ tabulky má svou vrstvu (`layer`: STG, REF, CORE, HIST, MART). Členění vrstev
+  (`layer_schemes` ve standardech, aktivní v `layer_scheme` manifestu) je jen pohled: seskupuje tyto vrstvy
+  do STG/…/MART, L0/L1/L2 nebo Bronze/Silver/Gold (`src/core/layers.ts`). Schémata v databázi nemění.
+- **Popisy:** tabulky, sloupce a šablony sloupců mají `description_en` a `description_cz`, nikdy jedno `description`.
+- **Kontroly:** každé pravidlo je v katalogu `CHECKS` ve `validate.ts` (id, úroveň error/warning/info, skupina).
+  Nové pravidlo přidej tam; varování a doporučení jde vypnout (`disabled_checks` v manifestu), chyby ne.
+- **Předvolby prohlížeče** (tmavý režim, skrytí standardních sloupců) jsou v localStorage (`src/ui/prefs.ts`),
+  ne v modelu. Barvy piš jen přes CSS proměnné ve `styles.css`, jinak se rozbije tmavý režim; diagram je
+  barví třídami `d-*` a export do SVG je převádí na atributy.
+- **Mappingy:** mapping (`mappings/<id>.yaml`, ID vzniká ze šablony `naming.mapping_template`, výchozí
+  `{layer}_{table}_{pattern}`, např. `CORE_CUST_MERGE`; ručně zadané ID má `id_locked`, viz `renameMappings`) má cílovou tabulku, vzor
   plnění (full load, incremental, merge/SCD1, SCD2), zdroje, Source SQL a výraz pro každý cílový sloupec.
   Výrazy se na výsledek Source SQL odkazují aliasem `SRC`, standardní sloupce bez výrazu doplní vzor plnění. SQL dialekt (oracle, mssql, databricks, snowflake, postgres, duckdb) se
   nastavuje globálně v `dwh-model.yaml` (`sql_dialect`) a mapping ho může přepsat. Ručně psané Source SQL se
@@ -56,12 +66,13 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   codegen.ts             GlossaryIndex – generování kódů z glosáře
   tables.ts              tvorba tabulek, povinné sloupce, historizace, přejmenování referencí
   diagram.ts             rozložení diagramu, rozměry boxů
+  layers.ts              členění vrstev (STG/CORE/MART, L0/L1/L2, medallion)
   mappings.ts            mappingy: tvorba, výrazy sloupců, zdroje ze SQL, přejmenování
   sqlgen.ts              generování DDL a plnicího SQL pro každý dialekt (sqlgen.test.ts)
   testdata.ts            testovací data: CSV → INSERT, vzorek dat, přejmenování
   testrun.ts             běh testu: DDL → testovací data → mappingy (testrun.test.ts)
   yamlio.ts              model ⇄ YAML (jeden soubor na objekt, snake_case klíče), migrace formátu
-  validate.ts            kontrola modelu
+  validate.ts            kontrola modelu: katalog pravidel CHECKS
   version.ts             porovnání verzí, kontrola GitHub Releases
   example.ts, newModel.ts  ukázkový a nový model
 src/defaults/            výchozí table-types.yaml a glossary.yaml
@@ -78,7 +89,7 @@ rozbije. Používej seznamy objektů. Při změně formátu zvyš `MODEL_FORMAT_
 `migrateManifest` (manifest) nebo `migrateStandards` (standardy).
 
 Bez externích UI knihoven kromě CodeMirroru 6 pro editor SQL (`src/ui/SqlEditor.tsx`): diagram je vlastní SVG,
-styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~870 kB, z toho CodeMirror asi 400 kB).
+styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~900 kB, z toho CodeMirror asi 400 kB).
 
 ## Příkazy
 ```bash
@@ -96,6 +107,8 @@ Před commitem: `npm test` a `npm run build` musí projít.
 3. ✅ 0.3 – mappingy (vzor plnění, zdroje, Source SQL, výrazy sloupců, dialekt), editor SQL v CodeMirroru
 4. ✅ 0.4 – generování DDL a plnicího SQL (full, incremental, merge, SCD2) pro každý dialekt, záložka SQL
 5. ✅ 0.5 – DuckDB-WASM: záložka Test (DDL, testovací data z CSV, mappingy po dávkách, SQL konzole)
+   ✅ 0.6 – tmavý režim, popisy EN/CZ, rychlé přidání do glosáře, skrytí standardních sloupců, členění
+   vrstev, standard pojmenování mappingů, záložka Kontrola s vypínatelnými pravidly
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: import glosáře z CSV/Excelu, editace standardů v UI, napojení na vzdálené repo přes API.

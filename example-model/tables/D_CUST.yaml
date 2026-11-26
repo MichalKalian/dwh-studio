@@ -11,7 +11,8 @@ columns:
     nullable: false
     origin: standard
     pk: true
-    description: Surrogate klíč dimenze.
+    description_en: Surrogate key of the dimension.
+    description_cz: Surrogate klíč dimenze.
   - name: Customer Number
     code: CUST_NUM
     type: string(20)
@@ -38,29 +39,36 @@ columns:
     type: timestamp
     nullable: false
     origin: standard
-    description: Začátek platnosti verze.
+    description_en: Start of validity of the version.
+    description_cz: Začátek platnosti verze.
   - name: Valid To Timestamp
     code: VALID_TO_TS
     type: timestamp
     nullable: false
     origin: standard
-    description: Konec platnosti verze.
+    description_en: End of validity of the version.
+    description_cz: Konec platnosti verze.
   - name: Current Flag
     code: CURR_FLG
     type: boolean
     nullable: false
     origin: standard
-    description: Příznak aktuální verze.
+    description_en: Current version flag.
+    description_cz: Příznak aktuální verze.
   - name: Insert Timestamp
     code: INS_TS
     type: timestamp
     nullable: false
     origin: standard
-    description: Čas vložení záznamu.
+    description_en: Time the record was inserted.
+    description_cz: Čas vložení záznamu.
   - name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false
     origin: standard
-    description: Identifikátor dávky.
+    description_en: Batch id.
+    description_cz: Identifikátor dávky.
 relations: []
+description_en: Bank customers.
+description_cz: Zákazníci banky.

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { createContext as createModelContext, renameKeyReferences, generateHistorized, regenerateColumnCodes, renameTableReferences, tableCodeFor, findTableType, applyStandardColumns } from '../core/tables.ts';
 import type { Area, DiagramNode, GlossaryTerm, Mapping, Model, ModelManifest, Table } from '../core/types.ts';
-import { followTableChanges } from '../core/mappings.ts';
+import { followTableChanges, renameMappings } from '../core/mappings.ts';
 import { followTestData, setTestData } from '../core/testdata.ts';
 import { renameDiagramTable, setDiagramNodes } from '../core/diagram.ts';
 import { changedFiles, loadModel, saveModel, type FileMap, type ModelStorage } from '../core/yamlio.ts';
@@ -36,6 +36,51 @@ function sortTables(tables: Table[]): Table[] {
 
 function sortMappings(mappings: Mapping[]): Mapping[] {
   return [...mappings].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** Regenerates all unlocked table and column codes from the current glossary. */
+function regenerateCodes(m: Model): Model {
+    const ctx = createModelContext(m);
+    let tables = m.tables;
+    const renames: [string, string][] = [];
+    tables = tables.map((t) => {
+      const type = findTableType(m.standards, t.type);
+      if (!type) return t;
+      let next = t;
+      if (!t.codeLocked && !t.historizes) {
+        const code = tableCodeFor(t.name, type, ctx);
+        if (code !== t.code) renames.push([t.code, code]);
+        next = { ...t, code };
+      }
+      return regenerateColumnCodes(next, ctx);
+    });
+    for (const [from, to] of renames) tables = renameTableReferences(tables, from, to);
+    // Standard columns depend on table codes; rebuild them, then historized tables from their sources.
+    tables = tables.map((t) => (t.historizes ? t : applyStandardColumns(t, ctx)));
+    let result = { ...m, tables };
+    for (const t of tables.filter((x) => x.historizedTable)) {
+      const src = result.tables.find((x) => x.uid === t.uid)!;
+      const hist = result.tables.find((x) => x.code === src.historizedTable);
+      if (!hist) continue;
+      const { historized } = generateHistorized(src, ctx, { ...hist, codeLocked: hist.codeLocked });
+      result = {
+        ...result,
+        tables: renameTableReferences(
+          result.tables.map((x) => (x.uid === hist.uid ? historized : x)),
+          hist.code,
+          historized.code,
+        ),
+      };
+    }
+    // Move diagram positions to the new codes in one pass (old code → new code by uid).
+    const codeMap = new Map<string, string>();
+    for (const before of m.tables) {
+      const after = result.tables.find((t) => t.uid === before.uid);
+      if (after) codeMap.set(before.code, after.code);
+    }
+    const diagrams = m.diagrams.map((d) => ({ ...d, nodes: d.nodes.map((n) => ({ ...n, table: codeMap.get(n.table) ?? n.table })) }));
+    const mappings = sortMappings(renameMappings(followTableChanges(m.mappings, m.tables, result.tables), result));
+    return { ...result, tables: sortTables(result.tables), diagrams, mappings, testData: followTestData(m.testData, m.tables, result.tables) };
 }
 
 export function useModelStore() {
@@ -126,13 +171,14 @@ export function useModelStore() {
             if (after && before.uid !== next.uid && after.code !== before.code) diagrams = renameDiagramTable(diagrams, before.code, after.code);
           }
           // Mappings follow renamed tables and columns (incl. the historized companion).
-          const mappings = sortMappings(followTableChanges(m.mappings, m.tables, tables));
+          const mappings = sortMappings(renameMappings(followTableChanges(m.mappings, m.tables, tables), { ...m, tables }));
           return { ...m, tables: sortTables(tables), diagrams, mappings, testData: followTestData(m.testData, m.tables, tables) };
         });
       },
 
       deleteTable(uid: string) {
         mutate((m) => {
+          // Mappings of the deleted table stay (their SQL is work worth keeping) and are reported by the checks.
           const code = m.tables.find((t) => t.uid === uid)?.code;
           const duplicate = m.tables.some((t) => t.uid !== uid && t.code === code);
           return {
@@ -176,7 +222,8 @@ export function useModelStore() {
 
       /** Replaces the mapping with the same uid. The list is not re-sorted so the id can be edited in place. */
       updateMapping(next: Mapping) {
-        mutate((m) => ({ ...m, mappings: m.mappings.map((x) => (x.uid === next.uid ? next : x)) }));
+        // The id follows the naming template (target, pattern) unless the user typed their own.
+        mutate((m) => ({ ...m, mappings: renameMappings(m.mappings.map((x) => (x.uid === next.uid ? next : x)), m) }));
       },
 
       deleteMapping(uid: string) {
@@ -212,55 +259,19 @@ export function useModelStore() {
         mutate((m) => ({ ...m, diagrams: setDiagramNodes(m.diagrams, id, nodes) }));
       },
 
+      /** Mapping ids depend on the naming template and the layer scheme, so they are renamed with them. */
       setManifest(manifest: ModelManifest) {
-        mutate((m) => ({ ...m, manifest }));
+        mutate((m) => ({ ...m, manifest, mappings: sortMappings(renameMappings(m.mappings, { ...m, manifest })) }));
       },
 
       /** Regenerates all unlocked table and column codes from the current glossary. */
       regenerateAllCodes() {
-        mutate((m) => {
-          const ctx = createModelContext(m);
-          let tables = m.tables;
-          const renames: [string, string][] = [];
-          tables = tables.map((t) => {
-            const type = findTableType(m.standards, t.type);
-            if (!type) return t;
-            let next = t;
-            if (!t.codeLocked && !t.historizes) {
-              const code = tableCodeFor(t.name, type, ctx);
-              if (code !== t.code) renames.push([t.code, code]);
-              next = { ...t, code };
-            }
-            return regenerateColumnCodes(next, ctx);
-          });
-          for (const [from, to] of renames) tables = renameTableReferences(tables, from, to);
-          // Standard columns depend on table codes; rebuild them, then historized tables from their sources.
-          tables = tables.map((t) => (t.historizes ? t : applyStandardColumns(t, ctx)));
-          let result = { ...m, tables };
-          for (const t of tables.filter((x) => x.historizedTable)) {
-            const src = result.tables.find((x) => x.uid === t.uid)!;
-            const hist = result.tables.find((x) => x.code === src.historizedTable);
-            if (!hist) continue;
-            const { historized } = generateHistorized(src, ctx, { ...hist, codeLocked: hist.codeLocked });
-            result = {
-              ...result,
-              tables: renameTableReferences(
-                result.tables.map((x) => (x.uid === hist.uid ? historized : x)),
-                hist.code,
-                historized.code,
-              ),
-            };
-          }
-          // Move diagram positions to the new codes in one pass (old code → new code by uid).
-          const codeMap = new Map<string, string>();
-          for (const before of m.tables) {
-            const after = result.tables.find((t) => t.uid === before.uid);
-            if (after) codeMap.set(before.code, after.code);
-          }
-          const diagrams = m.diagrams.map((d) => ({ ...d, nodes: d.nodes.map((n) => ({ ...n, table: codeMap.get(n.table) ?? n.table })) }));
-          const mappings = sortMappings(followTableChanges(m.mappings, m.tables, result.tables));
-          return { ...result, tables: sortTables(result.tables), diagrams, mappings, testData: followTestData(m.testData, m.tables, result.tables) };
-        });
+        mutate(regenerateCodes);
+      },
+
+      /** Adds a term and regenerates the codes that were waiting for it. */
+      addGlossaryTerm(term: GlossaryTerm) {
+        mutate((m) => regenerateCodes({ ...m, glossary: { ...m.glossary, terms: [...m.glossary.terms, term] } }));
       },
     }),
     [mutate],

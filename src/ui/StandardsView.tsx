@@ -1,3 +1,5 @@
+import { activeScheme } from '../core/layers.ts';
+import { DEFAULT_MAPPING_TEMPLATE, mappingIdFor } from '../core/mappings.ts';
 import { COLUMN_ROLES, SQL_DIALECTS, type Model, type SqlDialect } from '../core/types.ts';
 import { TABLE_TYPES_FILE } from '../core/yamlio.ts';
 import type { ModelStore } from './useModelStore.ts';
@@ -11,6 +13,39 @@ export function StandardsView({ model }: { model: Model }) {
         YAML a model znovu načtete. Zástupné symboly jako <code>{'{base_code}'}</code> se nahradí kódem tabulky. Role říká generátoru SQL, co do sloupce patří
         (časové razítko, ID dávky, platnost, hash…).
       </p>
+      <h3>Členění vrstev</h3>
+      <p className="muted small">
+        Stejné typy tabulek lze zobrazit v různém členění vrstev. Aktivní členění se volí v Nastavení; další lze doplnit do sekce{' '}
+        <code>layer_schemes</code> téhož souboru.
+      </p>
+      <table className="grid compact">
+        <thead>
+          <tr>
+            <th>Členění</th>
+            <th>Vrstvy (a vrstvy typů tabulek, které do nich patří)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {model.standards.layerSchemes.map((s) => (
+            <tr key={s.id}>
+              <td>
+                {s.name} <span className="muted small">({s.id})</span>
+                {s.id === activeScheme(model)?.id && <span className="badge">aktivní</span>}
+              </td>
+              <td className="small">
+                {s.layers.map((l) => (
+                  <span key={l.code} className="scheme-layer">
+                    <b>{l.code}</b> {l.name !== l.code ? `${l.name} ` : ''}
+                    <span className="muted">← {(l.includes ?? []).join(', ')}</span>
+                  </span>
+                ))}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h3>Typy tabulek</h3>
       {model.standards.tableTypes.map((t) => (
         <div key={t.id} className="panel">
           <div className="row spread">
@@ -45,7 +80,8 @@ export function StandardsView({ model }: { model: Model }) {
                 <th>PK</th>
                 <th>Null</th>
                 <th title="Význam sloupce pro generované SQL">Role</th>
-                <th>Popis</th>
+                <th>Popis EN</th>
+                <th>Popis CZ</th>
               </tr>
             </thead>
             <tbody>
@@ -60,7 +96,8 @@ export function StandardsView({ model }: { model: Model }) {
                   <td className="center">{c.pk ? '✓' : ''}</td>
                   <td className="center">{c.nullable ? '✓' : ''}</td>
                   <td className="small">{c.role ? (COLUMN_ROLES.find((r) => r.id === c.role)?.label ?? c.role) : ''}</td>
-                  <td className="small muted">{c.description}</td>
+                  <td className="small muted">{c.descriptionEn}</td>
+                  <td className="small muted">{c.descriptionCz}</td>
                 </tr>
               ))}
             </tbody>
@@ -74,6 +111,8 @@ export function StandardsView({ model }: { model: Model }) {
 export function SettingsView({ model, store }: { model: Model; store: ModelStore }) {
   const m = model.manifest;
   const set = (patch: Partial<typeof m>) => store.actions.setManifest({ ...m, ...patch });
+  const exampleTarget = model.mappings[0]?.target ?? model.tables[0]?.code ?? 'CUST';
+  const exampleId = mappingIdFor({ target: exampleTarget, pattern: model.mappings[0]?.pattern ?? 'merge' }, model);
   return (
     <div className="page">
       <h2>Nastavení modelu</h2>
@@ -93,9 +132,41 @@ export function SettingsView({ model, store }: { model: Model; store: ModelStore
           </select>
           <span className="muted small">Použije se pro mappingy a generované SQL; mapping si ho může přepsat.</span>
         </label>
+        <label>
+          Členění vrstev
+          <select value={activeScheme(model)?.id ?? ''} onChange={(e) => set({ layerScheme: e.target.value })}>
+            {model.standards.layerSchemes.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          <span className="muted small">Jak se tabulky seskupují v seznamech a v diagramu. Schémata tabulek v databázi se nemění.</span>
+        </label>
         <label className="span2">
           Popis
           <textarea rows={2} value={m.description ?? ''} onChange={(e) => set({ description: e.target.value || undefined })} />
+        </label>
+        <label>
+          Standard pojmenování mappingů
+          <div className="row tight">
+            <input
+              spellCheck={false}
+              value={m.naming.mappingTemplate}
+              onChange={(e) => set({ naming: { ...m.naming, mappingTemplate: e.target.value } })}
+              onBlur={(e) => !e.target.value.trim() && set({ naming: { ...m.naming, mappingTemplate: DEFAULT_MAPPING_TEMPLATE } })}
+            />
+            {m.naming.mappingTemplate !== DEFAULT_MAPPING_TEMPLATE && (
+              <button type="button" onClick={() => set({ naming: { ...m.naming, mappingTemplate: DEFAULT_MAPPING_TEMPLATE } })}>
+                Výchozí
+              </button>
+            )}
+          </div>
+          <span className="muted small">
+            Zástupné symboly: <code>{'{layer}'}</code> vrstva, <code>{'{schema}'}</code> schéma, <code>{'{table}'}</code> kód tabulky,{' '}
+            <code>{'{pattern}'}</code> vzor plnění (FULL, INC, MERGE, SCD2). Například <code>{exampleId}</code>. Mappingy s ručně zadaným ID
+            se nepřejmenují.
+          </span>
         </label>
         <label>
           Oddělovač zkratek v kódu

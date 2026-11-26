@@ -9,10 +9,13 @@ import {
   foreignKeyColumns,
   layoutDiagram,
   visibleColumns,
+  type BoxDisplay,
   type ColumnDisplay,
 } from '../core/diagram.ts';
+import { modelLayers, tableLayer } from '../core/layers.ts';
 import { findTableType } from '../core/tables.ts';
 import type { DiagramNode, Model, Table } from '../core/types.ts';
+import { useFlag, withLightTheme } from './prefs.ts';
 import type { ModelStore } from './useModelStore.ts';
 
 const FALLBACK_COLOR = '#475569';
@@ -35,7 +38,11 @@ type Drag =
 
 export function DiagramView({ model, store, onOpenTable }: Props) {
   const [diagramId, setDiagramId] = useState<string>(ALL_DIAGRAM);
-  const [display, setDisplay] = useState<ColumnDisplay>('all');
+  const [columnDisplay, setColumnDisplay] = useState<ColumnDisplay>('all');
+  const [hideStandard, setHideStandard] = useFlag('hideStandardColumns');
+  const display = useMemo<BoxDisplay>(() => ({ columns: columnDisplay, hideStandard }), [columnDisplay, hideStandard]);
+  /** Code of the layer shown; empty = all layers. */
+  const [layer, setLayer] = useState('');
   const [includeRelated, setIncludeRelated] = useState(true);
   const [view, setView] = useState<View>({ x: 40, y: 40, k: 1 });
   const [selected, setSelected] = useState<string>();
@@ -44,7 +51,10 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
-  const { tables, external } = useMemo(() => diagramTables(model, diagramId, includeRelated), [model, diagramId, includeRelated]);
+  const { tables, external } = useMemo(() => {
+    const all = diagramTables(model, diagramId, includeRelated);
+    return layer ? { ...all, tables: all.tables.filter((t) => tableLayer(t, model).code === layer) } : all;
+  }, [model, diagramId, includeRelated, layer]);
   const stored = model.diagrams.find((d) => d.id === diagramId)?.nodes;
   const positions = useMemo(() => {
     const p = layoutDiagram(model, tables, stored, display);
@@ -84,7 +94,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
   }, []);
 
   // Fit the diagram when it is first shown and when switching diagrams or column display.
-  const fitKey = `${diagramId}|${display}|${includeRelated}`;
+  const fitKey = `${diagramId}|${columnDisplay}|${hideStandard}|${includeRelated}|${layer}|${model.manifest.layerScheme}`;
   const lastFit = useRef('');
   useEffect(() => {
     if (size.w > 0 && size.h > 0 && lastFit.current !== fitKey) {
@@ -93,9 +103,12 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
     }
   }, [fitKey, fit, size]);
 
+  /** Stored positions of tables the layer filter hides; saving the diagram must not lose them. */
+  const hiddenNodes = () => (stored ?? []).filter((n) => !tables.some((t) => t.code === n.table));
+
   const persist = (override?: DiagramNode) => {
     const nodes = tables.map((t) => (override && override.table === t.code ? override : positions.get(t.code)!)).filter(Boolean);
-    store.actions.setDiagramNodes(diagramId, nodes);
+    store.actions.setDiagramNodes(diagramId, [...nodes, ...hiddenNodes()]);
   };
 
   const onPointerDown = (e: RPointerEvent, code?: string) => {
@@ -148,9 +161,9 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
   };
 
   const autoLayout = () => {
-    if (stored?.length && !confirm('Zahodit ruční rozmístění tabulek v tomto diagramu a rozložit je automaticky?')) return;
+    if (stored?.length && !confirm('Zahodit ruční rozmístění zobrazených tabulek a rozložit je automaticky?')) return;
     const fresh = layoutDiagram(model, tables, [], display);
-    store.actions.setDiagramNodes(diagramId, [...fresh.values()]);
+    store.actions.setDiagramNodes(diagramId, [...fresh.values(), ...hiddenNodes()]);
     lastFit.current = '';
   };
 
@@ -158,7 +171,18 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
     const svg = svgRef.current;
     if (!svg) return;
     const clone = svg.cloneNode(true) as SVGSVGElement;
-    clone.querySelector('g.viewport')?.removeAttribute('transform');
+    // Colours come from the stylesheet (theme); a standalone file needs them as attributes. Always the light theme.
+    withLightTheme(() => {
+      const originals = svg.querySelectorAll<SVGElement>('*');
+      clone.querySelectorAll<SVGElement>('*').forEach((el, i) => {
+        const style = getComputedStyle(originals[i]);
+        el.setAttribute('fill', style.fill);
+        el.setAttribute('stroke', style.stroke);
+        el.removeAttribute('class');
+      });
+    });
+    clone.querySelector('g')?.removeAttribute('transform');
+    clone.querySelector('rect')?.remove(); // the dotted canvas background
     let maxX = 0;
     let maxY = 0;
     for (const t of tables) {
@@ -190,11 +214,26 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
             </option>
           ))}
         </select>
-        <select value={display} onChange={(e) => setDisplay(e.target.value as ColumnDisplay)} title="Zobrazení sloupců">
+        <select value={layer} onChange={(e) => setLayer(e.target.value)} title="Vrstva (podle členění vrstev v nastavení modelu)">
+          <option value="">Všechny vrstvy</option>
+          {modelLayers(model).map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.code}
+              {l.name !== l.code ? ` – ${l.name}` : ''}
+            </option>
+          ))}
+        </select>
+        <select value={columnDisplay} onChange={(e) => setColumnDisplay(e.target.value as ColumnDisplay)} title="Zobrazení sloupců">
           <option value="all">Všechny sloupce</option>
           <option value="keys">Jen klíče (PK, BK, FK)</option>
           <option value="none">Jen tabulky</option>
         </select>
+        {columnDisplay !== 'none' && (
+          <label className="check" title="Skryje sloupce dané typem tabulky (auditní sloupce); klíče zůstanou">
+            <input type="checkbox" checked={hideStandard} onChange={(e) => setHideStandard(e.target.checked)} />
+            skrýt standardní sloupce
+          </label>
+        )}
         {diagramId !== ALL_DIAGRAM && (
           <label className="check">
             <input type="checkbox" checked={includeRelated} onChange={(e) => setIncludeRelated(e.target.checked)} />
@@ -228,7 +267,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
         >
           <defs>
             <pattern id="grid" width={20 * view.k} height={20 * view.k} patternUnits="userSpaceOnUse" x={view.x} y={view.y}>
-              <circle cx={1} cy={1} r={0.8} fill="#d5dae1" />
+              <circle cx={1} cy={1} r={0.8} className="d-dot" />
             </pattern>
           </defs>
           <rect width="100%" height="100%" fill="url(#grid)" className="grid-bg" />
@@ -261,13 +300,13 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
                   const toCol = r.columns[0]?.to;
                   const p = connector(cp, child, rowY(child, fromCol, display), pp, parent, rowY(parent, toCol, display));
                   const active = selected === child.code || selected === parent.code;
-                  const color = active ? '#1d4ed8' : '#64748b';
+                  const cls = active ? 'd-rel active' : 'd-rel';
                   return (
                     <g key={`r-${child.code}-${i}`}>
                       <title>{`${r.name ?? ''} ${child.code} → ${parent.code} (${r.cardinality})\n${r.columns.map((c) => `${c.from} → ${c.to}`).join('\n')}`}</title>
-                      <path d={p.d} fill="none" stroke={color} strokeWidth={active ? 2 : 1.3} />
-                      {endMarker(p.x1, p.y1, p.d1, r.cardinality === '1:1' ? 'one' : 'many', color)}
-                      {endMarker(p.x2, p.y2, p.d2, 'one', color)}
+                      <path d={p.d} fill="none" className={cls} strokeWidth={active ? 2 : 1.3} />
+                      {endMarker(p.x1, p.y1, p.d1, r.cardinality === '1:1' ? 'one' : 'many', cls)}
+                      {endMarker(p.x2, p.y2, p.d2, 'one', cls)}
                     </g>
                   );
                 }),
@@ -282,7 +321,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
                   x={p.x}
                   y={p.y}
                   color={colorOf(t)}
-                  layer={findTableType(model.standards, t.type)?.layer ?? ''}
+                  layer={tableLayer(t, model).code}
                   display={display}
                   external={external.has(t.code)}
                   selected={selected === t.code}
@@ -314,7 +353,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
 }
 
 /** Vertical offset (from the box top) of a column row, or the header middle if the column is hidden. */
-function rowY(table: Table, column: string | undefined, display: ColumnDisplay): number {
+function rowY(table: Table, column: string | undefined, display: BoxDisplay): number {
   const cols = visibleColumns(table, display);
   const i = column ? cols.findIndex((c) => c.code === column) : -1;
   return i === -1 ? HEADER_HEIGHT / 2 : HEADER_HEIGHT + 4 + i * ROW_HEIGHT + ROW_HEIGHT / 2;
@@ -350,10 +389,10 @@ function connector(a: DiagramNode, _ta: Table, ay: number, b: DiagramNode, _tb: 
 }
 
 /** Crow's foot notation: "many" = three prongs, "one" = two bars. `dir` points away from the box. */
-function endMarker(x: number, y: number, dir: number, kind: 'one' | 'many', color: string) {
+function endMarker(x: number, y: number, dir: number, kind: 'one' | 'many', className: string) {
   if (kind === 'many') {
     return (
-      <g stroke={color} strokeWidth={1.3}>
+      <g className={className} strokeWidth={1.3}>
         <line x1={x + dir * 14} y1={y} x2={x} y2={y - 7} />
         <line x1={x + dir * 14} y1={y} x2={x} y2={y} />
         <line x1={x + dir * 14} y1={y} x2={x} y2={y + 7} />
@@ -362,7 +401,7 @@ function endMarker(x: number, y: number, dir: number, kind: 'one' | 'many', colo
     );
   }
   return (
-    <g stroke={color} strokeWidth={1.3}>
+    <g className={className} strokeWidth={1.3}>
       <line x1={x + dir * 8} y1={y - 6} x2={x + dir * 8} y2={y + 6} />
       <line x1={x + dir * 13} y1={y - 6} x2={x + dir * 13} y2={y + 6} />
     </g>
@@ -375,7 +414,7 @@ function TableBox(props: {
   y: number;
   color: string;
   layer: string;
-  display: ColumnDisplay;
+  display: BoxDisplay;
   external: boolean;
   selected: boolean;
   onPointerDown: (e: RPointerEvent) => void;
@@ -394,13 +433,13 @@ function TableBox(props: {
       style={{ cursor: 'move' }}
       opacity={external ? 0.75 : 1}
     >
-      <title>{`${t.name} (${t.code})${t.description ? `\n${t.description}` : ''}${external ? '\nTabulka z jiné oblasti' : ''}`}</title>
+      <title>{[`${t.name} (${t.code})`, t.descriptionEn, t.descriptionCz, external ? 'Tabulka z jiné oblasti' : ''].filter(Boolean).join('\n')}</title>
       <rect
         width={BOX_WIDTH}
         height={h}
         rx={6}
-        fill="#fff"
-        stroke={selected ? '#1d4ed8' : external ? color : '#c4cad3'}
+        className={selected ? 'd-box selected' : 'd-box'}
+        style={external && !selected ? { stroke: color } : undefined}
         strokeWidth={selected ? 2.5 : 1}
         strokeDasharray={external ? '5 3' : undefined}
         filter="drop-shadow(0 1px 2px rgba(15,23,42,0.12))"
@@ -420,22 +459,22 @@ function TableBox(props: {
         return (
           <g key={i} transform={`translate(0,${ry})`}>
             {tag && (
-              <text x={10} y={13} fontSize={9} fontWeight={700} fill={c.pk ? '#b45309' : isFk ? '#1d4ed8' : '#16a34a'}>
+              <text x={10} y={13} fontSize={9} fontWeight={700} className={c.pk ? 'd-pk' : isFk ? 'd-fk' : 'd-bk'}>
                 {tag}
               </text>
             )}
-            <text x={32} y={13} fontSize={11.5} fill={muted ? '#8a929e' : '#1c2430'} fontWeight={c.pk ? 600 : 400}>
+            <text x={32} y={13} fontSize={11.5} className={muted ? 'd-muted' : 'd-text'} fontWeight={c.pk ? 600 : 400}>
               {clip(c.code, 22)}
             </text>
-            <text x={BOX_WIDTH - 10} y={13} fontSize={10} fill="#8a929e" textAnchor="end">
+            <text x={BOX_WIDTH - 10} y={13} fontSize={10} className="d-muted" textAnchor="end">
               {clip(c.type, 14)}
               {c.nullable === false && !c.pk ? ' *' : ''}
             </text>
           </g>
         );
       })}
-      {hidden > 0 && display !== 'none' && (
-        <text x={32} y={HEADER_HEIGHT + 4 + cols.length * ROW_HEIGHT + 13} fontSize={11} fill="#8a929e">
+      {hidden > 0 && display.columns !== 'none' && (
+        <text x={32} y={HEADER_HEIGHT + 4 + cols.length * ROW_HEIGHT + 13} fontSize={11} className="d-muted">
           … +{hidden} {hidden === 1 ? 'sloupec' : hidden < 5 ? 'sloupce' : 'sloupců'}
         </text>
       )}

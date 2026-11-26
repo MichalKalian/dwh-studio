@@ -1,129 +1,210 @@
 import { GlossaryIndex } from './codegen.ts';
-import { findTableType } from './tables.ts';
 import { orphanColumns } from './mappings.ts';
-import { loadSql } from './sqlgen.ts';
+import { loadSql, physicalType } from './sqlgen.ts';
+import { columnRoles, findTableType } from './tables.ts';
 import { testDataSql } from './testdata.ts';
-import { LOAD_PATTERNS, SQL_DIALECTS, type Model } from './types.ts';
+import { LOAD_PATTERNS, SQL_DIALECTS, type Model, type Table } from './types.ts';
 
-export type IssueLevel = 'error' | 'warning';
+/** error = the model is broken, warning = probably a mistake, info = recommendation (documentation, completeness). */
+export type IssueLevel = 'error' | 'warning' | 'info';
+
+export interface Check {
+  id: string;
+  level: IssueLevel;
+  group: string;
+  /** What the check looks for (Czech, shown in the list of checks). */
+  label: string;
+}
+
+/**
+ * All checks of the model. Warnings and recommendations can be switched off per model
+ * (`disabled_checks` in dwh-model.yaml); errors cannot.
+ */
+export const CHECKS = [
+  { id: 'table_code', level: 'error', group: 'Tabulky', label: 'Tabulka bez kódu nebo se stejným kódem jako jiná' },
+  { id: 'table_type', level: 'error', group: 'Tabulky', label: 'Neznámý typ tabulky' },
+  { id: 'column_duplicate', level: 'error', group: 'Sloupce', label: 'Sloupec je v tabulce vícekrát' },
+  { id: 'relation_broken', level: 'error', group: 'Vazby', label: 'Vazba na neexistující tabulku nebo sloupec' },
+  { id: 'mapping_broken', level: 'error', group: 'Mappingy', label: 'Mapping s neplatným ID, cílem, sloupcem, vzorem nebo dialektem' },
+  { id: 'mapping_sql', level: 'error', group: 'Mappingy', label: 'Plnicí SQL mappingu nelze vygenerovat' },
+
+  { id: 'code_length', level: 'warning', group: 'Pojmenování', label: 'Kód delší než povolená délka' },
+  { id: 'glossary_word', level: 'warning', group: 'Pojmenování', label: 'Slovo v názvu tabulky nebo sloupce není v glosáři' },
+  { id: 'area_unknown', level: 'warning', group: 'Tabulky', label: 'Tabulka je v neexistující oblasti' },
+  { id: 'historized_missing', level: 'warning', group: 'Tabulky', label: 'Historizovaná tabulka neexistuje' },
+  { id: 'table_empty', level: 'warning', group: 'Tabulky', label: 'Tabulka má jen technické sloupce' },
+  { id: 'business_key', level: 'warning', group: 'Tabulky', label: 'Tabulka se surrogate klíčem nemá business klíč' },
+  { id: 'column_type', level: 'warning', group: 'Sloupce', label: 'Neznámý logický datový typ' },
+  { id: 'relation_type', level: 'warning', group: 'Vazby', label: 'Sloupce vazby mají různé datové typy' },
+  { id: 'mapping_sql_missing', level: 'warning', group: 'Mappingy', label: 'Mapping nemá Source SQL' },
+  { id: 'mapping_load', level: 'warning', group: 'Mappingy', label: 'Plnění nenaplní povinný sloupec nebo má jinou slabinu' },
+  { id: 'test_data', level: 'warning', group: 'Testovací data', label: 'Testovací data neodpovídají tabulce' },
+
+  { id: 'description_en', level: 'info', group: 'Dokumentace', label: 'Chybí anglický popis tabulky nebo sloupce' },
+  { id: 'description_cz', level: 'info', group: 'Dokumentace', label: 'Chybí český popis tabulky nebo sloupce' },
+  { id: 'primary_key', level: 'info', group: 'Tabulky', label: 'Tabulka nemá primární klíč' },
+  { id: 'table_area', level: 'info', group: 'Tabulky', label: 'Tabulka není v žádné oblasti' },
+  { id: 'table_relations', level: 'info', group: 'Vazby', label: 'Tabulka nemá žádnou vazbu' },
+  { id: 'table_mapping', level: 'info', group: 'Mappingy', label: 'Tabulku neplní žádný mapping' },
+  { id: 'mapping_sources', level: 'info', group: 'Mappingy', label: 'Mapping nemá uvedené zdroje' },
+] as const satisfies readonly Check[];
+
+export type CheckId = (typeof CHECKS)[number]['id'];
+
+const LEVEL: Record<string, IssueLevel> = Object.fromEntries(CHECKS.map((c) => [c.id, c.level]));
 
 export interface Issue {
   level: IssueLevel;
+  /** Id of the check that raised the issue. */
+  rule: CheckId;
   /** Code of the table the issue belongs to, if any. */
   table?: string;
   /** Id of the mapping the issue belongs to, if any. */
   mapping?: string;
   message: string;
+  /** For `glossary_word`: the words missing in the glossary. */
+  words?: string[];
 }
 
-/** Checks the whole model and returns errors and warnings for the UI. */
+/** Layer of staging-like tables: loaded from outside, no keys or mappings expected. */
+function isSourceLayer(table: Table, model: Model): boolean {
+  return !!findTableType(model.standards, table.type)?.mandatoryColumns.some((c) => c.role === 'load_ts');
+}
+
+/** Checks the whole model and returns errors, warnings and recommendations for the UI. */
 export function validateModel(model: Model): Issue[] {
   const issues: Issue[] = [];
+  const add = (rule: CheckId, message: string, where: { table?: string; mapping?: string; words?: string[] } = {}) =>
+    issues.push({ level: LEVEL[rule], rule, message, ...where });
+
   const index = new GlossaryIndex(model.glossary);
   const naming = model.manifest.naming;
   const codes = new Map<string, number>();
   for (const t of model.tables) codes.set(t.code, (codes.get(t.code) ?? 0) + 1);
   const areaIds = new Set(model.areas.map((a) => a.id));
+  const mappingTargets = new Set(model.mappings.map((m) => m.target));
+  const referenced = new Set(model.tables.flatMap((t) => t.relations.map((r) => r.to)));
 
   for (const t of model.tables) {
-    if (!t.code) issues.push({ level: 'error', table: t.code, message: `Tabulka „${t.name}“ nemá kód.` });
-    if ((codes.get(t.code) ?? 0) > 1) {
-      issues.push({ level: 'error', table: t.code, message: `Kód tabulky ${t.code} je použit vícekrát.` });
-    }
-    if (t.code.length > naming.maxLength) {
-      issues.push({ level: 'warning', table: t.code, message: `Kód ${t.code} je delší než ${naming.maxLength} znaků.` });
-    }
-    if (!findTableType(model.standards, t.type)) {
-      issues.push({ level: 'error', table: t.code, message: `Neznámý typ tabulky „${t.type}“.` });
-    }
+    const at = { table: t.code };
+    const type = findTableType(model.standards, t.type);
+    if (!t.code) add('table_code', `Tabulka „${t.name}“ nemá kód.`, at);
+    if ((codes.get(t.code) ?? 0) > 1) add('table_code', `Kód tabulky ${t.code} je použit vícekrát.`, at);
+    if (t.code.length > naming.maxLength) add('code_length', `Kód ${t.code} je delší než ${naming.maxLength} znaků.`, at);
+    if (!type) add('table_type', `Neznámý typ tabulky „${t.type}“.`, at);
     if (!t.codeLocked) {
       const unknown = index.generate(t.name, naming).unknownWords;
-      if (unknown.length) {
-        issues.push({
-          level: 'warning',
-          table: t.code,
-          message: `Název tabulky obsahuje slova mimo glosář: ${unknown.join(', ')}.`,
-        });
-      }
+      if (unknown.length) add('glossary_word', `Název tabulky obsahuje slova mimo glosář: ${unknown.join(', ')}.`, { ...at, words: unknown });
     }
     for (const a of t.areas) {
-      if (!areaIds.has(a)) issues.push({ level: 'warning', table: t.code, message: `Neexistující oblast „${a}“.` });
+      if (!areaIds.has(a)) add('area_unknown', `Neexistující oblast „${a}“.`, at);
     }
+    if (t.areas.length === 0) add('table_area', 'Tabulka není v žádné oblasti.', at);
+    if (!t.descriptionEn?.trim()) add('description_en', 'Tabulka nemá anglický popis.', at);
+    if (!t.descriptionCz?.trim()) add('description_cz', 'Tabulka nemá český popis.', at);
 
     const colCodes = new Set<string>();
+    const noEn: string[] = [];
+    const noCz: string[] = [];
     for (const c of t.columns) {
-      if (colCodes.has(c.code)) {
-        issues.push({ level: 'error', table: t.code, message: `Sloupec ${c.code} je v tabulce vícekrát.` });
-      }
+      if (colCodes.has(c.code)) add('column_duplicate', `Sloupec ${c.code} je v tabulce vícekrát.`, at);
       colCodes.add(c.code);
-      if (c.code.length > naming.maxLength) {
-        issues.push({ level: 'warning', table: t.code, message: `Kód sloupce ${c.code} je delší než ${naming.maxLength} znaků.` });
-      }
-      if (c.origin === 'user' && !c.codeLocked) {
-        const unknown = index.generate(c.name, naming).unknownWords;
-        if (unknown.length) {
-          issues.push({
-            level: 'warning',
-            table: t.code,
-            message: `Sloupec „${c.name}“ obsahuje slova mimo glosář: ${unknown.join(', ')}.`,
-          });
+      if (c.code.length > naming.maxLength) add('code_length', `Kód sloupce ${c.code} je delší než ${naming.maxLength} znaků.`, at);
+      if (!physicalType('duckdb', c.type)) add('column_type', `Sloupec ${c.code} má neznámý datový typ „${c.type}“.`, at);
+      if (c.origin === 'user') {
+        if (!c.codeLocked) {
+          const unknown = index.generate(c.name, naming).unknownWords;
+          if (unknown.length) add('glossary_word', `Sloupec „${c.name}“ obsahuje slova mimo glosář: ${unknown.join(', ')}.`, { ...at, words: unknown });
         }
+        if (!c.descriptionEn?.trim()) noEn.push(c.code);
+        if (!c.descriptionCz?.trim()) noCz.push(c.code);
       }
+    }
+    // One issue per table, not per column: a new table would otherwise bury everything else.
+    if (noEn.length) add('description_en', `Sloupce bez anglického popisu: ${noEn.join(', ')}.`, at);
+    if (noCz.length) add('description_cz', `Sloupce bez českého popisu: ${noCz.join(', ')}.`, at);
+
+    if (type) {
+      const source = isSourceLayer(t, model);
+      const roleOf = columnRoles(t, model);
+      // Technical = keys and columns filled by their role; a code/name column of a reference table is not.
+      const technical = (c: Table['columns'][number]) => c.origin === 'standard' && (c.pk || (roleOf.has(c.code) && roleOf.get(c.code) !== 'business_key'));
+      if (t.columns.every(technical)) add('table_empty', 'Tabulka má jen technické sloupce (klíč, auditní sloupce).', at);
+      if (!t.columns.some((c) => c.pk) && !source) add('primary_key', 'Tabulka nemá primární klíč.', at);
+      const roles = [...roleOf.values()];
+      if (roles.includes('surrogate_key') && !roles.includes('business_key') && !t.columns.some((c) => c.bk)) {
+        add('business_key', 'Tabulka nemá business klíč (sloupec označený BK); merge a SCD2 podle něj párují řádky.', at);
+      }
+      if (!source && !mappingTargets.has(t.code)) add('table_mapping', 'Tabulku neplní žádný mapping.', at);
+      if (!source && t.relations.length === 0 && !referenced.has(t.code)) add('table_relations', 'Tabulka nemá žádnou vazbu na jinou tabulku.', at);
     }
 
     for (const r of t.relations) {
       const parent = model.tables.find((p) => p.code === r.to);
       if (!parent) {
-        issues.push({ level: 'error', table: t.code, message: `Vazba odkazuje na neexistující tabulku ${r.to}.` });
+        add('relation_broken', `Vazba odkazuje na neexistující tabulku ${r.to}.`, at);
         continue;
       }
       for (const rc of r.columns) {
-        if (!colCodes.has(rc.from)) {
-          issues.push({ level: 'error', table: t.code, message: `Vazba na ${r.to}: sloupec ${rc.from} v tabulce neexistuje.` });
-        }
-        if (!parent.columns.some((c) => c.code === rc.to)) {
-          issues.push({ level: 'error', table: t.code, message: `Vazba na ${r.to}: sloupec ${rc.to} v cílové tabulce neexistuje.` });
+        const from = t.columns.find((c) => c.code === rc.from);
+        const to = parent.columns.find((c) => c.code === rc.to);
+        if (!from) add('relation_broken', `Vazba na ${r.to}: sloupec ${rc.from} v tabulce neexistuje.`, at);
+        if (!to) add('relation_broken', `Vazba na ${r.to}: sloupec ${rc.to} v cílové tabulce neexistuje.`, at);
+        if (from && to && from.type.replace(/\s/g, '').toLowerCase() !== to.type.replace(/\s/g, '').toLowerCase()) {
+          add('relation_type', `Vazba na ${r.to}: ${rc.from} je ${from.type}, ale ${parent.code}.${rc.to} je ${to.type}.`, at);
         }
       }
     }
 
     if (t.historizedTable && !model.tables.some((h) => h.code === t.historizedTable)) {
-      issues.push({ level: 'warning', table: t.code, message: `Historizovaná tabulka ${t.historizedTable} neexistuje.` });
+      add('historized_missing', `Historizovaná tabulka ${t.historizedTable} neexistuje.`, at);
     }
   }
 
   const mappingIds = new Map<string, number>();
   for (const mp of model.mappings) mappingIds.set(mp.id, (mappingIds.get(mp.id) ?? 0) + 1);
   for (const mp of model.mappings) {
-    const add = (level: IssueLevel, message: string) => issues.push({ level, mapping: mp.id, message });
-    if (!mp.id) add('error', `Mapping na tabulku ${mp.target} nemá ID.`);
-    if ((mappingIds.get(mp.id) ?? 0) > 1) add('error', `ID mappingu ${mp.id} je použito vícekrát.`);
-    if (!LOAD_PATTERNS.some((p) => p.id === mp.pattern)) add('error', `Neznámý vzor plnění „${mp.pattern}“.`);
-    if (mp.dialect && !SQL_DIALECTS.some((d) => d.id === mp.dialect)) add('error', `Neznámý SQL dialekt „${mp.dialect}“.`);
-    if (!mp.sourceSql.trim()) add('warning', 'Chybí Source SQL.');
+    const at = { mapping: mp.id };
+    if (!mp.id) add('mapping_broken', `Mapping na tabulku ${mp.target} nemá ID.`, at);
+    if ((mappingIds.get(mp.id) ?? 0) > 1) add('mapping_broken', `ID mappingu ${mp.id} je použito vícekrát.`, at);
+    if (!LOAD_PATTERNS.some((p) => p.id === mp.pattern)) add('mapping_broken', `Neznámý vzor plnění „${mp.pattern}“.`, at);
+    if (mp.dialect && !SQL_DIALECTS.some((d) => d.id === mp.dialect)) add('mapping_broken', `Neznámý SQL dialekt „${mp.dialect}“.`, at);
+    if (!mp.sourceSql.trim()) add('mapping_sql_missing', 'Chybí Source SQL.', at);
+    if (mp.sources.length === 0) add('mapping_sources', 'Mapping nemá uvedené zdroje.', at);
 
     const target = model.tables.find((t) => t.code === mp.target);
     if (!target) {
-      add('error', `Cílová tabulka ${mp.target || '(nezadána)'} neexistuje.`);
+      add('mapping_broken', `Cílová tabulka ${mp.target || '(nezadána)'} neexistuje.`, at);
       continue;
     }
-    for (const c of orphanColumns(mp, target)) add('error', `Sloupec ${c.target} v cílové tabulce ${target.code} neexistuje.`);
+    for (const c of orphanColumns(mp, target)) add('mapping_broken', `Sloupec ${c.target} v cílové tabulce ${target.code} neexistuje.`, at);
     const seen = new Set<string>();
     for (const c of mp.columns) {
-      if (seen.has(c.target)) add('error', `Sloupec ${c.target} je namapován vícekrát.`);
+      if (seen.has(c.target)) add('mapping_broken', `Sloupec ${c.target} je namapován vícekrát.`, at);
       seen.add(c.target);
     }
     // Whatever stops or weakens the generated load SQL (missing key, columns without a value…).
-    if (mp.sourceSql.trim()) for (const p of loadSql(mp, model).problems) add(p.level, p.message);
+    if (mp.sourceSql.trim()) {
+      for (const p of loadSql(mp, model).problems) add(p.level === 'error' ? 'mapping_sql' : 'mapping_load', p.message, at);
+    }
   }
 
   for (const d of model.testData) {
     const table = model.tables.find((t) => t.code === d.table);
     if (!table) {
-      issues.push({ level: 'warning', message: `Testovací data jsou pro neexistující tabulku ${d.table}.` });
+      add('test_data', `Testovací data jsou pro neexistující tabulku ${d.table}.`);
       continue;
     }
-    for (const p of testDataSql(table, model, d.csv).problems) issues.push({ level: 'warning', table: table.code, message: `Testovací data: ${p.message}` });
+    for (const p of testDataSql(table, model, d.csv).problems) add('test_data', `Testovací data: ${p.message}`, { table: table.code });
   }
-  return issues;
+
+  const disabled = new Set(model.manifest.disabledChecks ?? []);
+  return disabled.size ? issues.filter((i) => i.level === 'error' || !disabled.has(i.rule)) : issues;
+}
+
+/** Number of issues per level. */
+export function countIssues(issues: Issue[]): Record<IssueLevel, number> {
+  const counts: Record<IssueLevel, number> = { error: 0, warning: 0, info: 0 };
+  for (const i of issues) counts[i.level]++;
+  return counts;
 }

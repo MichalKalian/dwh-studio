@@ -10,10 +10,12 @@ import {
   setExpression,
   sourceSqlSkeleton,
 } from '../core/mappings.ts';
+import { groupByLayer } from '../core/layers.ts';
 import { loadSql } from '../core/sqlgen.ts';
 import { findTableType } from '../core/tables.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS, type LoadPattern, type Mapping, type Model, type SqlDialect } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
+import { useFlag } from './prefs.ts';
 import { SqlEditor } from './SqlEditor.tsx';
 import { modelSqlSchema } from './sqlSchema.ts';
 import { SqlOutput } from './SqlOutput.tsx';
@@ -29,7 +31,6 @@ interface Props {
   onOpenTable: (uid?: string) => void;
 }
 
-const patternLabel = (id: string) => LOAD_PATTERNS.find((p) => p.id === id)?.label ?? id;
 const dialectLabel = (id: string) => SQL_DIALECTS.find((d) => d.id === id)?.label ?? id;
 
 export function MappingsView({ model, store, issues, selected, onSelect, onOpenTable }: Props) {
@@ -39,17 +40,10 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
   const layers = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = model.mappings.filter((m) => !q || m.id.toLowerCase().includes(q) || m.target.toLowerCase().includes(q));
-    const order = [...new Set(model.standards.tableTypes.map((t) => t.layer))];
-    const groups = new Map<string, Mapping[]>();
-    for (const m of filtered) {
-      const table = model.tables.find((t) => t.code === m.target);
-      const layer = (table && findTableType(model.standards, table.type)?.layer) ?? '?';
-      groups.set(layer, [...(groups.get(layer) ?? []), m]);
-    }
-    return [...groups.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
+    return groupByLayer(filtered, (m) => model.tables.find((t) => t.code === m.target), model);
   }, [model, query]);
 
-  const issueCount = (id: string) => issues.filter((i) => i.mapping === id).length;
+  const issueCount = (id: string) => issues.filter((i) => i.mapping === id && i.level !== 'info').length;
   const mapping = model.mappings.find((m) => m.uid === selected);
 
   const create = () => {
@@ -81,13 +75,15 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
         </div>
         <nav className="table-list">
           {layers.length === 0 && <p className="muted small pad">Žádné mappingy.</p>}
-          {layers.map(([layer, mappings]) => (
-            <div key={layer}>
-              <div className="layer">{layer}</div>
-              {mappings.map((m) => (
+          {layers.map(({ layer, items }) => (
+            <div key={layer.code}>
+              <div className="layer" title={layer.name}>
+                {layer.code}
+                {layer.name !== layer.code && <span className="layer-name"> {layer.name}</span>}
+              </div>
+              {items.map((m) => (
                 <button key={m.uid} className={`table-item ${m.uid === selected ? 'active' : ''}`} onClick={() => onSelect(m.uid)}>
                   <span className="code">{m.id}</span>
-                  <span className="name">{patternLabel(m.pattern)}</span>
                   {issueCount(m.id) > 0 && <span className="badge warn">{issueCount(m.id)}</span>}
                 </button>
               ))}
@@ -133,6 +129,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
   const [newSource, setNewSource] = useState('');
   const [newAlias, setNewAlias] = useState('');
   const [showSql, setShowSql] = useState(false);
+  const [hideStandard, setHideStandard] = useFlag('hideStandardColumns');
 
   const commit = (next: Mapping) => store.actions.updateMapping(next);
   const target = model.tables.find((t) => t.code === mapping.target);
@@ -240,12 +237,23 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
         </label>
         <label>
           ID (název souboru)
-          <input value={mapping.id} onChange={(e) => commit({ ...mapping, id: e.target.value.replace(/[^A-Za-z0-9_.-]/g, '_') })} />
+          <div className="row tight">
+            <input
+              className={mapping.idLocked ? 'locked' : ''}
+              value={mapping.id}
+              onChange={(e) => commit({ ...mapping, id: e.target.value.replace(/[^A-Za-z0-9_.-]/g, '_'), idLocked: true })}
+            />
+            {mapping.idLocked && (
+              <button type="button" title="ID zase generovat podle standardu pojmenování" onClick={() => commit({ ...mapping, idLocked: undefined })}>
+                Podle standardu
+              </button>
+            )}
+          </div>
           {idTaken ? (
             <span className="warn-text small">Toto ID už má jiný mapping.</span>
           ) : (
             <span className="muted small">
-              <code>mappings/{mapping.id}.yaml</code>
+              {mapping.idLocked ? 'Zadáno ručně.' : `Podle standardu ${model.manifest.naming.mappingTemplate}.`} Soubor <code>mappings/{mapping.id}.yaml</code>
             </span>
           )}
         </label>
@@ -327,6 +335,9 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
               namapováno {mappedCount} z {target.columns.length}
             </span>
           )}
+          <label className="inline check small" title="Skryje standardní sloupce bez výrazu (doplní je vzor plnění)">
+            <input type="checkbox" checked={hideStandard} onChange={(e) => setHideStandard(e.target.checked)} /> Skrýt standardní sloupce
+          </label>
           <button
             disabled={!target}
             onClick={() => target && commit(prefillExpressions(mapping, target))}
@@ -346,7 +357,9 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
             </tr>
           </thead>
           <tbody>
-            {target.columns.map((c) => (
+            {target.columns
+              .filter((c) => !(hideStandard && c.origin === 'standard' && !expressionOf(mapping, c.code).trim()))
+              .map((c) => (
               <tr key={c.code} className={c.origin === 'standard' ? 'fixed' : ''}>
                 <td title={c.name}>
                   <code>{c.code}</code>

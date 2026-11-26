@@ -3,6 +3,26 @@ import { createNewModel, type DefaultTexts } from './newModel.ts';
 import { createContext, createTable, generateHistorized, newUserColumn } from './tables.ts';
 import type { Mapping, Model, Column, Table } from './types.ts';
 
+/** Descriptions of the example tables in both languages (by table name; tables of the same entity share them). */
+const DESCRIPTIONS: Record<string, [en: string, cz: string]> = {
+  Currency: ['Currencies (ISO 4217).', 'Číselník měn (ISO 4217).'],
+  Country: ['Countries (ISO 3166).', 'Číselník zemí (ISO 3166).'],
+  'Account Type': ['Types of bank accounts.', 'Číselník typů bankovních účtů.'],
+  'Customer Segment': ['Customer segments.', 'Číselník segmentů zákazníků.'],
+  Customer: ['Bank customers.', 'Zákazníci banky.'],
+  'Customer History': ['History of changes of bank customers.', 'Historie změn zákazníků banky.'],
+  Product: ['Banking products.', 'Bankovní produkty.'],
+  Account: ['Bank accounts of customers.', 'Bankovní účty zákazníků.'],
+  'Account History': ['History of changes of bank accounts.', 'Historie změn bankovních účtů.'],
+  Transaction: ['Transactions on bank accounts.', 'Transakce na bankovních účtech.'],
+  'Account Balance': ['Daily balances of accounts.', 'Denní zůstatky účtů.'],
+};
+
+function describe(t: Table): Pick<Table, 'descriptionEn' | 'descriptionCz'> {
+  const [en, cz] = DESCRIPTIONS[t.name] ?? [];
+  return en ? { descriptionEn: en, descriptionCz: cz } : {};
+}
+
 /** A small banking example used by the demo mode and by `npm run example-model`. */
 export function createExampleModel(defaults: DefaultTexts): Model {
   const model = createNewModel('Ukázkový model – banka', defaults);
@@ -123,7 +143,9 @@ export function createExampleModel(defaults: DefaultTexts): Model {
     stage,
     customerDim,
     balanceFact,
-  ].sort((a, b) => a.code.localeCompare(b.code));
+  ]
+    .map((t) => ({ ...t, ...describe(t) }))
+    .sort((a, b) => a.code.localeCompare(b.code));
 
   // Mappings: staging → core → history and data mart. Sources are read from the SQL itself.
   const mapping = (target: Table, description: string, sourceSql: string, expressions: Record<string, string> = {}): Mapping => {

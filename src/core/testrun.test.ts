@@ -66,7 +66,8 @@ describe('test data', () => {
     expect(validateModel({ ...model, testData: [{ table: 'STG_CUST', csv: 'X\n1\n' }, { table: 'GONE', csv: 'A\n1\n' }] }).map((i) => i.message)).toEqual(
       expect.arrayContaining(['Testovací data: Sloupce X v tabulce STG_CUST nejsou.', 'Testovací data jsou pro neexistující tabulku GONE.']),
     );
-    expect(validateModel(model)).toEqual([]);
+    // The example has no errors or warnings, only recommendations (missing descriptions and the like).
+    expect(validateModel(model).filter((i) => i.level !== 'info')).toEqual([]);
   });
 
   it('offers a sample of the columns to fill in', () => {
@@ -101,9 +102,9 @@ describe('test run in DuckDB', () => {
       'data REF_CNTRY: 3',
       'data REF_CUST_SGMT: 2',
       'data STG_CUST: 3',
-      'mapping CUST: 3',
-      'mapping CUST_H: 3',
-      'mapping D_CUST: 3',
+      'mapping CORE_CUST_MERGE: 3',
+      'mapping HIST_CUST_H_SCD2: 3',
+      'mapping MART_D_CUST_SCD2: 3',
     ]);
     expect((await engine.query('SELECT CNTRY_CD, CAST(VALID_FROM_DT AS VARCHAR), CAST(VALID_TO_DT AS VARCHAR) FROM REF.REF_CNTRY WHERE CNTRY_KEY = 1')).rows).toEqual([
       ['CZ', '2000-01-01', '9999-12-31'],
@@ -117,14 +118,14 @@ describe('test run in DuckDB', () => {
     // Second batch with a changed surname: staging is reloaded, reference keys stay, history gets a new version.
     model = { ...model, testData: setTestData(model.testData, 'STG_CUST', model.testData.find((d) => d.table === 'STG_CUST')!.csv.replace('Malá', 'Velká')) };
     const second = await runModelTest(engine, model, { batch: 2, loadTs: "TIMESTAMP '2026-01-02 10:00:00'" });
-    expect(summary(second)).toEqual(['data STG_CUST: 3', 'mapping CUST: 3', 'mapping CUST_H: 4', 'mapping D_CUST: 4']);
+    expect(summary(second)).toEqual(['data STG_CUST: 3', 'mapping CORE_CUST_MERGE: 3', 'mapping HIST_CUST_H_SCD2: 4', 'mapping MART_D_CUST_SCD2: 4']);
     expect((await engine.query('SELECT FULL_NM, CNTRY_NM, CURR_FLG FROM MART.D_CUST WHERE CUST_NUM = \'C002\' ORDER BY VALID_FROM_TS')).rows).toEqual([
       ['Eva Malá', 'Slovensko', 'false'],
       ['Eva Velká', 'Slovensko', 'true'],
     ]);
 
     // Batch 1 starts again from an empty database.
-    expect(summary(await runModelTest(engine, model, { batch: 1, loadTs: 'CURRENT_TIMESTAMP' })).slice(-1)).toEqual(['mapping D_CUST: 3']);
+    expect(summary(await runModelTest(engine, model, { batch: 1, loadTs: 'CURRENT_TIMESTAMP' })).slice(-1)).toEqual(['mapping MART_D_CUST_SCD2: 3']);
   });
 
   it('reports failing steps and carries on', async () => {
@@ -135,15 +136,15 @@ describe('test run in DuckDB', () => {
       ...base,
       tables: [...base.tables, extra],
       testData: [...base.testData, { table: 'STG_CUST_X', csv: 'A\n1\n' }, { table: extra.code, csv: 'PROD_CD\n1\n' }, { table: 'CCC', csv: 'X\n' }].filter((d) => d.table !== 'CCC'),
-      mappings: base.mappings.map((m) => (m.id === 'CUST' ? { ...m, sourceSql: 'SELECT * FROM STG.NOPE' } : m.id === 'D_CUST' ? { ...m, columns: [] } : m)),
+      mappings: base.mappings.map((m) => (m.target === 'CUST' ? { ...m, sourceSql: 'SELECT * FROM STG.NOPE' } : m.target === 'D_CUST' ? { ...m, columns: [] } : m)),
     };
     const seen: string[] = [];
     const steps = await runModelTest(await duckdb(), model, { batch: 1, loadTs: 'CURRENT_TIMESTAMP', onStep: (s) => seen.push(s.name) });
     const failed = steps.filter((s) => !s.ok).map((s) => `${s.name}: ${s.message!.split('\n')[0]}`);
     expect(failed[0]).toBe('STG_CUST_X: Tabulka v modelu neexistuje.');
-    expect(failed[1]).toMatch(/^CUST: Catalog Error: Table with name NOPE does not exist/);
-    expect(failed[2]).toBe('D_CUST: Žádný cílový sloupec nemá výraz.');
-    expect(steps.find((s) => s.name === 'CUST_H')).toMatchObject({ ok: true, rows: 0 });
+    expect(failed[1]).toMatch(/^CORE_CUST_MERGE: Catalog Error: Table with name NOPE does not exist/);
+    expect(failed[2]).toBe('MART_D_CUST_SCD2: Žádný cílový sloupec nemá výraz.');
+    expect(steps.find((s) => s.name === 'HIST_CUST_H_SCD2')).toMatchObject({ ok: true, rows: 0 });
     expect(steps.find((s) => s.name === extra.code)).toMatchObject({ ok: true, rows: 1 });
     expect(seen).toEqual(steps.map((s) => s.name));
   });

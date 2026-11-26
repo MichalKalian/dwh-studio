@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
+import { groupByLayer } from '../core/layers.ts';
 import { createContext as createModelContext, createTable, findTableType } from '../core/tables.ts';
 import type { Model } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
 import { TableEditor } from './TableEditor.tsx';
+import { UnknownWords } from './UnknownWords.tsx';
 import type { ModelStore } from './useModelStore.ts';
 
 interface Props {
@@ -26,16 +28,11 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
     const filtered = model.tables.filter(
       (t) => (!area || t.areas.includes(area)) && (!q || t.name.toLowerCase().includes(q) || t.code.toLowerCase().includes(q)),
     );
-    const order = [...new Set(model.standards.tableTypes.map((t) => t.layer))];
-    const groups = new Map<string, typeof filtered>();
-    for (const t of filtered) {
-      const layer = findTableType(model.standards, t.type)?.layer ?? '?';
-      groups.set(layer, [...(groups.get(layer) ?? []), t]);
-    }
-    return [...groups.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
+    return groupByLayer(filtered, (t) => t, model);
   }, [model, query, area]);
 
-  const issueCount = (code: string) => issues.filter((i) => i.table === code).length;
+  // Recommendations (missing descriptions…) are not counted here; they would mark every table.
+  const issueCount = (code: string) => issues.filter((i) => i.table === code && i.level !== 'info').length;
   const table = model.tables.find((t) => t.uid === selected);
   const selectCode = (code?: string) => onSelect(code ? model.tables.find((t) => t.code === code)?.uid : undefined);
 
@@ -59,6 +56,7 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
         {creating && (
           <NewTableForm
             model={model}
+            store={store}
             defaultArea={area}
             onCancel={() => setCreating(false)}
             onCreate={(name, type, areas) => {
@@ -75,10 +73,13 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
         )}
         <nav className="table-list">
           {layers.length === 0 && <p className="muted small">Žádné tabulky.</p>}
-          {layers.map(([layer, tables]) => (
-            <div key={layer}>
-              <div className="layer">{layer}</div>
-              {tables.map((t) => (
+          {layers.map(({ layer, items }) => (
+            <div key={layer.code}>
+              <div className="layer" title={layer.name}>
+                {layer.code}
+                {layer.name !== layer.code && <span className="layer-name"> {layer.name}</span>}
+              </div>
+              {items.map((t) => (
                 <button key={t.uid} className={`table-item ${t.uid === selected ? 'active' : ''}`} onClick={() => onSelect(t.uid)}>
                   <span className="code">{t.code}</span>
                   <span className="name">{t.name}</span>
@@ -115,11 +116,13 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
 
 function NewTableForm({
   model,
+  store,
   defaultArea,
   onCreate,
   onCancel,
 }: {
   model: Model;
+  store: ModelStore;
   defaultArea: string;
   onCreate: (name: string, type: string, areas: string[]) => void;
   onCancel: () => void;
@@ -150,7 +153,11 @@ function NewTableForm({
       {preview && (
         <div className="small">
           Kód: <code>{preview}</code>
-          {unknown.length > 0 && <span className="warn-text"> · mimo glosář: {unknown.join(', ')}</span>}
+          {unknown.length > 0 && (
+            <div>
+              <UnknownWords words={unknown} model={model} store={store} />
+            </div>
+          )}
         </div>
       )}
       <div className="row">

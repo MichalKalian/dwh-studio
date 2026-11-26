@@ -3,7 +3,7 @@
 Webový modelovací nástroj pro datové sklady (podobný PowerDesigneru). Model se ukládá jako YAML soubory
 v git repozitáři, takže každá větev může mít vlastní verzi modelu a změny se slučují přes pull requesty.
 
-## Funkce (verze 0.5)
+## Funkce (verze 0.6)
 
 - **Diagram datového modelu**: tabulky barevně podle typu, sloupce s PK/FK/BK, vazby s kardinalitou
   (crow's foot) a historizace. Diagram pro celý model i pro každou oblast, přetahování, zoom, automatické
@@ -12,13 +12,19 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
   Povinné sloupce (surrogate klíč `_KEY`, auditní sloupce) se vytvoří automaticky podle typu.
 - **Glosář**: z anglického názvu tabulky nebo sloupce se automaticky vygeneruje kód
   (např. `Customer Account Opening Date` → `CUST_ACC_OPEN_DT`). Víceslovné pojmy mají přednost.
+  Chybějící slovo lze do glosáře přidat tlačítkem + přímo u názvu.
   Výchozí glosář obsahuje 446 pojmů pro bankovnictví, pojišťovnictví a energetiku.
 - **Historizace**: k doménové tabulce lze jedním klikem vytvořit historizovanou tabulku (`CUST` → `CUST_H`).
   Sloupce se při změně doménové tabulky synchronizují automaticky.
 - **Oblasti**: tabulka může patřit do více oblastí.
+- **Popisy anglicky a česky**: tabulky i sloupce mají zvlášť anglický a český popis.
+- **Vrstvy**: tabulky lze zobrazit v členění STG/REF/CORE/HIST/MART, L0/L1/L2 nebo Bronze/Silver/Gold.
+  Členění se volí v Nastavení a další lze doplnit do standardů. Mění jen seskupení a názvy vrstev,
+  schémata tabulek v databázi zůstávají.
 - **Vazby** mezi tabulkami. Sloupce cizího klíče se doplní automaticky.
 - **Mappingy**: pro cílovou tabulku se zadá vzor plnění (full load, incremental, merge/SCD1, SCD2), zdroje,
-  Source SQL a výraz pro každý cílový sloupec. Editor SQL zvýrazňuje syntaxi a napovídá tabulky a sloupce
+  Source SQL a výraz pro každý cílový sloupec. Mapping se pojmenuje podle standardu vrstva_tabulka_vzor
+  (např. `CORE_CUST_MERGE`), šablonu lze změnit v Nastavení. Editor SQL zvýrazňuje syntaxi a napovídá tabulky a sloupce
   modelu. SQL dialekt (Oracle, MS SQL, Databricks, Snowflake, PostgreSQL, DuckDB) se nastavuje pro celý
   model a mapping si ho může přepsat. Ručně psané SQL se mezi dialekty nepřekládá.
 - **Generované SQL**: DDL (CREATE TABLE) z logických datových typů a plnicí SQL z mappingů pro každý
@@ -28,8 +34,10 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
 - **Test v DuckDB**: záložka **Test** vytvoří tabulky v databázi DuckDB přímo v prohlížeči, načte testovací
   data (CSV ve složce `testdata/`), spustí mappingy a ukáže výsledek každého kroku. Další dávkou se po úpravě
   dat ověří aktualizace a nové verze SCD2. Součástí je SQL konzole.
-- **Kontrola modelu**: duplicitní kódy, slova mimo glosář, neplatné vazby, příliš dlouhé kódy, mappingy
-  na neexistující tabulky a sloupce.
+- **Kontrola modelu**: záložka **Kontrola** ukazuje chyby, varování a doporučení podle pravidel: duplicitní
+  kódy, slova mimo glosář, neplatné vazby, chybějící popisy, klíče, mappingy a další. Varování a doporučení
+  lze vypnout, nastavení se ukládá s modelem.
+- **Tmavý režim** a možnost skrýt standardní sloupce v editoru, diagramu i mappingu.
 - **Upozornění na novou verzi** aplikace a okno „Co je nového“ po aktualizaci.
 
 
@@ -66,8 +74,8 @@ nebo v libovolném jiném repozitáři.
 ## Struktura modelu
 
 ```
-dwh-model.yaml                 název modelu, verze formátu, výchozí SQL dialekt, konvence pojmenování
-standards/table-types.yaml     typy tabulek a jejich povinné sloupce (lze upravit)
+dwh-model.yaml                 název modelu, verze formátu, SQL dialekt, pojmenování, členění vrstev, vypnuté kontroly
+standards/table-types.yaml     typy tabulek, jejich povinné sloupce a členění vrstev (lze upravit)
 glossary/glossary.yaml         glosář: anglický pojem → zkratka
 areas/<id>.yaml                jeden soubor na oblast
 tables/<KÓD>.yaml              jeden soubor na tabulku (sloupce a vazby)

@@ -1,4 +1,4 @@
-id: D_CUST
+id: MART_D_CUST_SCD2
 target: D_CUST
 pattern: scd2
 description: Dimenze zákazníka pro reporting s názvy země a segmentu.

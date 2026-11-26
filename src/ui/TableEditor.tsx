@@ -10,7 +10,9 @@ import { createMapping } from '../core/mappings.ts';
 import { tableDdl } from '../core/sqlgen.ts';
 import type { Cardinality, Column, Model, Relation, Table } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
+import { useFlag } from './prefs.ts';
 import { SqlOutput } from './SqlOutput.tsx';
+import { UnknownWords } from './UnknownWords.tsx';
 import type { ModelStore } from './useModelStore.ts';
 
 export const LOGICAL_TYPES = ['string(50)', 'string(100)', 'string(200)', 'text', 'integer', 'bigint', 'decimal(18,2)', 'decimal(38,10)', 'date', 'timestamp', 'boolean'];
@@ -32,6 +34,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
   const source = table.historizes ? model.tables.find((t) => t.code === table.historizes) : undefined;
   const [newColumn, setNewColumn] = useState('');
   const [showDdl, setShowDdl] = useState(false);
+  const [hideStandard, setHideStandard] = useFlag('hideStandardColumns');
   const ddl = useMemo(() => (showDdl ? tableDdl(table, model, model.manifest.sqlDialect) : undefined), [showDdl, table, model]);
 
   const commit = (next: Table) => store.actions.updateTable(next);
@@ -97,11 +100,13 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
       </div>
 
       <div className="grid-form">
-        <label>
-          Název (anglicky)
-          <input value={table.name} onChange={(e) => header({ name: e.target.value })} />
-          {unknownWords.length > 0 && <span className="warn-text small">Mimo glosář: {unknownWords.join(', ')}</span>}
-        </label>
+        <div className="field">
+          <label>
+            Název (anglicky)
+            <input value={table.name} onChange={(e) => header({ name: e.target.value })} />
+          </label>
+          <UnknownWords words={unknownWords} model={model} store={store} />
+        </div>
         <label>
           Kód
           <div className="row tight">
@@ -124,11 +129,17 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             ))}
           </select>
         </label>
-        <label className="span2">
-          Popis
-          <textarea rows={2} value={table.description ?? ''} onChange={(e) => commit({ ...table, description: e.target.value || undefined })} />
-        </label>
-        <div className="span2">
+        <div className="pair">
+          <label>
+            Popis anglicky (EN)
+            <textarea rows={2} lang="en" value={table.descriptionEn ?? ''} onChange={(e) => commit({ ...table, descriptionEn: e.target.value || undefined })} />
+          </label>
+          <label>
+            Popis česky (CZ)
+            <textarea rows={2} lang="cs" value={table.descriptionCz ?? ''} onChange={(e) => commit({ ...table, descriptionCz: e.target.value || undefined })} />
+          </label>
+        </div>
+        <div className="pair one">
           <div className="label">Oblasti</div>
           <div className="chips">
             {model.areas.map((a) => {
@@ -183,7 +194,13 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
         </div>
       )}
 
-      <h3>Sloupce</h3>
+      <div className="row spread">
+        <h3>Sloupce</h3>
+        <label className="inline check small" title="Skryje sloupce, které tabulce dává její typ (klíč, auditní sloupce). Platí i pro diagram a mappingy.">
+          <input type="checkbox" checked={hideStandard} onChange={(e) => setHideStandard(e.target.checked)} /> Skrýt standardní sloupce
+          {hideStandard && <span className="muted"> ({table.columns.filter((c) => c.origin === 'standard').length} skryto)</span>}
+        </label>
+      </div>
       <table className="grid">
         <thead>
           <tr>
@@ -193,18 +210,26 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             <th title="Primární klíč">PK</th>
             <th title="Business klíč">BK</th>
             <th title="Povolit NULL">Null</th>
-            <th>Popis</th>
+            <th>Popis EN</th>
+            <th>Popis CZ</th>
             <th />
           </tr>
         </thead>
         <tbody>
           {table.columns.map((c, i) => {
             const fixed = c.origin === 'standard' || c.origin === 'historized';
+            if (hideStandard && c.origin === 'standard') return null;
+            const unknown = fixed || c.codeLocked ? [] : ctx.glossary.generate(c.name, ctx.naming).unknownWords;
             return (
               <tr key={i} className={fixed ? 'fixed' : ''}>
                 <td>
                   {fixed ? c.name : <input value={c.name} onChange={(e) => updateColumn(i, { name: e.target.value })} />}
                   {ORIGIN_LABEL[c.origin ?? 'user'] && <span className="badge">{ORIGIN_LABEL[c.origin ?? 'user']}</span>}
+                  {unknown.length > 0 && (
+                    <div>
+                      <UnknownWords words={unknown} model={model} store={store} />
+                    </div>
+                  )}
                 </td>
                 <td>
                   {fixed ? (
@@ -236,9 +261,16 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                 </td>
                 <td>
                   {fixed ? (
-                    <span className="muted small">{c.description}</span>
+                    <span className="muted small">{c.descriptionEn}</span>
                   ) : (
-                    <input value={c.description ?? ''} onChange={(e) => updateColumn(i, { description: e.target.value || undefined })} />
+                    <input lang="en" value={c.descriptionEn ?? ''} onChange={(e) => updateColumn(i, { descriptionEn: e.target.value || undefined })} />
+                  )}
+                </td>
+                <td>
+                  {fixed ? (
+                    <span className="muted small">{c.descriptionCz}</span>
+                  ) : (
+                    <input lang="cs" value={c.descriptionCz ?? ''} onChange={(e) => updateColumn(i, { descriptionCz: e.target.value || undefined })} />
                   )}
                 </td>
                 <td className="actions">
@@ -279,6 +311,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
           + Přidat sloupec
         </button>
       </form>
+      {newColumn.trim() && <UnknownWords words={ctx.glossary.generate(newColumn, ctx.naming).unknownWords} model={model} store={store} />}
 
       <Relations table={table} model={model} commit={commit} onSelect={onSelect} />
 

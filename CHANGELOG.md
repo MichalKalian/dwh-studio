@@ -3,6 +3,17 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.6.0 – 2026-11-26
+
+- Tmavý režim: přepínač ☾/☀ v horní liště, výchozí se řídí nastavením systému. Export diagramu do SVG zůstává světlý.
+- Popisy tabulek a sloupců zvlášť anglicky a česky. Dosavadní popis se převede na český, standardní sloupce mají oba.
+- Slovo, které není v glosáři, lze přidat tlačítkem + přímo u názvu tabulky nebo sloupce i v kontrole modelu. Zkratka se navrhne a kódy se hned přegenerují.
+- Standardní sloupce lze skrýt v editoru tabulky, v diagramu i v mappingu.
+- Členění vrstev: STG/REF/CORE/HIST/MART, L0/L1/L2 nebo Bronze/Silver/Gold. Volí se v Nastavení, podle něj se seskupují seznamy a filtruje diagram. Další členění lze doplnit do standardů.
+- Mappingy se pojmenovávají podle standardu vrstva_tabulka_vzor, například `CORE_CUST_MERGE`. Šablonu lze změnit v Nastavení, ručně zadané ID zůstává.
+- Nová záložka Kontrola: přehled všech nálezů podle pravidel, která lze vypínat. Nová pravidla hlídají chybějící popisy, primární a business klíč, neznámý datový typ, nesoulad typů ve vazbě, tabulky bez oblasti, vazby nebo mappingu a další.
+- Formát modelu má verzi 5. Stávající mappingy se při načtení přejmenují podle standardu.
+
 ## 0.5.0 – 2026-11-26
 
 - Nová záložka Test: tabulky modelu se vytvoří v databázi DuckDB přímo v prohlížeči, načtou se testovací data a mappingy se spustí v pořadí podle zdrojů. U každého kroku je vidět výsledek, počet řádků a případná chyba databáze.

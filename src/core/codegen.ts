@@ -57,7 +57,7 @@ export class GlossaryIndex {
    * Greedy longest-match translation of an English name into a code.
    * "Customer Account Opening Date" → CUST_ACC_OPEN_DT (if "Customer Account" is not a term itself).
    */
-  generate(name: string, naming: NamingConvention): CodeResult {
+  generate(name: string, naming: Pick<NamingConvention, 'separator' | 'maxLength'>): CodeResult {
     const words = splitWords(name);
     const parts: string[] = [];
     const unknownWords: string[] = [];
@@ -82,4 +82,14 @@ export class GlossaryIndex {
     const code = parts.join(naming.separator);
     return { code, unknownWords, tooLong: code.length > naming.maxLength };
   }
+}
+
+/**
+ * Suggested abbreviation for a word that is not in the glossary: short words stay,
+ * longer ones keep the first letter and the following consonants ("wallet" → WLLT).
+ */
+export function suggestAbbreviation(word: string): string {
+  const upper = word.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (upper.length <= 4) return upper;
+  return (upper[0] + upper.slice(1).replace(/[AEIOUY]/g, '')).slice(0, 5);
 }

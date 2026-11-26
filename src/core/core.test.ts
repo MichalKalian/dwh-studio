@@ -189,7 +189,7 @@ describe('yaml round trip', () => {
     const { source, historized } = generateHistorized(cust, ctx);
     const sql = "SELECT\n  S.CUST_NUM, -- business key\n  'a: b' AS X\nFROM STG.STG_CUST S\n";
     const mapping: Mapping = {
-      ...createMapping(source, model),
+      ...createMapping(source, { ...model, tables: [source, historized] }),
       dialect: 'oracle',
       sources: [{ table: 'STG_CUST', alias: 'S' }],
       columns: [{ target: 'CUST_KEY', expression: 'SRC.CUST_NUM' }, { target: 'EMPTY', expression: ' ' }],
@@ -203,13 +203,13 @@ describe('yaml round trip', () => {
       'areas/general.yaml',
       'dwh-model.yaml',
       'glossary/glossary.yaml',
-      'mappings/CUST.yaml',
+      'mappings/CORE_CUST_MERGE.yaml',
       'standards/table-types.yaml',
       'tables/CUST.yaml',
       'tables/CUST_H.yaml',
       'testdata/CUST.csv',
     ]);
-    expect(storage.files.get('dwh-model.yaml')).toContain('format_version: 4');
+    expect(storage.files.get('dwh-model.yaml')).toContain('format_version: 5');
     expect(storage.files.get('tables/CUST.yaml')).toContain('historized_table: CUST_H');
 
     const loaded = await loadModel(storage);
@@ -218,7 +218,7 @@ describe('yaml round trip', () => {
     expect(loaded.model.standards).toEqual(m.standards);
     const { uid: _uid, ...loadedMapping } = loaded.model.mappings[0];
     expect(loadedMapping).toEqual({
-      id: 'CUST',
+      id: 'CORE_CUST_MERGE',
       target: 'CUST',
       pattern: 'merge',
       dialect: 'oracle',
@@ -230,7 +230,7 @@ describe('yaml round trip', () => {
     expect(loaded.model.testData).toEqual([{ table: 'CUST', csv }]);
     expect(storage.files.get('testdata/CUST.csv')).toBe(csv);
     // SQL is stored as a readable block, not as one escaped line.
-    expect(storage.files.get('mappings/CUST.yaml')).toContain('source_sql: |\n  SELECT\n');
+    expect(storage.files.get('mappings/CORE_CUST_MERGE.yaml')).toContain('source_sql: |\n  SELECT\n');
     expect(loaded.model.glossary.terms.length).toBe(m.glossary.terms.length);
 
     // Deleting a table removes its file; unchanged files are not rewritten.
@@ -339,9 +339,11 @@ describe('mappings', () => {
 
   it('creates a mapping with a pattern by table type and a unique id', () => {
     const m = createMapping(target, withTables);
-    expect(m).toMatchObject({ id: 'CUST', target: 'CUST', pattern: 'merge' });
+    expect(m).toMatchObject({ id: 'CORE_CUST_MERGE', target: 'CUST', pattern: 'merge' });
+    // The stage table code already starts with its layer; it is not repeated.
+    expect(createMapping(stage, withTables).id).toBe('STG_CUST_FULL');
     expect(createMapping(stage, withTables).pattern).toBe('full');
-    expect(createMapping(target, { ...withTables, mappings: [m] }).id).toBe('CUST_2');
+    expect(createMapping(target, { ...withTables, mappings: [m] }).id).toBe('CORE_CUST_MERGE_2');
   });
 
   it('prefills business columns and removes emptied expressions', () => {
@@ -375,23 +377,22 @@ describe('mappings', () => {
     const renamedCols = target.columns.map((c) => (c.code === 'CUST_KEY' ? { ...c, code: 'CLNT_KEY' } : c.code === 'EMAIL' ? { ...c, code: 'EMAIL_ADDR' } : c));
     const after = [{ ...stage, code: 'STG_CLNT' }, { ...target, code: 'CLNT', columns: renamedCols }];
     const [followed] = followTableChanges([m], withTables.tables, after);
-    expect(followed).toMatchObject({ id: 'CLNT', target: 'CLNT', sources: [{ table: 'STG_CLNT' }] });
+    expect(followed).toMatchObject({ target: 'CLNT', sources: [{ table: 'STG_CLNT' }] });
     expect(followed.columns.map((c) => c.target)).toEqual(['CUST_NUM', 'EMAIL_ADDR', 'CLNT_KEY']);
 
     const swapped = { ...target, columns: [target.columns[0], target.columns[2], target.columns[1], ...target.columns.slice(3)] };
     expect(columnRenames(target, swapped).size).toBe(0);
     expect(columnRenames(target, { ...target, columns: target.columns.slice(1) }).size).toBe(0);
-    // A custom id and an ambiguous (duplicate) table code are left alone.
-    expect(followTableChanges([{ ...m, id: 'X' }], withTables.tables, after)[0].id).toBe('X');
+    // An ambiguous (duplicate) table code is left alone.
     const dup = [...withTables.tables, { ...target, uid: 'other' }];
     expect(followTableChanges([m], dup, [after[0], after[1], dup[2]])[0].target).toBe('CUST');
   });
 
   it('validates targets, columns and missing SQL', () => {
     const m: Mapping = { ...createMapping(target, withTables), columns: [{ target: 'NOPE', expression: '1' }] };
-    const text = (mappings: Mapping[]) => validateModel({ ...withTables, mappings }).filter((i) => i.mapping).map((i) => `${i.level}: ${i.message}`).join('\n');
+    const text = (mappings: Mapping[]) => validateModel({ ...withTables, mappings }).filter((i) => i.mapping && i.level !== 'info').map((i) => `${i.level}: ${i.message}`).join('\n');
     const issues = text([m, { ...m, uid: 'x', target: 'GONE' }]);
-    expect(issues).toContain('error: ID mappingu CUST je použito vícekrát.');
+    expect(issues).toContain('error: ID mappingu CORE_CUST_MERGE je použito vícekrát.');
     expect(issues).toContain('error: Sloupec NOPE v cílové tabulce CUST neexistuje.');
     expect(issues).toContain('error: Cílová tabulka GONE neexistuje.');
     expect(issues).toContain('warning: Chybí Source SQL.');
@@ -408,10 +409,132 @@ describe('mappings', () => {
   it('ships an example model whose mappings are valid', () => {
     const example = createExampleModel({ tableTypes: serializeModel(model)['standards/table-types.yaml'], glossary: serializeModel(model)['glossary/glossary.yaml'] });
     expect(example.mappings.map((m) => `${m.id}:${m.pattern}:${m.sources.map((s) => s.table).join('+')}`)).toEqual([
-      'CUST:merge:STG_CUST+REF_CNTRY',
-      'CUST_H:scd2:CUST',
-      'D_CUST:scd2:CUST+REF_CNTRY+REF_CUST_SGMT',
+      'CORE_CUST_MERGE:merge:STG_CUST+REF_CNTRY',
+      'HIST_CUST_H_SCD2:scd2:CUST',
+      'MART_D_CUST_SCD2:scd2:CUST+REF_CNTRY+REF_CUST_SGMT',
     ]);
     expect(validateModel(example).filter((i) => i.mapping)).toEqual([]);
+    expect(validateModel(example).filter((i) => i.level !== 'info')).toEqual([]);
+  });
+});
+
+describe('format 5: descriptions, layers, mapping names, checks', () => {
+  const model = defaultModel();
+  const ctx = createContext(model);
+
+  it('gives standard columns descriptions in both languages', () => {
+    const key = createTable('Customer', 'domain', ctx).columns[0];
+    expect(key).toMatchObject({ descriptionEn: 'Surrogate key.', descriptionCz: 'Surrogate klíč.' });
+  });
+
+  it('migrates a format 4 model: descriptions, layer schemes, mapping ids', async () => {
+    const cust = { ...createTable('Customer', 'domain', ctx), descriptionEn: undefined };
+    const current = serializeModel({ ...model, tables: [cust] });
+    // Rebuild what format 4 looked like: one Czech description, no schemes, mappings named after the target.
+    const oldStandards = current['standards/table-types.yaml']
+      .replace(/^ +description_en: .*\n/gm, '')
+      .replace(/description_cz:/g, 'description:')
+      .replace(/\nlayer_schemes:[\s\S]*$/, '\n');
+    expect(oldStandards).not.toContain('description_en');
+    const storage = new MemoryStorage();
+    storage.files.set('dwh-model.yaml', 'name: Old\nformat_version: 4\nsql_dialect: oracle\nnaming:\n  separator: _\n  max_length: 30\n');
+    storage.files.set('standards/table-types.yaml', oldStandards);
+    storage.files.set(
+      'tables/CUST.yaml',
+      current['tables/CUST.yaml'].replace(/^ +description_en: .*\n/gm, '').replace(/description_cz:/g, 'description:').replace('type: domain\n', 'type: domain\ndescription: Zákazníci.\n'),
+    );
+    storage.files.set('mappings/CUST.yaml', 'id: CUST\ntarget: CUST\npattern: merge\nsources: []\ncolumns: []\nsource_sql: ""\n');
+    storage.files.set('mappings/MY_LOAD.yaml', 'id: MY_LOAD\ntarget: CUST\npattern: full\nsources: []\ncolumns: []\nsource_sql: ""\n');
+
+    const { model: loaded } = await loadModel(storage);
+    expect(loaded.standards).toEqual(model.standards);
+    expect(loaded.manifest).toMatchObject({ formatVersion: 5, layerScheme: 'dwh', disabledChecks: [], naming: { mappingTemplate: '{layer}_{table}_{pattern}' } });
+    expect(loaded.tables[0]).toMatchObject({ descriptionCz: 'Zákazníci.' });
+    expect(loaded.tables[0].descriptionEn).toBeUndefined();
+    expect(loaded.tables[0].columns[0]).toMatchObject({ descriptionEn: 'Surrogate key.', descriptionCz: 'Surrogate klíč.' });
+    expect(JSON.stringify(loaded.tables)).not.toContain('"description"');
+    expect(loaded.mappings.map((m) => [m.id, m.idLocked ?? false])).toEqual([
+      ['CORE_CUST_MERGE', false],
+      ['MY_LOAD', true],
+    ]);
+    const saved = serializeModel(loaded);
+    expect(saved['mappings/MY_LOAD.yaml']).toContain('id_locked: true');
+    expect(saved['mappings/CORE_CUST_MERGE.yaml']).not.toContain('id_locked');
+  });
+
+  it('groups tables by the active layer scheme', async () => {
+    const { groupByLayer, modelLayers, tableLayer } = await import('./layers.ts');
+    const tables = [createTable('Customer', 'dimension', ctx), createTable('Customer', 'domain', ctx), createTable('Country', 'reference', ctx), createTable('Customer', 'stage', ctx)];
+    const scheme = (id: string) => ({ ...model, manifest: { ...model.manifest, layerScheme: id } });
+    const groups = (id: string) => groupByLayer(tables, (t) => t, scheme(id)).map((g) => `${g.layer.code}: ${g.items.map((t) => t.code).join(' ')}`);
+    expect(groups('dwh')).toEqual(['STG: STG_CUST', 'REF: REF_CNTRY', 'CORE: CUST', 'MART: D_CUST']);
+    expect(groups('levels')).toEqual(['L0: STG_CUST', 'L1: CUST REF_CNTRY', 'L2: D_CUST']);
+    expect(groups('medallion')).toEqual(['BRONZE: STG_CUST', 'SILVER: CUST REF_CNTRY', 'GOLD: D_CUST']);
+    expect(tableLayer(tables[1], scheme('medallion'))).toEqual({ code: 'SILVER', name: 'Silver' });
+    // An unknown scheme falls back to the first one; a layer no scheme knows stands for itself.
+    expect(modelLayers(scheme('nope')).map((l) => l.code)).toEqual(['STG', 'REF', 'CORE', 'HIST', 'MART']);
+    const odd = { ...scheme('levels'), standards: { ...model.standards, tableTypes: [...model.standards.tableTypes, { ...model.standards.tableTypes[0], id: 'x', layer: 'ODS' }] } };
+    expect(modelLayers(odd).map((l) => l.code)).toEqual(['L0', 'L1', 'L2', 'ODS']);
+  });
+
+  it('names mappings by the template and keeps locked ids', async () => {
+    const { mappingIdFor, renameMappings } = await import('./mappings.ts');
+    const cust = createTable('Customer', 'domain', ctx);
+    const dim = createTable('Customer', 'dimension', ctx);
+    const base = { ...model, tables: [cust, dim] };
+    const naming = (mappingTemplate: string, layerScheme = 'dwh') => ({ ...base, manifest: { ...base.manifest, layerScheme, naming: { ...base.manifest.naming, mappingTemplate } } });
+    expect(mappingIdFor({ target: 'D_CUST', pattern: 'scd2' }, base)).toBe('MART_D_CUST_SCD2');
+    expect(mappingIdFor({ target: 'CUST', pattern: 'incremental' }, naming('{layer}_{table}_{pattern}', 'medallion'))).toBe('SILVER_CUST_INC');
+    expect(mappingIdFor({ target: 'CUST', pattern: 'full' }, naming('m_{schema}.{table}  {pattern}!'))).toBe('m_CORE.CUST_FULL');
+    expect(mappingIdFor({ target: 'GONE', pattern: 'full' }, base)).toBe('GONE_FULL');
+
+    const a = createMapping(cust, base);
+    const b = createMapping(cust, { ...base, mappings: [a] });
+    const locked = { ...createMapping(dim, base), id: 'MINE', idLocked: true };
+    const all = [a, b, locked];
+    expect(renameMappings(all, base)).toBe(all);
+    expect(renameMappings(all, naming('{layer}_{table}_{pattern}', 'levels')).map((m) => m.id)).toEqual(['L1_CUST_MERGE', 'L1_CUST_MERGE_2', 'MINE']);
+    expect(renameMappings([{ ...a, pattern: 'full' }, b], base).map((m) => m.id)).toEqual(['CORE_CUST_FULL', 'CORE_CUST_MERGE_2']);
+  });
+
+  it('runs the new checks and lets warnings and recommendations be switched off', async () => {
+    const { CHECKS, countIssues } = await import('./validate.ts');
+    const parent = createTable('Country', 'reference', ctx, ['general']);
+    const bare = createTable('Customer', 'domain', ctx);
+    const child = {
+      ...bare,
+      descriptionEn: 'Customers.',
+      columns: [
+        bare.columns[0],
+        { ...newUserColumn('Country Key', ctx), type: 'integer', descriptionCz: 'Země.' },
+        { ...newUserColumn('Email', ctx), type: 'geometry', descriptionEn: 'E-mail.', descriptionCz: 'E-mail.' },
+        ...bare.columns.slice(1),
+      ],
+      relations: [{ to: parent.code, columns: [{ from: 'CNTRY_KEY', to: 'CNTRY_KEY' }], cardinality: 'N:1' as const }],
+    };
+    const m = { ...model, tables: [parent, child, bare].map((t, i) => (i === 2 ? { ...t, code: 'EMPTY', codeLocked: true } : t)) };
+    const of = (code: string, issues = validateModel(m)) => issues.filter((i) => i.table === code).map((i) => `${i.rule}: ${i.message}`);
+    expect(of('CUST')).toEqual([
+      'table_area: Tabulka není v žádné oblasti.',
+      'description_cz: Tabulka nemá český popis.',
+      'column_type: Sloupec EMAIL má neznámý datový typ „geometry“.',
+      'description_en: Sloupce bez anglického popisu: CNTRY_KEY.',
+      'business_key: Tabulka nemá business klíč (sloupec označený BK); merge a SCD2 podle něj párují řádky.',
+      'table_mapping: Tabulku neplní žádný mapping.',
+      'relation_type: Vazba na REF_CNTRY: CNTRY_KEY je integer, ale REF_CNTRY.CNTRY_KEY je bigint.',
+    ]);
+    expect(of('EMPTY')).toEqual(expect.arrayContaining(['table_empty: Tabulka má jen technické sloupce (klíč, auditní sloupce).', 'table_relations: Tabulka nemá žádnou vazbu na jinou tabulku.']));
+    expect(of('REF_CNTRY')).toEqual(['description_en: Tabulka nemá anglický popis.', 'description_cz: Tabulka nemá český popis.', 'table_mapping: Tabulku neplní žádný mapping.']);
+    // A staging table is loaded from outside: no key, mapping or relation is expected.
+    const stage = createTable('Customer', 'stage', ctx, ['general']);
+    expect(validateModel({ ...model, tables: [stage] }).map((i) => i.rule)).toEqual(['description_en', 'description_cz', 'table_empty']);
+
+    const off = { ...m, manifest: { ...m.manifest, disabledChecks: ['description_en', 'description_cz', 'relation_type', 'table_code'] } };
+    expect(of('CUST', validateModel(off)).map((x) => x.split(':')[0])).toEqual(['table_area', 'column_type', 'business_key', 'table_mapping']);
+    // Errors cannot be switched off.
+    const dup = { ...off, tables: [parent, parent] };
+    expect(countIssues(validateModel(dup)).error).toBe(2);
+    expect(new Set(CHECKS.map((c) => c.id)).size).toBe(CHECKS.length);
+    expect(validateModel(m).every((i) => CHECKS.some((c) => c.id === i.rule && c.level === i.level))).toBe(true);
   });
 });

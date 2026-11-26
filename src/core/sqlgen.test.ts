@@ -13,7 +13,8 @@ function exampleModel(): Model {
   return createExampleModel({ tableTypes: files['standards/table-types.yaml'], glossary: files['glossary/glossary.yaml'] });
 }
 
-const mappingOf = (model: Model, id: string): Mapping => model.mappings.find((m) => m.id === id)!;
+/** The example mapping loading the given table. */
+const mappingOf = (model: Model, target: string): Mapping => model.mappings.find((m) => m.target === target)!;
 
 describe('physical types', () => {
   it('translates logical types per dialect', () => {
@@ -36,6 +37,7 @@ describe('DDL', () => {
     expect(tableDdl(cust, model, 'snowflake').sql).toBe(
       [
         '-- CORE.CUST: Customer (Doménová tabulka)',
+        '-- Bank customers.',
         'CREATE TABLE CORE.CUST (',
         '  CUST_KEY      BIGINT AUTOINCREMENT NOT NULL,',
         '  CUST_NUM      VARCHAR(20) NOT NULL,',
@@ -86,7 +88,7 @@ describe('load SQL', () => {
       for (const m of model.mappings) {
         for (const pattern of ['full', 'incremental', 'merge', 'scd2'] as const) {
           // SCD2 needs validity columns, which the domain table CUST does not have.
-          if (pattern === 'scd2' && m.id === 'CUST') continue;
+          if (pattern === 'scd2' && m.target === 'CUST') continue;
           const g = loadSql({ ...m, pattern, dialect: d.id }, model);
           expect(g.sql, `${d.id} ${m.id} ${pattern}`).not.toBe('');
           expect(g.problems.filter((p) => !p.message.includes('SRC_SYS_CD')), `${d.id} ${m.id} ${pattern}`).toEqual([]);
@@ -98,7 +100,7 @@ describe('load SQL', () => {
   it('uses MERGE with dialect-specific details', () => {
     const cust = mappingOf(model, 'CUST');
     const snow = loadSql(cust, model).sql;
-    expect(snow).toContain('-- Mapping CUST → CORE.CUST · Merge / SCD1 · Snowflake');
+    expect(snow).toContain('-- Mapping CORE_CUST_MERGE → CORE.CUST · Merge / SCD1 · Snowflake');
     expect(snow).toContain('-- Parametry k nahrazení při spuštění: {{BATCH_ID}} = ID dávky, {{LOAD_TS}} = čas načtení (timestamp)');
     expect(snow).toContain('MERGE INTO CORE.CUST T\nUSING (\n  SELECT\n    SRC.CUST_NUM AS CUST_NUM,');
     expect(snow).toContain('ON (T.CUST_NUM = S.CUST_NUM)\nWHEN MATCHED AND (\n  T.FRST_NM IS DISTINCT FROM S.FRST_NM\n  OR T.LAST_NM IS DISTINCT FROM S.LAST_NM');
@@ -132,15 +134,15 @@ describe('load SQL', () => {
   });
 
   it('orders mappings by their sources', () => {
-    expect(orderMappings(model).map((m) => m.id)).toEqual(['CUST', 'CUST_H', 'D_CUST']);
+    expect(orderMappings(model).map((m) => m.id)).toEqual(['CORE_CUST_MERGE', 'HIST_CUST_H_SCD2', 'MART_D_CUST_SCD2']);
     const reversed = { ...model, mappings: [...model.mappings].reverse() };
-    expect(orderMappings(reversed).map((m) => m.id)).toEqual(['CUST', 'CUST_H', 'D_CUST']);
+    expect(orderMappings(reversed).map((m) => m.target)).toEqual(['CUST', 'CUST_H', 'D_CUST']);
     // Empty parameter values keep the placeholders.
     const all = modelLoadSql(model, { params: { batchId: undefined, loadTs: ' ' } });
     expect(all.problems).toEqual([]);
     expect(all.sql).toContain('BATCH_ID = {{BATCH_ID}}');
     expect(modelLoadSql(model, { params: { batchId: '42' } }).sql).toContain('BATCH_ID = 42');
-    expect(all.sql.indexOf('Mapping CUST ')).toBeLessThan(all.sql.indexOf('Mapping CUST_H '));
+    expect(all.sql.indexOf('Mapping CORE_CUST_MERGE ')).toBeLessThan(all.sql.indexOf('Mapping HIST_CUST_H_SCD2 '));
   });
 });
 

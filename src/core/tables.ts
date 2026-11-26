@@ -86,7 +86,8 @@ function columnFromTemplate(t: ColumnTemplate, vars: TemplateVars): Column {
     origin: 'standard',
   };
   if (t.pk) col.pk = true;
-  if (t.description) col.description = t.description;
+  if (t.descriptionEn) col.descriptionEn = t.descriptionEn;
+  if (t.descriptionCz) col.descriptionCz = t.descriptionCz;
   return col;
 }
 
@@ -139,6 +140,50 @@ const LEGACY_ROLES: Record<string, ColumnRole> = {
   '{base_code}_KEY': 'surrogate_key',
   '{base_code}_CD': 'business_key',
 };
+
+/** English texts for the Czech descriptions of the default standard columns (models saved before format 5 had one description). */
+export const LEGACY_DESCRIPTION_EN: Record<string, string> = {
+  "Konec platnosti verze (9999-12-31 pro aktuální).": "End of validity of the version (9999-12-31 for the current one).",
+  "Business kód hodnoty.": "Business code of the value.",
+  "Hash sledovaných atributů pro detekci změn.": "Hash of the tracked attributes for change detection.",
+  "Identifikátor dávky poslední změny.": "Id of the batch that last changed the record.",
+  "Identifikátor dávky, která verzi vložila.": "Id of the batch that inserted the version.",
+  "Identifikátor dávky, která záznam načetla.": "Id of the batch that loaded the record.",
+  "Identifikátor dávky.": "Batch id.",
+  "Klíč historizované entity.": "Key of the historized entity.",
+  "Konec platnosti verze.": "End of validity of the version.",
+  "Kód zdrojového systému.": "Source system code.",
+  "Název hodnoty.": "Name of the value.",
+  "Platnost hodnoty do.": "Value valid to.",
+  "Platnost hodnoty od.": "Value valid from.",
+  "Příznak aktuální verze.": "Current version flag.",
+  "Příznak smazání ve zdroji (soft delete).": "Deleted in the source (soft delete).",
+  "Surrogate klíč dimenze.": "Surrogate key of the dimension.",
+  "Surrogate klíč.": "Surrogate key.",
+  "Začátek platnosti verze záznamu.": "Start of validity of the record version.",
+  "Začátek platnosti verze.": "Start of validity of the version.",
+  "Čas načtení záznamu do DWH.": "Time the record was loaded into the DWH.",
+  "Čas poslední změny záznamu.": "Time of the last change of the record.",
+  "Čas vložení verze.": "Time the version was inserted.",
+  "Čas vložení záznamu.": "Time the record was inserted.",
+};
+
+/**
+ * Splits the single `description` of older models into Czech (the text itself) and English
+ * (known for the default standard columns). Works for tables, columns and column templates.
+ */
+export function splitLegacyDescription<T extends object>(item: T): T {
+  if (!('description' in item)) return item;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(item)) {
+    if (k !== 'description') out[k] = v;
+    else if (typeof v === 'string' && v) {
+      if (LEGACY_DESCRIPTION_EN[v]) out.descriptionEn = LEGACY_DESCRIPTION_EN[v];
+      out.descriptionCz = v;
+    }
+  }
+  return out as T;
+}
 
 export function addLegacyRoles(standards: Standards): Standards {
   return {

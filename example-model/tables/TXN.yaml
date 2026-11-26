@@ -10,7 +10,8 @@ columns:
     nullable: false
     origin: standard
     pk: true
-    description: Surrogate klíč.
+    description_en: Surrogate key.
+    description_cz: Surrogate klíč.
   - name: Transaction Id
     code: TXN_ID
     type: string(40)
@@ -49,31 +50,36 @@ columns:
     type: string(30)
     nullable: false
     origin: standard
-    description: Kód zdrojového systému.
+    description_en: Source system code.
+    description_cz: Kód zdrojového systému.
   - name: Insert Timestamp
     code: INS_TS
     type: timestamp
     nullable: false
     origin: standard
-    description: Čas vložení záznamu.
+    description_en: Time the record was inserted.
+    description_cz: Čas vložení záznamu.
   - name: Update Timestamp
     code: UPD_TS
     type: timestamp
     nullable: false
     origin: standard
-    description: Čas poslední změny záznamu.
+    description_en: Time of the last change of the record.
+    description_cz: Čas poslední změny záznamu.
   - name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false
     origin: standard
-    description: Identifikátor dávky poslední změny.
+    description_en: Id of the batch that last changed the record.
+    description_cz: Identifikátor dávky poslední změny.
   - name: Deleted Flag
     code: DEL_FLG
     type: boolean
     nullable: false
     origin: standard
-    description: Příznak smazání ve zdroji (soft delete).
+    description_en: Deleted in the source (soft delete).
+    description_cz: Příznak smazání ve zdroji (soft delete).
 relations:
   - name: TXN_ACC_FK
     to: ACC
@@ -87,3 +93,5 @@ relations:
       - from: CCY_KEY
         to: CCY_KEY
     cardinality: N:1
+description_en: Transactions on bank accounts.
+description_cz: Transakce na bankovních účtech.

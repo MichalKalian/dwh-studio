@@ -237,7 +237,7 @@ export function tableDdl(table: Table, model: Model, dialect: SqlDialect): Gener
     return { sql: '', problems: [{ level: 'error', message: `Tabulka ${table.code} nemá žádné sloupce.` }] };
   }
 
-  const comment = [`-- ${name}: ${table.name} (${typeName})`, ...(table.description ? table.description.split('\n').map((l) => `-- ${l}`) : [])];
+  const comment = [`-- ${name}: ${table.name} (${typeName})`, ...(table.descriptionEn ?? table.descriptionCz ?? '').split('\n').filter(Boolean).map((l) => `-- ${l}`)];
   const sql = [...comment, ...before, `CREATE TABLE ${name} (\n${indent(lines.join(',\n'))}\n);`].join('\n');
   return { sql, problems };
 }

@@ -1,8 +1,11 @@
 name: Ukázkový model – banka
 description: "Ukázka DWH Studio: zákazník, účet, produkt, transakce, číselníky, historie a datamart."
-format_version: 4
-saved_with: 0.5.0
+format_version: 5
+saved_with: 0.6.0
 sql_dialect: snowflake
 naming:
   separator: _
   max_length: 30
+  mapping_template: "{layer}_{table}_{pattern}"
+layer_scheme: dwh
+disabled_checks: []

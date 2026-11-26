@@ -12,22 +12,36 @@ const GAP_Y = 40;
 
 export type ColumnDisplay = 'all' | 'keys' | 'none';
 
+/** What a diagram box shows: which columns, and whether standard (type-given) columns are left out. */
+export interface BoxDisplay {
+  columns: ColumnDisplay;
+  /** Hides standard columns except keys, so the box shows what the user modeled. */
+  hideStandard?: boolean;
+}
+
+const asBox = (display: ColumnDisplay | BoxDisplay): BoxDisplay => (typeof display === 'string' ? { columns: display } : display);
+
 /** Columns shown in a diagram box: all, only keys (PK, BK, FK) or none. */
-export function visibleColumns(table: Table, display: ColumnDisplay) {
-  if (display === 'none') return [];
-  if (display === 'all') return table.columns;
+export function visibleColumns(table: Table, display: ColumnDisplay | BoxDisplay) {
+  const { columns, hideStandard } = asBox(display);
+  if (columns === 'none') return [];
   const fk = foreignKeyColumns(table);
-  return table.columns.filter((c) => c.pk || c.bk || fk.has(c.code));
+  return table.columns.filter((c) => {
+    const key = c.pk || c.bk || fk.has(c.code);
+    if (hideStandard && c.origin === 'standard' && !key) return false;
+    return columns === 'all' || key;
+  });
 }
 
 export function foreignKeyColumns(table: Table): Set<string> {
   return new Set(table.relations.flatMap((r) => r.columns.map((c) => c.from)));
 }
 
-export function boxHeight(table: Table, display: ColumnDisplay): number {
+export function boxHeight(table: Table, display: ColumnDisplay | BoxDisplay): number {
+  const none = asBox(display).columns === 'none';
   const rows = visibleColumns(table, display).length;
   const hidden = table.columns.length - rows;
-  return HEADER_HEIGHT + (rows + (hidden > 0 && display !== 'none' ? 1 : 0)) * ROW_HEIGHT + (display === 'none' ? 0 : BOX_PADDING);
+  return HEADER_HEIGHT + (rows + (hidden > 0 && !none ? 1 : 0)) * ROW_HEIGHT + (none ? 0 : BOX_PADDING);
 }
 
 /** Tables shown in a diagram: the whole model or the tables of one area. */
@@ -52,7 +66,7 @@ export function diagramTables(model: Model, diagramId: string, includeRelated: b
  * Positions for all tables of a diagram. Stored positions win; tables without one are
  * placed automatically in columns by layer (STG → REF → CORE → HIST → MART).
  */
-export function layoutDiagram(model: Model, tables: Table[], stored: DiagramNode[] | undefined, display: ColumnDisplay): Map<string, DiagramNode> {
+export function layoutDiagram(model: Model, tables: Table[], stored: DiagramNode[] | undefined, display: ColumnDisplay | BoxDisplay): Map<string, DiagramNode> {
   const result = new Map<string, DiagramNode>();
   for (const n of stored ?? []) {
     if (tables.some((t) => t.code === n.table)) result.set(n.table, n);

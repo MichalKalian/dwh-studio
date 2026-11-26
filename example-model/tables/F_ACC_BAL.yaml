@@ -10,7 +10,8 @@ columns:
     type: timestamp
     nullable: false
     origin: standard
-    description: Čas vložení záznamu.
+    description_en: Time the record was inserted.
+    description_cz: Čas vložení záznamu.
   - name: Customer Key
     code: CUST_KEY
     code_locked: true
@@ -42,7 +43,8 @@ columns:
     type: bigint
     nullable: false
     origin: standard
-    description: Identifikátor dávky.
+    description_en: Batch id.
+    description_cz: Identifikátor dávky.
 relations:
   - name: F_ACC_BAL_D_CUST_FK
     to: D_CUST
@@ -50,3 +52,5 @@ relations:
       - from: CUST_KEY
         to: CUST_KEY
     cardinality: N:1
+description_en: Daily balances of accounts.
+description_cz: Denní zůstatky účtů.

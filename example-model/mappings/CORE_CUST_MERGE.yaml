@@ -1,4 +1,4 @@
-id: CUST
+id: CORE_CUST_MERGE
 target: CUST
 pattern: merge
 description: Zákazníci ze stagingu CRM, dohledání klíče země.

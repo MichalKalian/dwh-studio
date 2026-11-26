@@ -1,4 +1,4 @@
-id: CUST_H
+id: HIST_CUST_H_SCD2
 target: CUST_H
 pattern: scd2
 description: "Historie zákazníka: každá změna sledovaných atributů založí novou verzi."

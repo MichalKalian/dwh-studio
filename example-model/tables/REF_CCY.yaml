@@ -11,47 +11,57 @@ columns:
     nullable: false
     origin: standard
     pk: true
-    description: Surrogate klíč.
+    description_en: Surrogate key.
+    description_cz: Surrogate klíč.
   - name: Currency Code
     code: CCY_CD
     type: string(50)
     nullable: false
     origin: standard
-    description: Business kód hodnoty.
+    description_en: Business code of the value.
+    description_cz: Business kód hodnoty.
   - name: Currency Name
     code: CCY_NM
     type: string(200)
     nullable: true
     origin: standard
-    description: Název hodnoty.
+    description_en: Name of the value.
+    description_cz: Název hodnoty.
   - name: Valid From Date
     code: VALID_FROM_DT
     type: date
     nullable: false
     origin: standard
-    description: Platnost hodnoty od.
+    description_en: Value valid from.
+    description_cz: Platnost hodnoty od.
   - name: Valid To Date
     code: VALID_TO_DT
     type: date
     nullable: false
     origin: standard
-    description: Platnost hodnoty do.
+    description_en: Value valid to.
+    description_cz: Platnost hodnoty do.
   - name: Source System Code
     code: SRC_SYS_CD
     type: string(30)
     nullable: false
     origin: standard
-    description: Kód zdrojového systému.
+    description_en: Source system code.
+    description_cz: Kód zdrojového systému.
   - name: Insert Timestamp
     code: INS_TS
     type: timestamp
     nullable: false
     origin: standard
-    description: Čas vložení záznamu.
+    description_en: Time the record was inserted.
+    description_cz: Čas vložení záznamu.
   - name: Update Timestamp
     code: UPD_TS
     type: timestamp
     nullable: false
     origin: standard
-    description: Čas poslední změny záznamu.
+    description_en: Time of the last change of the record.
+    description_cz: Čas poslední změny záznamu.
 relations: []
+description_en: Currencies (ISO 4217).
+description_cz: Číselník měn (ISO 4217).

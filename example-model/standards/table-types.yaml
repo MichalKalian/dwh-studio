@@ -13,22 +13,24 @@ table_types:
         nullable: false
         role: load_ts
         position: end
-        description: Čas načtení záznamu do DWH.
+        description_en: Time the record was loaded into the DWH.
+        description_cz: Čas načtení záznamu do DWH.
       - name: Source System Code
         code: SRC_SYS_CD
         type: string(30)
         nullable: false
         role: source_system
         position: end
-        description: Kód zdrojového systému.
+        description_en: Source system code.
+        description_cz: Kód zdrojového systému.
       - name: Batch Id
         code: BATCH_ID
         type: bigint
         nullable: false
         role: batch_id
         position: end
-        description: Identifikátor dávky
-        která záznam načetla.: null
+        description_en: Id of the batch that loaded the record.
+        description_cz: Identifikátor dávky, která záznam načetla.
   - id: domain
     name: Doménová tabulka
     color: "#2563eb"
@@ -45,42 +47,48 @@ table_types:
         pk: true
         role: surrogate_key
         position: start
-        description: Surrogate klíč.
+        description_en: Surrogate key.
+        description_cz: Surrogate klíč.
       - name: Source System Code
         code: SRC_SYS_CD
         type: string(30)
         nullable: false
         role: source_system
         position: end
-        description: Kód zdrojového systému.
+        description_en: Source system code.
+        description_cz: Kód zdrojového systému.
       - name: Insert Timestamp
         code: INS_TS
         type: timestamp
         nullable: false
         role: insert_ts
         position: end
-        description: Čas vložení záznamu.
+        description_en: Time the record was inserted.
+        description_cz: Čas vložení záznamu.
       - name: Update Timestamp
         code: UPD_TS
         type: timestamp
         nullable: false
         role: update_ts
         position: end
-        description: Čas poslední změny záznamu.
+        description_en: Time of the last change of the record.
+        description_cz: Čas poslední změny záznamu.
       - name: Batch Id
         code: BATCH_ID
         type: bigint
         nullable: false
         role: batch_id
         position: end
-        description: Identifikátor dávky poslední změny.
+        description_en: Id of the batch that last changed the record.
+        description_cz: Identifikátor dávky poslední změny.
       - name: Deleted Flag
         code: DEL_FLG
         type: boolean
         nullable: false
         role: deleted_flag
         position: end
-        description: Příznak smazání ve zdroji (soft delete).
+        description_en: Deleted in the source (soft delete).
+        description_cz: Příznak smazání ve zdroji (soft delete).
   - id: historized
     name: Historizovaná tabulka (SCD2)
     color: "#7c3aed"
@@ -95,7 +103,8 @@ table_types:
         nullable: false
         pk: true
         position: start
-        description: Klíč historizované entity.
+        description_en: Key of the historized entity.
+        description_cz: Klíč historizované entity.
       - name: Valid From Timestamp
         code: VALID_FROM_TS
         type: timestamp
@@ -103,50 +112,56 @@ table_types:
         pk: true
         role: valid_from
         position: start
-        description: Začátek platnosti verze záznamu.
+        description_en: Start of validity of the record version.
+        description_cz: Začátek platnosti verze záznamu.
       - name: Valid To Timestamp
         code: VALID_TO_TS
         type: timestamp
         nullable: false
         role: valid_to
         position: end
-        description: Konec platnosti verze (9999-12-31 pro aktuální).
+        description_en: End of validity of the version (9999-12-31 for the current one).
+        description_cz: Konec platnosti verze (9999-12-31 pro aktuální).
       - name: Current Flag
         code: CURR_FLG
         type: boolean
         nullable: false
         role: current_flag
         position: end
-        description: Příznak aktuální verze.
+        description_en: Current version flag.
+        description_cz: Příznak aktuální verze.
       - name: Record Hash
         code: REC_HASH
         type: string(64)
         nullable: false
         role: record_hash
         position: end
-        description: Hash sledovaných atributů pro detekci změn.
+        description_en: Hash of the tracked attributes for change detection.
+        description_cz: Hash sledovaných atributů pro detekci změn.
       - name: Source System Code
         code: SRC_SYS_CD
         type: string(30)
         nullable: false
         role: source_system
         position: end
-        description: Kód zdrojového systému.
+        description_en: Source system code.
+        description_cz: Kód zdrojového systému.
       - name: Insert Timestamp
         code: INS_TS
         type: timestamp
         nullable: false
         role: insert_ts
         position: end
-        description: Čas vložení verze.
+        description_en: Time the version was inserted.
+        description_cz: Čas vložení verze.
       - name: Batch Id
         code: BATCH_ID
         type: bigint
         nullable: false
         role: batch_id
         position: end
-        description: Identifikátor dávky
-        která verzi vložila.: null
+        description_en: Id of the batch that inserted the version.
+        description_cz: Identifikátor dávky, která verzi vložila.
   - id: reference
     name: Číselník
     color: "#16a34a"
@@ -162,55 +177,63 @@ table_types:
         pk: true
         role: surrogate_key
         position: start
-        description: Surrogate klíč.
+        description_en: Surrogate key.
+        description_cz: Surrogate klíč.
       - name: "{name} Code"
         code: "{base_code}_CD"
         type: string(50)
         nullable: false
         role: business_key
         position: start
-        description: Business kód hodnoty.
+        description_en: Business code of the value.
+        description_cz: Business kód hodnoty.
       - name: "{name} Name"
         code: "{base_code}_NM"
         type: string(200)
         nullable: true
         position: start
-        description: Název hodnoty.
+        description_en: Name of the value.
+        description_cz: Název hodnoty.
       - name: Valid From Date
         code: VALID_FROM_DT
         type: date
         nullable: false
         role: valid_from
         position: end
-        description: Platnost hodnoty od.
+        description_en: Value valid from.
+        description_cz: Platnost hodnoty od.
       - name: Valid To Date
         code: VALID_TO_DT
         type: date
         nullable: false
         role: valid_to
         position: end
-        description: Platnost hodnoty do.
+        description_en: Value valid to.
+        description_cz: Platnost hodnoty do.
       - name: Source System Code
         code: SRC_SYS_CD
         type: string(30)
         nullable: false
         role: source_system
         position: end
-        description: Kód zdrojového systému.
+        description_en: Source system code.
+        description_cz: Kód zdrojového systému.
       - name: Insert Timestamp
         code: INS_TS
         type: timestamp
         nullable: false
         role: insert_ts
         position: end
-        description: Čas vložení záznamu.
+        description_en: Time the record was inserted.
+        description_cz: Čas vložení záznamu.
       - name: Update Timestamp
         code: UPD_TS
         type: timestamp
         nullable: false
         role: update_ts
         position: end
-        description: Čas poslední změny záznamu.
+        description_en: Time of the last change of the record.
+        description_cz: Čas poslední změny záznamu.
   - id: dimension
     name: Dimenze
     color: "#ea580c"
@@ -226,42 +249,48 @@ table_types:
         pk: true
         role: surrogate_key
         position: start
-        description: Surrogate klíč dimenze.
+        description_en: Surrogate key of the dimension.
+        description_cz: Surrogate klíč dimenze.
       - name: Valid From Timestamp
         code: VALID_FROM_TS
         type: timestamp
         nullable: false
         role: valid_from
         position: end
-        description: Začátek platnosti verze.
+        description_en: Start of validity of the version.
+        description_cz: Začátek platnosti verze.
       - name: Valid To Timestamp
         code: VALID_TO_TS
         type: timestamp
         nullable: false
         role: valid_to
         position: end
-        description: Konec platnosti verze.
+        description_en: End of validity of the version.
+        description_cz: Konec platnosti verze.
       - name: Current Flag
         code: CURR_FLG
         type: boolean
         nullable: false
         role: current_flag
         position: end
-        description: Příznak aktuální verze.
+        description_en: Current version flag.
+        description_cz: Příznak aktuální verze.
       - name: Insert Timestamp
         code: INS_TS
         type: timestamp
         nullable: false
         role: insert_ts
         position: end
-        description: Čas vložení záznamu.
+        description_en: Time the record was inserted.
+        description_cz: Čas vložení záznamu.
       - name: Batch Id
         code: BATCH_ID
         type: bigint
         nullable: false
         role: batch_id
         position: end
-        description: Identifikátor dávky.
+        description_en: Batch id.
+        description_cz: Identifikátor dávky.
   - id: fact
     name: Fakt
     color: "#dc2626"
@@ -276,11 +305,71 @@ table_types:
         nullable: false
         role: insert_ts
         position: end
-        description: Čas vložení záznamu.
+        description_en: Time the record was inserted.
+        description_cz: Čas vložení záznamu.
       - name: Batch Id
         code: BATCH_ID
         type: bigint
         nullable: false
         role: batch_id
         position: end
-        description: Identifikátor dávky.
+        description_en: Batch id.
+        description_cz: Identifikátor dávky.
+layer_schemes:
+  - id: dwh
+    name: STG / REF / CORE / HIST / MART
+    layers:
+      - code: STG
+        name: Staging
+        includes:
+          - STG
+      - code: REF
+        name: Číselníky
+        includes:
+          - REF
+      - code: CORE
+        name: Core
+        includes:
+          - CORE
+      - code: HIST
+        name: Historie
+        includes:
+          - HIST
+      - code: MART
+        name: Datamart
+        includes:
+          - MART
+  - id: levels
+    name: L0 / L1 / L2
+    layers:
+      - code: L0
+        name: Zdrojová data
+        includes:
+          - STG
+      - code: L1
+        name: Integrovaná data
+        includes:
+          - REF
+          - CORE
+          - HIST
+      - code: L2
+        name: Datamarty
+        includes:
+          - MART
+  - id: medallion
+    name: Bronze / Silver / Gold
+    layers:
+      - code: BRONZE
+        name: Bronze
+        includes:
+          - STG
+      - code: SILVER
+        name: Silver
+        includes:
+          - REF
+          - CORE
+          - HIST
+      - code: GOLD
+        name: Gold
+        includes:
+          - MART

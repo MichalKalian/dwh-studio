@@ -1,3 +1,4 @@
+import { tableLayer } from './layers.ts';
 import { findTableType, newUid } from './tables.ts';
 import type { LoadPattern, Mapping, MappingColumn, MappingSource, Model, SqlDialect, Table } from './types.ts';
 
@@ -22,6 +23,7 @@ export function normalizeMapping(raw: Partial<Mapping>, fallbackId: string): Map
   return {
     uid: newUid(),
     id: raw.id || fallbackId,
+    ...(raw.idLocked ? { idLocked: true } : {}),
     target: raw.target ?? '',
     pattern: raw.pattern ?? 'full',
     dialect: raw.dialect,
@@ -32,26 +34,74 @@ export function normalizeMapping(raw: Partial<Mapping>, fallbackId: string): Map
   };
 }
 
-/** A mapping id not used yet: the target code, then CODE_2, CODE_3… */
-export function uniqueMappingId(base: string, mappings: Mapping[]): string {
-  const taken = new Set(mappings.map((m) => m.id));
+/** Default naming standard of mappings: layer, target table, load pattern. */
+export const DEFAULT_MAPPING_TEMPLATE = '{layer}_{table}_{pattern}';
+
+/** Short codes of the load patterns used in mapping ids. */
+export const PATTERN_CODES: Record<LoadPattern, string> = { full: 'FULL', incremental: 'INC', merge: 'MERGE', scd2: 'SCD2' };
+
+type NamingModel = Pick<Model, 'manifest' | 'standards' | 'tables'>;
+
+/**
+ * Id of a mapping by the model's naming template, e.g. CORE_CUST_MERGE. Placeholders:
+ * {layer} (layer of the active scheme), {schema}, {table}, {pattern}. A table code that already
+ * starts with the layer or schema is not prefixed twice (STG_CUST, not STG_STG_CUST).
+ */
+export function mappingIdFor(mapping: Pick<Mapping, 'target' | 'pattern'>, model: NamingModel): string {
+  const table = model.tables.find((t) => t.code === mapping.target);
+  const values: Record<string, string> = {
+    layer: table ? tableLayer(table, model).code : '',
+    schema: (table && findTableType(model.standards, table.type)?.schema) ?? '',
+    table: mapping.target,
+    pattern: PATTERN_CODES[mapping.pattern] ?? String(mapping.pattern).toUpperCase(),
+  };
+  const template = model.manifest.naming.mappingTemplate || DEFAULT_MAPPING_TEMPLATE;
+  let id = template.replace(/\{(\w+)\}/g, (m, key: string) => (key in values ? values[key] : m));
+  for (const prefix of [values.layer, values.schema]) {
+    if (prefix) id = id.split(`${prefix}_${prefix}_`).join(`${prefix}_`);
+  }
+  return id.replace(/[^A-Za-z0-9_.-]+/g, '_').replace(/_{2,}/g, '_').replace(/^_|_$/g, '') || mapping.target;
+}
+
+function uniqueId(base: string, taken: Set<string>): string {
   if (!taken.has(base)) return base;
   let n = 2;
   while (taken.has(`${base}_${n}`)) n++;
   return `${base}_${n}`;
 }
 
+/**
+ * Gives every mapping whose id is not locked the id of the naming template. Ids that already
+ * fit (incl. a numeric suffix of a second mapping of the same table and pattern) are kept.
+ */
+export function renameMappings(mappings: Mapping[], model: NamingModel): Mapping[] {
+  const taken = new Set(mappings.filter((m) => m.idLocked).map((m) => m.id));
+  let changed = false;
+  const result = mappings.map((m) => {
+    if (m.idLocked) return m;
+    const base = mappingIdFor(m, model);
+    const fits = (m.id === base || (m.id.startsWith(`${base}_`) && /^\d+$/.test(m.id.slice(base.length + 1)))) && !taken.has(m.id);
+    const id = fits ? m.id : uniqueId(base, taken);
+    taken.add(id);
+    if (id === m.id) return m;
+    changed = true;
+    return { ...m, id };
+  });
+  return changed ? result : mappings;
+}
+
 /** New empty mapping for `target`; the load pattern is preselected by the table type. */
 export function createMapping(target: Table, model: Model): Mapping {
-  return {
+  const mapping: Mapping = {
     uid: newUid(),
-    id: uniqueMappingId(target.code, model.mappings),
+    id: '',
     target: target.code,
     pattern: DEFAULT_PATTERN[target.type] ?? 'full',
     sources: [],
     columns: [],
     sourceSql: '',
   };
+  return renameMappings([...model.mappings, mapping], model).at(-1)!;
 }
 
 export function expressionOf(mapping: Mapping, column: string): string {
@@ -143,8 +193,9 @@ export function columnRenames(before: Table, after: Table): Map<string, string> 
 
 /**
  * Keeps mappings pointing at the right tables and columns after tables were edited:
- * tables are paired by uid, renamed codes are followed in targets, sources and default ids.
- * Ambiguous codes (used by more than one table) are left alone.
+ * tables are paired by uid, renamed codes are followed in targets and sources.
+ * Ambiguous codes (used by more than one table) are left alone. Ids are not touched here;
+ * the caller renames them by the naming template (`renameMappings`).
  */
 export function followTableChanges(mappings: Mapping[], before: Table[], after: Table[]): Mapping[] {
   if (mappings.length === 0) return mappings;
@@ -160,21 +211,13 @@ export function followTableChanges(mappings: Mapping[], before: Table[], after: 
   }
   if (tableRenames.size === 0 && colRenames.size === 0) return mappings;
 
-  const ids = new Set(mappings.map((m) => m.id));
   return mappings.map((m) => {
     const cols = colRenames.get(m.target);
     const target = tableRenames.get(m.target) ?? m.target;
     const touchesSource = m.sources.some((s) => tableRenames.has(s.table));
     if (!cols && target === m.target && !touchesSource) return m;
-    let id = m.id;
-    if (id === m.target && target !== m.target && !ids.has(target)) {
-      ids.delete(id);
-      ids.add(target);
-      id = target;
-    }
     return {
       ...m,
-      id,
       target,
       sources: touchesSource ? m.sources.map((s) => ({ ...s, table: tableRenames.get(s.table) ?? s.table })) : m.sources,
       columns: cols ? m.columns.map((c) => ({ ...c, target: cols.get(c.target) ?? c.target })) : m.columns,

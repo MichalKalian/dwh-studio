@@ -4,7 +4,7 @@
  */
 
 /** Current version of the on-disk model format. Bump when the YAML layout changes and add a migration. */
-export const MODEL_FORMAT_VERSION = 4;
+export const MODEL_FORMAT_VERSION = 5;
 
 export type SqlDialect = 'oracle' | 'mssql' | 'databricks' | 'snowflake' | 'postgres' | 'duckdb';
 
@@ -22,6 +22,8 @@ export interface NamingConvention {
   separator: string;
   /** Maximum length of generated codes; longer codes produce a warning. */
   maxLength: number;
+  /** Template of mapping ids; placeholders {layer}, {schema}, {table}, {pattern}. */
+  mappingTemplate: string;
 }
 
 /** `dwh-model.yaml` in the root of the model folder. */
@@ -34,6 +36,10 @@ export interface ModelManifest {
   /** Default SQL dialect for mappings and generated SQL; a mapping may override it. */
   sqlDialect: SqlDialect;
   naming: NamingConvention;
+  /** Id of the layer scheme (see Standards.layerSchemes) used to group tables in lists and diagrams. */
+  layerScheme: string;
+  /** Ids of model checks the user switched off. */
+  disabledChecks: string[];
 }
 
 /**
@@ -76,7 +82,8 @@ export interface ColumnTemplate {
   type: string;
   nullable?: boolean;
   pk?: boolean;
-  description?: string;
+  descriptionEn?: string;
+  descriptionCz?: string;
   /** Meaning of the column for generated SQL. */
   role?: ColumnRole;
   /** Where the column is placed relative to user columns. */
@@ -102,8 +109,24 @@ export interface TableType {
   historizedNameSuffix?: string;
 }
 
+/** One layer of a layer scheme, e.g. L1 or Silver; it groups one or more layers of the table types. */
+export interface SchemeLayer {
+  code: string;
+  name: string;
+  /** Layers of table types (TableType.layer) that belong here. */
+  includes: string[];
+}
+
+/** A way to group table types into DWH layers: STG/CORE/MART, L0/L1/L2, bronze/silver/gold… */
+export interface LayerScheme {
+  id: string;
+  name: string;
+  layers: SchemeLayer[];
+}
+
 export interface Standards {
   tableTypes: TableType[];
+  layerSchemes: LayerScheme[];
 }
 
 export interface GlossaryTerm {
@@ -140,7 +163,8 @@ export interface Column {
   /** Part of the business key. */
   bk?: boolean;
   origin?: ColumnOrigin;
-  description?: string;
+  descriptionEn?: string;
+  descriptionCz?: string;
 }
 
 export type Cardinality = '1:1' | 'N:1';
@@ -166,7 +190,8 @@ export interface Table {
   codeLocked?: boolean;
   type: string;
   areas: string[];
-  description?: string;
+  descriptionEn?: string;
+  descriptionCz?: string;
   columns: Column[];
   relations: Relation[];
   /** For a domain table: code of its generated historized table. */
@@ -216,8 +241,10 @@ export interface MappingColumn {
 export interface Mapping {
   /** Runtime-only identity used by the editor; never written to YAML. */
   uid?: string;
-  /** File name of the mapping; by default the code of the target table. */
+  /** File name of the mapping; generated from the naming template (layer, table, pattern) unless locked. */
   id: string;
+  /** True when the user typed the id manually – it is not regenerated from the template. */
+  idLocked?: boolean;
   /** Code of the target table. */
   target: string;
   pattern: LoadPattern;
