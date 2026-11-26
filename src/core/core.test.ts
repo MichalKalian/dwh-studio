@@ -680,3 +680,91 @@ describe('diagram by areas', () => {
     expect(releaseFromAreaDiagram(diagrams, cust, { ...cust, areas: ['customer'] }, model)).toBe(diagrams);
   });
 });
+
+describe('diagram by areas with a table in each of its areas', () => {
+  const base = defaultModel();
+  const ctx = createContext(base);
+  const areas = [
+    { id: 'customer', name: 'Zákazník' },
+    { id: 'account', name: 'Účty' },
+    { id: 'reporting', name: 'Reporting' },
+  ];
+  const cust = createTable('Customer', 'domain', ctx, ['customer', 'account', 'reporting']);
+  const acc = { ...createTable('Account', 'domain', ctx, ['account']), relations: [{ to: 'CUST', columns: [], cardinality: 'N:1' as const }] };
+  const loose = createTable('Product', 'domain', ctx);
+  const model = { ...base, areas, tables: [cust, acc, loose] };
+
+  it('adds shortcuts to the other areas of a table', async () => {
+    const { areaGroups, groupBoxes, boxKey, nodeKey } = await import('./diagram.ts');
+    const groups = areaGroups(model, model.tables, true);
+    expect(groupBoxes(groups).map((b) => `${b.group || '-'}: ${b.key}${b.area ? ' (shortcut)' : ''}`)).toEqual([
+      'customer: CUST',
+      'account: ACC',
+      'account: CUST@account (shortcut)',
+      'reporting: CUST@reporting (shortcut)',
+      '-: PROD',
+    ]);
+    // Without the option every table is there once, and a group without own tables does not exist.
+    expect(groupBoxes(areaGroups(model, model.tables)).map((b) => b.key)).toEqual(['CUST', 'ACC', 'PROD']);
+    expect(boxKey('CUST')).toBe('CUST');
+    expect(nodeKey({ table: 'CUST', area: 'account', x: 0, y: 0 })).toBe('CUST@account');
+  });
+
+  it('lays shortcuts out in their areas and stores them with the area', async () => {
+    const { areaGroups, groupFrame, layoutByAreas, setDiagramNodes, AREAS_DIAGRAM } = await import('./diagram.ts');
+    const pos = layoutByAreas(model, model.tables, undefined, 'none', true);
+    expect([...pos.keys()].sort()).toEqual(['ACC', 'CUST', 'CUST@account', 'CUST@reporting', 'PROD']);
+    expect(pos.get('CUST@account')).toMatchObject({ table: 'CUST', area: 'account' });
+    expect(pos.get('CUST')!.area).toBeUndefined();
+    const frames = areaGroups(model, model.tables, true).map((g) => groupFrame(g, pos, 'none')!);
+    // The shortcut lies inside the frame of its area, the main box inside the frame of the main area.
+    const inside = (key: string, i: number) => pos.get(key)!.x >= frames[i].x && pos.get(key)!.x + 250 <= frames[i].x + frames[i].width;
+    expect([inside('CUST', 0), inside('CUST@account', 1), inside('CUST@reporting', 2), inside('CUST@account', 0)]).toEqual([true, true, true, false]);
+
+    // Stored positions are kept per box; a missing shortcut goes under the tables of its area.
+    const stored = [
+      { table: 'CUST', x: 10, y: 20 },
+      { table: 'CUST', area: 'reporting', x: 900.4, y: 30 },
+      { table: 'ACC', x: 400, y: 60 },
+    ];
+    const again = layoutByAreas(model, model.tables, stored, 'none', true);
+    expect(again.get('CUST')).toEqual(stored[0]);
+    expect(again.get('CUST@reporting')).toEqual(stored[1]);
+    expect(again.get('CUST@account')).toMatchObject({ area: 'account', x: 400 });
+    expect(again.get('CUST@account')!.y).toBeGreaterThan(60);
+    // With the option off the stored shortcut is simply not used.
+    expect([...layoutByAreas(model, model.tables, stored, 'none').keys()].sort()).toEqual(['ACC', 'CUST', 'PROD']);
+
+    const saved = setDiagramNodes([], AREAS_DIAGRAM, [...again.values()]);
+    expect(saved[0].nodes.filter((n) => n.table === 'CUST')).toEqual([
+      { table: 'CUST', x: 10, y: 20 },
+      { table: 'CUST', area: 'account', x: 400, y: again.get('CUST@account')!.y },
+      { table: 'CUST', area: 'reporting', x: 900, y: 30 },
+    ]);
+    const files = serializeModel({ ...model, diagrams: saved });
+    expect(files['diagrams/_areas.yaml']).toContain('  - table: CUST\n    area: account\n');
+  });
+
+  it('keeps shortcuts in step with the areas of the table and of the model', async () => {
+    const { releaseFromAreaDiagram, renameDiagramArea, renameDiagramTable, AREAS_DIAGRAM } = await import('./diagram.ts');
+    const nodes = [
+      { table: 'CUST', x: 1, y: 1 },
+      { table: 'CUST', area: 'account', x: 2, y: 2 },
+      { table: 'CUST', area: 'reporting', x: 3, y: 3 },
+      { table: 'ACC', x: 4, y: 4 },
+    ];
+    const diagrams = [{ id: AREAS_DIAGRAM, nodes }];
+    const left = (after: typeof cust) => releaseFromAreaDiagram(diagrams, cust, after, model)[0].nodes.map((n) => `${n.table}${n.area ? `@${n.area}` : ''}`);
+    // Leaving an area removes its shortcut only.
+    expect(left({ ...cust, areas: ['customer', 'account'] })).toEqual(['CUST', 'CUST@account', 'ACC']);
+    // A new main area: the main box is placed anew and the shortcut in that area is gone.
+    expect(left({ ...cust, areas: ['account', 'customer', 'reporting'] })).toEqual(['CUST@reporting', 'ACC']);
+    expect(releaseFromAreaDiagram(diagrams, cust, { ...cust, name: 'Client' }, model)).toBe(diagrams);
+
+    expect(renameDiagramArea(diagrams, 'account', 'accounts')[0].nodes[1]).toEqual({ table: 'CUST', area: 'accounts', x: 2, y: 2 });
+    expect(renameDiagramArea(diagrams, 'account', undefined)[0].nodes).toHaveLength(3);
+    expect(renameDiagramArea(diagrams, 'nope', 'x')[0]).toBe(diagrams[0]);
+    // Renaming the table keeps the shortcuts.
+    expect(renameDiagramTable(diagrams, 'CUST', 'CLNT')[0].nodes[1]).toEqual({ table: 'CLNT', area: 'account', x: 2, y: 2 });
+  });
+});

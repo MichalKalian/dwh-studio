@@ -9,12 +9,16 @@ import {
   boxHeight,
   diagramTables,
   foreignKeyColumns,
+  groupBoxes,
   groupFrame,
+  keyIn,
   layoutByAreas,
   layoutDiagram,
   mainArea,
+  nodeKey,
   visibleColumns,
   type BoxDisplay,
+  type DiagramBox,
   type ColumnDisplay,
 } from '../core/diagram.ts';
 import { modelLayers, tableLayer } from '../core/layers.ts';
@@ -39,8 +43,8 @@ interface Props {
 
 type Drag =
   | { kind: 'pan'; startX: number; startY: number; view: View }
-  | { kind: 'node'; code: string; startX: number; startY: number; node: DiagramNode; moved: boolean }
-  | { kind: 'group'; codes: string[]; startX: number; startY: number; moved: boolean };
+  | { kind: 'node'; startX: number; startY: number; node: DiagramNode; moved: boolean }
+  | { kind: 'group'; keys: string[]; startX: number; startY: number; moved: boolean };
 
 export function DiagramView({ model, store, onOpenTable }: Props) {
   const [diagramId, setDiagramId] = useState<string>(ALL_DIAGRAM);
@@ -54,8 +58,11 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
   const [selected, setSelected] = useState<string>();
   const [dragPos, setDragPos] = useState<DiagramNode>();
   /** A whole area being dragged by its title: its tables and the offset so far. */
-  const [groupDrag, setGroupDrag] = useState<{ codes: string[]; dx: number; dy: number }>();
+  const [groupDrag, setGroupDrag] = useState<{ keys: string[]; dx: number; dy: number }>();
   const byAreas = diagramId === AREAS_DIAGRAM;
+  const [everyArea, setEveryArea] = useFlag('diagramEveryArea');
+  /** In the diagram by areas: draw a table in each of its areas (as a shortcut outside its main one). */
+  const shortcuts = byAreas && everyArea;
   const drag = useRef<Drag>(undefined);
   const container = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -65,17 +72,27 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
     return layer ? { ...all, tables: all.tables.filter((t) => tableLayer(t, model).code === layer) } : all;
   }, [model, diagramId, includeRelated, layer]);
   const stored = model.diagrams.find((d) => d.id === diagramId)?.nodes;
+  const groups = useMemo(() => (byAreas ? areaGroups(model, tables, shortcuts) : []), [byAreas, model, tables, shortcuts]);
+  /** What is drawn: one box per table, plus its shortcuts in the diagram by areas. */
+  const boxes = useMemo<DiagramBox[]>(() => (byAreas ? groupBoxes(groups) : tables.map((table) => ({ key: table.code, table }))), [byAreas, groups, tables]);
   const positions = useMemo(() => {
-    const p = byAreas ? layoutByAreas(model, tables, stored, display) : layoutDiagram(model, tables, stored, display);
-    if (dragPos) p.set(dragPos.table, dragPos);
-    for (const code of groupDrag?.codes ?? []) {
-      const n = p.get(code);
-      if (n) p.set(code, { table: code, x: n.x + groupDrag!.dx, y: n.y + groupDrag!.dy });
+    const p = byAreas ? layoutByAreas(model, tables, stored, display, shortcuts) : layoutDiagram(model, tables, stored, display);
+    if (dragPos) p.set(nodeKey(dragPos), dragPos);
+    for (const key of groupDrag?.keys ?? []) {
+      const n = p.get(key);
+      if (n) p.set(key, { ...n, x: n.x + groupDrag!.dx, y: n.y + groupDrag!.dy });
     }
     return p;
-  }, [model, tables, stored, display, dragPos, groupDrag, byAreas]);
-  const groups = useMemo(() => (byAreas ? areaGroups(model, tables) : []), [byAreas, model, tables]);
-  const byCode = useMemo(() => new Map(tables.map((t) => [t.code, t])), [tables]);
+  }, [model, tables, stored, display, dragPos, groupDrag, byAreas, shortcuts]);
+  /**
+   * The box a relation from `child` to the table `code` leads to: the one in the same area if there
+   * is one, otherwise the table's main box. A shortcut only shows relations inside its own area.
+   */
+  const parentBox = useMemo(() => {
+    const main = new Map(boxes.filter((b) => !b.area).map((b) => [b.table.code, b]));
+    const inGroup = new Map(boxes.filter((b) => b.group !== undefined).map((b) => [`${b.group}|${b.table.code}`, b]));
+    return (child: DiagramBox, code: string) => inGroup.get(`${child.group}|${code}`) ?? (child.area ? undefined : main.get(code));
+  }, [boxes]);
 
   const fit = useCallback(() => {
     const el = container.current;
@@ -84,18 +101,18 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
     let minY = Infinity;
     let maxX = -Infinity;
     let maxY = -Infinity;
-    for (const t of tables) {
-      const p = positions.get(t.code);
+    for (const b of boxes) {
+      const p = positions.get(b.key);
       if (!p) continue;
       minX = Math.min(minX, p.x);
       minY = Math.min(minY, p.y);
       maxX = Math.max(maxX, p.x + BOX_WIDTH);
-      maxY = Math.max(maxY, p.y + boxHeight(t, display));
+      maxY = Math.max(maxY, p.y + boxHeight(b.table, display));
     }
     const pad = 40;
     const k = Math.max(0.2, Math.min(1.2, (el.clientWidth - pad * 2) / (maxX - minX), (el.clientHeight - pad * 2) / (maxY - minY)));
     setView({ k, x: pad - minX * k + (el.clientWidth - pad * 2 - (maxX - minX) * k) / 2, y: pad - minY * k });
-  }, [positions, tables, display]);
+  }, [positions, boxes, display]);
 
   // Track the canvas size; fitting before the canvas is laid out gives a wrong zoom.
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -108,7 +125,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
   }, []);
 
   // Fit the diagram when it is first shown and when switching diagrams or column display.
-  const fitKey = `${diagramId}|${columnDisplay}|${hideStandard}|${includeRelated}|${layer}|${model.manifest.layerScheme}`;
+  const fitKey = `${diagramId}|${columnDisplay}|${hideStandard}|${includeRelated}|${layer}|${model.manifest.layerScheme}|${shortcuts}`;
   const lastFit = useRef('');
   useEffect(() => {
     if (size.w > 0 && size.h > 0 && lastFit.current !== fitKey) {
@@ -118,20 +135,20 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
   }, [fitKey, fit, size]);
 
   /** Stored positions of tables the layer filter hides; saving the diagram must not lose them. */
-  const hiddenNodes = () => (stored ?? []).filter((n) => !tables.some((t) => t.code === n.table));
+  const hiddenNodes = () => (stored ?? []).filter((n) => !boxes.some((b) => b.key === nodeKey(n)));
 
   const persist = (override?: DiagramNode) => {
-    const nodes = tables.map((t) => (override && override.table === t.code ? override : positions.get(t.code)!)).filter(Boolean);
+    const nodes = boxes.map((b) => (override && nodeKey(override) === b.key ? override : positions.get(b.key)!)).filter(Boolean);
     store.actions.setDiagramNodes(diagramId, [...nodes, ...hiddenNodes()]);
   };
 
-  const onPointerDown = (e: RPointerEvent, code?: string) => {
+  const onPointerDown = (e: RPointerEvent, key?: string) => {
     if (e.button !== 0) return;
     e.stopPropagation();
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
-    if (code) {
-      setSelected(code);
-      drag.current = { kind: 'node', code, startX: e.clientX, startY: e.clientY, node: positions.get(code)!, moved: false };
+    if (key) {
+      setSelected(key);
+      drag.current = { kind: 'node', startX: e.clientX, startY: e.clientY, node: positions.get(key)!, moved: false };
     } else {
       setSelected(undefined);
       drag.current = { kind: 'pan', startX: e.clientX, startY: e.clientY, view };
@@ -139,12 +156,12 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
   };
 
   /** Dragging an area by its title moves all its tables. */
-  const onGroupPointerDown = (e: RPointerEvent, codes: string[]) => {
+  const onGroupPointerDown = (e: RPointerEvent, keys: string[]) => {
     if (e.button !== 0) return;
     e.stopPropagation();
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
     setSelected(undefined);
-    drag.current = { kind: 'group', codes, startX: e.clientX, startY: e.clientY, moved: false };
+    drag.current = { kind: 'group', keys, startX: e.clientX, startY: e.clientY, moved: false };
   };
 
   const onPointerMove = (e: RPointerEvent) => {
@@ -156,10 +173,10 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
       setView({ ...d.view, x: d.view.x + dx, y: d.view.y + dy });
     } else if (d.kind === 'group') {
       if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true;
-      setGroupDrag({ codes: d.codes, dx: dx / view.k, dy: dy / view.k });
+      setGroupDrag({ keys: d.keys, dx: dx / view.k, dy: dy / view.k });
     } else {
       if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true;
-      setDragPos({ table: d.code, x: d.node.x + dx / view.k, y: d.node.y + dy / view.k });
+      setDragPos({ ...d.node, x: d.node.x + dx / view.k, y: d.node.y + dy / view.k });
     }
   };
 
@@ -191,7 +208,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
 
   const autoLayout = () => {
     if (stored?.length && !confirm('Zahodit ruční rozmístění zobrazených tabulek a rozložit je automaticky?')) return;
-    const fresh = byAreas ? layoutByAreas(model, tables, [], display) : layoutDiagram(model, tables, [], display);
+    const fresh = byAreas ? layoutByAreas(model, tables, [], display, shortcuts) : layoutDiagram(model, tables, [], display);
     store.actions.setDiagramNodes(diagramId, [...fresh.values(), ...hiddenNodes()]);
     lastFit.current = '';
   };
@@ -216,10 +233,10 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
     clone.querySelector('rect')?.remove(); // the dotted canvas background
     let maxX = 0;
     let maxY = 0;
-    for (const t of tables) {
-      const p = positions.get(t.code)!;
+    for (const b of boxes) {
+      const p = positions.get(b.key)!;
       maxX = Math.max(maxX, p.x + BOX_WIDTH + 40);
-      maxY = Math.max(maxY, p.y + boxHeight(t, display) + 40);
+      maxY = Math.max(maxY, p.y + boxHeight(b.table, display) + 40);
     }
     clone.setAttribute('viewBox', `-40 -40 ${maxX + 40} ${maxY + 40}`);
     clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
@@ -264,6 +281,12 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
           <label className="check" title="Skryje sloupce dané typem tabulky (auditní sloupce); klíče zůstanou">
             <input type="checkbox" checked={hideStandard} onChange={(e) => setHideStandard(e.target.checked)} />
             skrýt standardní sloupce
+          </label>
+        )}
+        {byAreas && (
+          <label className="check" title="Tabulka ve více oblastech se zakreslí v každé z nich; mimo svou hlavní oblast jako zástupce (čárkovaný rámeček).">
+            <input type="checkbox" checked={everyArea} onChange={(e) => setEveryArea(e.target.checked)} />
+            tabulku v každé její oblasti
           </label>
         )}
         {diagramId !== ALL_DIAGRAM && !byAreas && (
@@ -320,7 +343,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
                     rx={12}
                     className="d-area-title"
                     style={{ cursor: 'move' }}
-                    onPointerDown={(e) => onGroupPointerDown(e, g.tables.map((t) => t.code))}
+                    onPointerDown={(e) => onGroupPointerDown(e, g.tables.map((t) => keyIn(g, t)))}
                   >
                     <title>{[g.area?.name ?? 'Bez oblasti', g.area?.description, 'Tažením za název přesunete celou oblast'].filter(Boolean).join('\n')}</title>
                   </rect>
@@ -334,60 +357,60 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
               );
             })}
             {/* Historization links */}
-            {tables
-              .filter((t) => t.historizes && byCode.has(t.historizes))
-              .map((t) => {
-                const a = positions.get(t.historizes!)!;
-                const b = positions.get(t.code)!;
-                const p = connector(a, byCode.get(t.historizes!)!, HEADER_HEIGHT / 2, b, t, HEADER_HEIGHT / 2);
+            {boxes.map((box) => {
+              const t = box.table;
+              const source = t.historizes ? parentBox(box, t.historizes) : undefined;
+              if (!source) return null;
+              const p = connector(positions.get(source.key)!, source.table, HEADER_HEIGHT / 2, positions.get(box.key)!, t, HEADER_HEIGHT / 2);
+              return (
+                <g key={`h-${box.key}`}>
+                  <path d={p.d} fill="none" stroke="#7c3aed" strokeWidth={1.5} strokeDasharray="6 4" />
+                  <text x={p.mx} y={p.my - 6} fontSize={11} fill="#7c3aed" textAnchor="middle">
+                    historie
+                  </text>
+                </g>
+              );
+            })}
+            {/* Relations: child (N) → parent (1) */}
+            {boxes.flatMap((box) => {
+              const child = box.table;
+              return child.relations.map((r, i) => {
+                const target = child.historizes === r.to ? undefined : parentBox(box, r.to);
+                if (!target) return null;
+                const parent = target.table;
+                const fromCol = r.columns[0]?.from;
+                const toCol = r.columns[0]?.to;
+                const p = connector(positions.get(box.key)!, child, rowY(child, fromCol, display), positions.get(target.key)!, parent, rowY(parent, toCol, display));
+                const active = selected === box.key || selected === target.key;
+                const cls = active ? 'd-rel active' : 'd-rel';
                 return (
-                  <g key={`h-${t.code}`}>
-                    <path d={p.d} fill="none" stroke="#7c3aed" strokeWidth={1.5} strokeDasharray="6 4" />
-                    <text x={p.mx} y={p.my - 6} fontSize={11} fill="#7c3aed" textAnchor="middle">
-                      historie
-                    </text>
+                  <g key={`r-${box.key}-${i}`}>
+                    <title>{`${r.name ?? ''} ${child.code} → ${parent.code} (${r.cardinality})\n${r.columns.map((c) => `${c.from} → ${c.to}`).join('\n')}`}</title>
+                    <path d={p.d} fill="none" className={cls} strokeWidth={active ? 2 : 1.3} />
+                    {endMarker(p.x1, p.y1, p.d1, r.cardinality === '1:1' ? 'one' : 'many', cls)}
+                    {endMarker(p.x2, p.y2, p.d2, 'one', cls)}
                   </g>
                 );
-              })}
-            {/* Relations: child (N) → parent (1) */}
-            {tables.flatMap((child) =>
-              child.relations
-                .filter((r) => byCode.has(r.to) && !(child.historizes === r.to))
-                .map((r, i) => {
-                  const parent = byCode.get(r.to)!;
-                  const cp = positions.get(child.code)!;
-                  const pp = positions.get(parent.code)!;
-                  const fromCol = r.columns[0]?.from;
-                  const toCol = r.columns[0]?.to;
-                  const p = connector(cp, child, rowY(child, fromCol, display), pp, parent, rowY(parent, toCol, display));
-                  const active = selected === child.code || selected === parent.code;
-                  const cls = active ? 'd-rel active' : 'd-rel';
-                  return (
-                    <g key={`r-${child.code}-${i}`}>
-                      <title>{`${r.name ?? ''} ${child.code} → ${parent.code} (${r.cardinality})\n${r.columns.map((c) => `${c.from} → ${c.to}`).join('\n')}`}</title>
-                      <path d={p.d} fill="none" className={cls} strokeWidth={active ? 2 : 1.3} />
-                      {endMarker(p.x1, p.y1, p.d1, r.cardinality === '1:1' ? 'one' : 'many', cls)}
-                      {endMarker(p.x2, p.y2, p.d2, 'one', cls)}
-                    </g>
-                  );
-                }),
-            )}
+              });
+            })}
             {/* Tables */}
-            {tables.map((t) => {
-              const p = positions.get(t.code)!;
+            {boxes.map((box) => {
+              const t = box.table;
+              const p = positions.get(box.key)!;
               return (
                 <TableBox
-                  key={t.code}
+                  key={box.key}
                   table={t}
                   x={p.x}
                   y={p.y}
                   color={colorOf(t)}
                   layer={tableLayer(t, model).code}
                   display={display}
-                  external={external.has(t.code)}
-                  otherAreas={byAreas ? otherAreas(t, model) : undefined}
-                  selected={selected === t.code}
-                  onPointerDown={(e) => onPointerDown(e, t.code)}
+                  external={external.has(t.code) || !!box.area}
+                  note={box.area ? `Zástupce; hlavní oblast: ${mainArea(t, model)?.name ?? ''}` : external.has(t.code) ? 'Tabulka z jiné oblasti' : undefined}
+                  otherAreas={byAreas && !shortcuts ? otherAreas(t, model) : undefined}
+                  selected={selected === box.key}
+                  onPointerDown={(e) => onPointerDown(e, box.key)}
                   onOpen={() => onOpenTable(t.uid)}
                 />
               );
@@ -484,6 +507,8 @@ function TableBox(props: {
   layer: string;
   display: BoxDisplay;
   external: boolean;
+  /** Why the box is drawn as external (shown in its tooltip). */
+  note?: string;
   /** Areas the table also belongs to besides the one it is drawn in (diagram by areas). */
   otherAreas?: Area[];
   selected: boolean;
@@ -503,7 +528,7 @@ function TableBox(props: {
       style={{ cursor: 'move' }}
       opacity={external ? 0.75 : 1}
     >
-      <title>{[`${t.name} (${t.code})`, t.descriptionEn, t.descriptionCz, external ? 'Tabulka z jiné oblasti' : ''].filter(Boolean).join('\n')}</title>
+      <title>{[`${t.name} (${t.code})`, t.descriptionEn, t.descriptionCz, props.note].filter(Boolean).join('\n')}</title>
       <rect
         width={BOX_WIDTH}
         height={h}

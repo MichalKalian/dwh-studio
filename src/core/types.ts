@@ -4,7 +4,7 @@
  */
 
 /** Current version of the on-disk model format. Bump when the YAML layout changes and add a migration. */
-export const MODEL_FORMAT_VERSION = 6;
+export const MODEL_FORMAT_VERSION = 7;
 
 export type SqlDialect = 'oracle' | 'mssql' | 'databricks' | 'snowflake' | 'postgres' | 'duckdb';
 
@@ -205,6 +205,8 @@ export interface Table {
 export interface DiagramNode {
   /** Table code. */
   table: string;
+  /** Only in the diagram by areas, for a shortcut: id of the area the table is drawn in besides its main one. */
+  area?: string;
   x: number;
   y: number;
 }

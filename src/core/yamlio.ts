@@ -145,6 +145,7 @@ export function migrateManifest(raw: Partial<ModelManifest>): ModelManifest {
   // v1 → v2: the mappings/ directory was added; nothing to convert.
   // v2 → v3: roles of standard columns were added to the standards, see migrateStandards.
   // v3 → v4: the testdata/ directory was added; nothing to convert.
+  // v6 → v7: diagram nodes may carry `area` (shortcuts of a table in its other areas); nothing to convert.
   // v5 → v6: a layer is a database schema; table types lost their own `schema` (migrateStandards).
   // v4 → v5: descriptions in EN/CZ (normalizeTable, migrateStandards), layer schemes, mapping naming
   // (loadModel), checks. The manifest only gets defaults for the new settings.

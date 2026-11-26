@@ -103,7 +103,9 @@ export function layoutDiagram(model: Model, tables: Table[], stored: DiagramNode
 
 /** Replaces the stored nodes of one diagram. */
 export function setDiagramNodes(diagrams: Diagram[], id: string, nodes: DiagramNode[]): Diagram[] {
-  const rounded = nodes.map((n) => ({ table: n.table, x: Math.round(n.x), y: Math.round(n.y) })).sort((a, b) => a.table.localeCompare(b.table));
+  const rounded = nodes
+    .map((n) => ({ table: n.table, ...(n.area ? { area: n.area } : {}), x: Math.round(n.x), y: Math.round(n.y) }))
+    .sort((a, b) => a.table.localeCompare(b.table) || (a.area ?? '').localeCompare(b.area ?? ''));
   const exists = diagrams.some((d) => d.id === id);
   return exists ? diagrams.map((d) => (d.id === id ? { ...d, nodes: rounded } : d)) : [...diagrams, { id, nodes: rounded }];
 }
@@ -133,6 +135,37 @@ export interface AreaGroup {
   id: string;
   area?: Area;
   tables: Table[];
+  /** Codes of the tables that are here only as shortcuts (this is not their main area). */
+  shortcuts?: Set<string>;
+}
+
+/**
+ * Identity of a box in a diagram. A table is normally drawn once and its code is the key; in the
+ * diagram by areas it may also be drawn as a shortcut in another area, which adds the area id.
+ */
+export function boxKey(table: string, area?: string): string {
+  return area ? `${table}@${area}` : table;
+}
+
+export const nodeKey = (node: DiagramNode) => boxKey(node.table, node.area);
+
+/** Key of a table's box inside the given group. */
+export function keyIn(group: AreaGroup, table: Table): string {
+  return boxKey(table.code, group.shortcuts?.has(table.code) ? group.id : undefined);
+}
+
+/** A table as drawn in a diagram; `area` is set for a shortcut. */
+export interface DiagramBox {
+  key: string;
+  table: Table;
+  /** Id of the area group the box is drawn in (diagram by areas). */
+  group?: string;
+  area?: string;
+}
+
+/** All boxes of a diagram by areas, group by group. */
+export function groupBoxes(groups: AreaGroup[]): DiagramBox[] {
+  return groups.flatMap((g) => g.tables.map((table) => ({ key: keyIn(g, table), table, group: g.id, area: g.shortcuts?.has(table.code) ? g.id : undefined })));
 }
 
 /** The area a table is drawn in: the first of its areas that exists (the "main" area). */
@@ -149,17 +182,44 @@ export function mainArea(table: Table, model: Pick<Model, 'areas'>): Area | unde
  * placed anew among the tables of its new area instead of stretching that area's frame.
  */
 export function releaseFromAreaDiagram(diagrams: Diagram[], before: Table, after: Table, model: Pick<Model, 'areas'>): Diagram[] {
-  if (mainArea(before, model)?.id === mainArea(after, model)?.id) return diagrams;
-  return diagrams.map((d) => (d.id === AREAS_DIAGRAM && d.nodes.some((n) => n.table === after.code) ? { ...d, nodes: d.nodes.filter((n) => n.table !== after.code) } : d));
+  const main = mainArea(after, model)?.id;
+  const mainChanged = mainArea(before, model)?.id !== main;
+  // The main box stays while the main area does; a shortcut stays while the table is in that (non-main) area.
+  const keep = (n: DiagramNode) => n.table !== after.code || (n.area ? after.areas.includes(n.area) && n.area !== main : !mainChanged);
+  const next = diagrams.map((d) => (d.id === AREAS_DIAGRAM && !d.nodes.every(keep) ? { ...d, nodes: d.nodes.filter(keep) } : d));
+  return next.some((d, i) => d !== diagrams[i]) ? next : diagrams;
 }
 
-/** Tables grouped by their main area, in the order of the model's areas; tables without an area come last. */
-export function areaGroups(model: Pick<Model, 'areas'>, tables: Table[]): AreaGroup[] {
-  const groups: AreaGroup[] = model.areas.map((area) => ({ id: area.id, area, tables: [] }));
+/** Keeps shortcuts in the diagram by areas in sync with a renamed (or deleted, when `to` is undefined) area. */
+export function renameDiagramArea(diagrams: Diagram[], from: string, to: string | undefined): Diagram[] {
+  return diagrams.map((d) => {
+    if (!d.nodes.some((n) => n.area === from)) return d;
+    return { ...d, nodes: to === undefined ? d.nodes.filter((n) => n.area !== from) : d.nodes.map((n) => (n.area === from ? { ...n, area: to } : n)) };
+  });
+}
+
+/**
+ * Tables grouped by their main area, in the order of the model's areas; tables without an area come last.
+ * With `everyArea` a table is also put, as a shortcut, into every other area it belongs to.
+ */
+export function areaGroups(model: Pick<Model, 'areas'>, tables: Table[], everyArea = false): AreaGroup[] {
+  const groups: AreaGroup[] = model.areas.map((area) => ({ id: area.id, area, tables: [], shortcuts: new Set<string>() }));
   const none: AreaGroup = { id: '', tables: [] };
   for (const t of tables) {
     const area = mainArea(t, model);
     (area ? groups.find((g) => g.id === area.id)! : none).tables.push(t);
+  }
+  if (everyArea) {
+    // Shortcuts come after the area's own tables.
+    for (const t of tables) {
+      const main = mainArea(t, model)?.id;
+      for (const g of groups) {
+        if (g.id !== main && t.areas.includes(g.id) && !g.shortcuts!.has(t.code)) {
+          g.tables.push(t);
+          g.shortcuts!.add(t.code);
+        }
+      }
+    }
   }
   return [...groups, none].filter((g) => g.tables.length > 0);
 }
@@ -178,7 +238,7 @@ export function groupFrame(group: AreaGroup, positions: Map<string, DiagramNode>
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (const t of group.tables) {
-    const p = positions.get(t.code);
+    const p = positions.get(keyIn(group, t));
     if (!p) continue;
     minX = Math.min(minX, p.x);
     minY = Math.min(minY, p.y);
@@ -190,53 +250,69 @@ export function groupFrame(group: AreaGroup, positions: Map<string, DiagramNode>
 }
 
 /**
- * Positions for the diagram by areas. Every area is a block of its tables (inside laid out by layer),
- * blocks stand next to each other in rows. Stored positions win; a table without one goes under
- * the tables of its area, a whole new area to the right of everything.
+ * Positions for the diagram by areas, keyed by box (see `boxKey`). Every area is a block of its
+ * tables (inside laid out by layer), blocks stand next to each other in rows. Stored positions win;
+ * a box without one goes under the boxes of its area, a whole new area to the right of everything.
+ * With `everyArea` tables are also drawn as shortcuts in their other areas.
  */
-export function layoutByAreas(model: Model, tables: Table[], stored: DiagramNode[] | undefined, display: ColumnDisplay | BoxDisplay): Map<string, DiagramNode> {
-  const groups = areaGroups(model, tables);
+export function layoutByAreas(
+  model: Model,
+  tables: Table[],
+  stored: DiagramNode[] | undefined,
+  display: ColumnDisplay | BoxDisplay,
+  everyArea = false,
+): Map<string, DiagramNode> {
+  const groups = areaGroups(model, tables, everyArea);
+  const node = (g: AreaGroup, t: Table, x: number, y: number): DiagramNode =>
+    g.shortcuts?.has(t.code) ? { table: t.code, area: g.id, x, y } : { table: t.code, x, y };
+
   // Fresh layout of everything: each group by layer, groups packed into rows.
   const fresh = new Map<string, DiagramNode>();
   let x = 0;
   let y = 0;
   let rowHeight = 0;
   for (const g of groups) {
+    // Inside one group a table occurs once, so the layout by table code can be reused.
     const inner = layoutDiagram(model, g.tables, [], display);
-    const frame = groupFrame(g, inner, display)!;
+    const frame = groupFrame({ ...g, shortcuts: undefined }, inner, display)!;
     if (x > 0 && x + frame.width > ROW_WIDTH) {
       x = 0;
       y += rowHeight + GROUP_GAP;
       rowHeight = 0;
     }
-    for (const n of inner.values()) fresh.set(n.table, { table: n.table, x: n.x - frame.x + x, y: n.y - frame.y + y });
+    for (const t of g.tables) {
+      const n = inner.get(t.code)!;
+      fresh.set(keyIn(g, t), node(g, t, n.x - frame.x + x, n.y - frame.y + y));
+    }
     x += frame.width + GROUP_GAP;
     rowHeight = Math.max(rowHeight, frame.height);
   }
 
   const result = new Map<string, DiagramNode>();
   for (const n of stored ?? []) {
-    if (tables.some((t) => t.code === n.table)) result.set(n.table, n);
+    if (fresh.has(nodeKey(n))) result.set(nodeKey(n), n);
   }
   if (result.size === 0) return fresh;
 
   let right = -Infinity;
   let top = Infinity;
-  for (const t of tables) {
-    const p = result.get(t.code);
-    if (!p) continue;
-    right = Math.max(right, p.x + BOX_WIDTH);
-    top = Math.min(top, p.y);
+  for (const g of groups) {
+    for (const t of g.tables) {
+      const p = result.get(keyIn(g, t));
+      if (!p) continue;
+      right = Math.max(right, p.x + BOX_WIDTH);
+      top = Math.min(top, p.y);
+    }
   }
   for (const g of groups) {
-    const missing = g.tables.filter((t) => !result.has(t.code));
+    const missing = g.tables.filter((t) => !result.has(keyIn(g, t)));
     if (missing.length === 0) continue;
     const frame = groupFrame(g, result, display);
     if (frame) {
-      // Under the tables the area already has.
+      // Under the boxes the area already has.
       let below = frame.y + frame.height - FRAME_PADDING + GAP_Y;
       for (const t of missing) {
-        result.set(t.code, { table: t.code, x: frame.x + FRAME_PADDING, y: below });
+        result.set(keyIn(g, t), node(g, t, frame.x + FRAME_PADDING, below));
         below += boxHeight(t, display) + GAP_Y;
       }
     } else {
@@ -245,8 +321,8 @@ export function layoutByAreas(model: Model, tables: Table[], stored: DiagramNode
       const dx = right + GROUP_GAP + FRAME_PADDING - (block.x + FRAME_PADDING);
       const dy = top - (block.y + FRAME_PADDING + FRAME_TITLE);
       for (const t of missing) {
-        const p = fresh.get(t.code)!;
-        result.set(t.code, { table: t.code, x: p.x + dx, y: p.y + dy });
+        const p = fresh.get(keyIn(g, t))!;
+        result.set(keyIn(g, t), node(g, t, p.x + dx, p.y + dy));
       }
       right += GROUP_GAP + block.width;
     }

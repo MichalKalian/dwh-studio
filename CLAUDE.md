@@ -26,7 +26,10 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   (446 pojmů, unikátní EN i zkratky, hlídá test).
 - **Oblasti:** tabulka může patřit do více oblastí. Diagram existuje pro celý model (`all`), pro celý model
   seskupený podle oblastí (`_areas`, rámce oblastí, `layoutByAreas` v `diagram.ts`) a pro každou oblast.
-  V diagramu podle oblastí je tabulka zakreslená jednou, ve své hlavní oblasti (první v `areas`, `mainArea`).
+  V diagramu podle oblastí je tabulka zakreslená ve své hlavní oblasti (první v `areas`, `mainArea`) a s volbou
+  „tabulku v každé její oblasti“ (předvolba prohlížeče) i jako zástupce v ostatních. Diagram proto pracuje
+  s boxy (`DiagramBox`, klíč `boxKey` = kód tabulky, u zástupce `KÓD@oblast`), ne přímo s tabulkami; uzel
+  zástupce má v YAML navíc `area`.
 - **Vrstvy = schémata v databázi (fyzický model), oblasti = jen logické celky** (upřesnění od Michala).
   Typ tabulky má svou vrstvu (`layer`: STG, REF, CORE, HIST, MART) a žádné vlastní schéma. Členění vrstev
   (`layer_schemes` ve standardech, aktivní v `layer_scheme` manifestu) tyto vrstvy řadí do schémat
@@ -119,6 +122,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.7 – vrstva je schéma v databázi (členění vrstev určuje schémata v DDL a plnění)
    ✅ 0.8 – editace členění vrstev v aplikaci (záložka Standardy)
    ✅ 0.9 – diagram celého modelu seskupený podle oblastí s rámci oblastí
+   ✅ 0.10 – volba zakreslit tabulku v každé její oblasti (zástupci)
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: import glosáře z CSV/Excelu, editace typů tabulek v UI (členění vrstev už editovat jde), napojení

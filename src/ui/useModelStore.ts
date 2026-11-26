@@ -3,7 +3,7 @@ import { createContext as createModelContext, renameKeyReferences, generateHisto
 import type { Area, DiagramNode, GlossaryTerm, LayerScheme, Mapping, Model, ModelManifest, Table } from '../core/types.ts';
 import { followSchemaChanges, followTableChanges, renameMappings } from '../core/mappings.ts';
 import { followTestData, setTestData } from '../core/testdata.ts';
-import { releaseFromAreaDiagram, renameDiagramTable, setDiagramNodes } from '../core/diagram.ts';
+import { releaseFromAreaDiagram, renameDiagramArea, renameDiagramTable, setDiagramNodes } from '../core/diagram.ts';
 import { changedFiles, loadModel, saveModel, type FileMap, type ModelStorage } from '../core/yamlio.ts';
 import { validateModel } from '../core/validate.ts';
 
@@ -249,7 +249,8 @@ export function useModelStore() {
             oldId && oldId !== area.id
               ? m.tables.map((t) => (t.areas.includes(oldId) ? { ...t, areas: t.areas.map((a) => (a === oldId ? area.id : a)) } : t))
               : m.tables;
-          return { ...m, areas: areas.sort((a, b) => a.name.localeCompare(b.name)), tables };
+          const diagrams = oldId && oldId !== area.id ? renameDiagramArea(m.diagrams, oldId, area.id) : m.diagrams;
+          return { ...m, areas: areas.sort((a, b) => a.name.localeCompare(b.name)), tables, diagrams };
         });
       },
 
@@ -257,6 +258,7 @@ export function useModelStore() {
         mutate((m) => ({
           ...m,
           areas: m.areas.filter((a) => a.id !== id),
+          diagrams: renameDiagramArea(m.diagrams, id, undefined),
           tables: m.tables.map((t) => (t.areas.includes(id) ? { ...t, areas: t.areas.filter((a) => a !== id) } : t)),
         }));
       },

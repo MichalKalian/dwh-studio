@@ -3,6 +3,13 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.10.0 – 2026-11-26
+
+- Diagram podle oblastí má volbu „tabulku v každé její oblasti“: tabulka ve více oblastech se zakreslí v každé z nich, mimo svou hlavní oblast jako zástupce (čárkovaný, průsvitný rámeček).
+- Vazby vedou na tabulku ve stejné oblasti, pokud tam je, jinak na její hlavní výskyt. Zástupce ukazuje jen vazby uvnitř své oblasti.
+- Zástupce má vlastní uložené umístění a lze ho přesouvat samostatně. Při odebrání tabulky z oblasti zmizí.
+- Formát modelu má verzi 7.
+
 ## 0.9.0 – 2026-11-26
 
 - Nový diagram „Celý model podle oblastí“: tabulky jsou seskupené podle oblasti a každá oblast je zakreslená jako barevný rámec s názvem a počtem tabulek.
