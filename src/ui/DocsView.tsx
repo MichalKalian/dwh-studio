@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ColumnDisplay } from '../core/diagram.ts';
 import { columnsCsv, modelDocHtml, scopeLabel, scopeModel, tablesCsv, type DocScope } from '../core/docs.ts';
 import { modelLayers, tableLayer } from '../core/layers.ts';
@@ -27,6 +27,16 @@ export function DocsView({ model }: { model: Model }) {
   const html = useMemo(() => modelDocHtml(model, { sql, glossary, draft, scope, diagramColumns, date }), [model, sql, glossary, draft, scope, diagramColumns, date]);
   const scoped = useMemo(() => scopeModel(model, scope), [model, scope]);
   const base = [fileName(model.manifest.name) || 'model', fileName(scopeLabel(model, scope))].filter(Boolean).join('-');
+
+  /** Address of the document last opened in a new window; released when replaced or when the view closes. */
+  const opened = useRef<string>(undefined);
+  useEffect(() => () => void (opened.current && URL.revokeObjectURL(opened.current)), []);
+  const openInWindow = () => {
+    if (opened.current) URL.revokeObjectURL(opened.current);
+    // A blob address works from a file:// page and needs no server; the window keeps the document as it was when opened.
+    opened.current = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+    if (!window.open(opened.current, '_blank')) alert('Prohlížeč nové okno zablokoval. Povolte pro tuto stránku vyskakovací okna, nebo dokumentaci stáhněte.');
+  };
 
   return (
     <div className="page wide docs">
@@ -80,6 +90,9 @@ export function DocsView({ model }: { model: Model }) {
       <div className="panel row">
         <button className="primary" onClick={() => downloadFile(`${base}-${draft ? 'navrh' : 'dokumentace'}.html`, html, 'text/html')}>
           Stáhnout HTML
+        </button>
+        <button onClick={openInWindow} title="Otevře dokumentaci na nové kartě prohlížeče, odkud ji lze číst, vytisknout nebo uložit jako PDF">
+          Otevřít v novém okně
         </button>
         <button onClick={() => downloadFile(`${base}-sloupce.csv`, columnsCsv(scoped), 'text/csv')} title="Jeden řádek na každý sloupec každé tabulky ve zvoleném rozsahu">
           Sloupce (CSV)

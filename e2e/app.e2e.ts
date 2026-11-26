@@ -302,6 +302,15 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(draft).toContain('<body class="draft">');
     expect(draft).toContain('<p class="scope">Vrstva CORE – Core</p>');
     expect(draft.split('<svg ').length - 1).toBe(1);
+    // The same document opens in a new window.
+    const [popup] = await Promise.all([
+      new Promise<import('puppeteer-core').Page>((resolve) => app.page.once('popup', (p) => resolve(p!))),
+      app.click('Otevřít v novém okně'),
+    ]);
+    await popup.waitForSelector('section.table');
+    expect(await popup.title()).toBe('Ukázkový model – banka – Vrstva CORE – Core – návrh modelu');
+    expect(await popup.$$eval('section.table', (s) => s.length)).toBe(6);
+    await popup.close();
 
     await app.click('Generované SQL');
     await app.click('Uložit SQL do složky modelu');

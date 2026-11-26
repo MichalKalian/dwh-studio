@@ -3,6 +3,10 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.23.1 – 2026-11-26
+
+- Dokumentaci lze otevřít v novém okně (Výstupy → Dokumentace → Otevřít v novém okně), bez stahování souboru. Otevře se s právě zvoleným rozsahem a volbami; odtud ji lze číst, vytisknout nebo uložit jako PDF.
+
 ## 0.23.0 – 2026-11-26
 
 - Střídmější barvy: typy tabulek a oblasti mají tlumenou paletu místo sytých barev, klidnější je i modrá ovládacích prvků a značky klíčů a historizace v diagramu.
