@@ -45,6 +45,17 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(await app.texts('.sidebar .layer')).toEqual(['STG Staging', 'REF Číselníky', 'CORE Core', 'HIST Historie', 'MART Datamart']);
     await app.click('Mappingy');
     expect((await app.page.$$('.table-item')).length).toBe(15);
+    // Checks: only what was found, the number next to the label; a row expands to exactly that many findings.
+    await app.click('Kontrola');
+    const found = (await app.texts('.finding-count')).map(Number);
+    const total = found.reduce((a, b) => a + b, 0);
+    expect(found.length).toBeGreaterThan(0);
+    expect(await app.texts('.level-filter')).toEqual(['0 Chyby', '0 Varování', `${total} Doporučení`]);
+    await app.page.click('.finding-toggle');
+    expect((await app.page.$$('.check-issues li')).length).toBe(found[0]);
+    await app.click('Podle tabulky');
+    expect((await app.texts('.finding-count')).map(Number).reduce((a, b) => a + b, 0)).toBe(total);
+    await app.click('Podle kontroly');
     // Other views of the diagram.
     await app.click('Diagram');
     await app.select('.diagram-toolbar select', '_areas');

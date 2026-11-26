@@ -3,6 +3,12 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.20.1 – 2026-11-26
+
+- Přehlednější Kontrola: nahoře jsou jen kontroly, které něco našly, seřazené od chyb po doporučení a podle počtu nálezů; počet je hned před názvem kontroly.
+- Nálezy lze přepnout na pohled podle tabulky nebo mappingu (co všechno je potřeba opravit na jednom objektu), filtrovat kliknutím na úroveň a rozbalit všechny najednou.
+- Kontrolu lze vypnout přímo u nálezu. Úplný seznam kontrol s vypínači je pod nálezy ve sbalené sekci „Všechny kontroly“.
+
 ## 0.20.0 – 2026-11-26
 
 - Úplnější DDL: popisy tabulek a sloupců se generují jako komentáře v databázi (`COMMENT ON`, v Databricks `ALTER COLUMN … COMMENT`, v MS SQL rozšířená vlastnost `MS_Description`). Jazyk popisů (anglicky, česky, negenerovat) se volí ve Výstupech → Generované SQL; kde popis ve zvoleném jazyce chybí, použije se druhý.

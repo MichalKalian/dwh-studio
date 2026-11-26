@@ -851,9 +851,93 @@ table.checks td.check-level {
   width: 1%;
   white-space: nowrap;
 }
+table.checks {
+  table-layout: fixed;
+}
+table.checks td.check-switch {
+  width: 36px;
+}
+table.checks td.check-level {
+  width: 100px;
+}
 table.checks td.check-count {
-  width: 80px;
-  text-align: right;
+  width: 70px;
+  text-align: center;
+}
+.findings-bar {
+  align-items: center;
+  gap: 8px;
+}
+.level-filter {
+  border-radius: 14px;
+  opacity: 0.5;
+}
+.level-filter.on {
+  opacity: 1;
+}
+.level-filter.on.err {
+  background: var(--err-soft);
+  color: var(--err);
+  border-color: var(--err);
+}
+.level-filter.on.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-color: var(--warn);
+}
+.level-filter.on.info {
+  background: var(--info-soft);
+  color: var(--info);
+  border-color: var(--info);
+}
+.findings {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  margin: 12px 0 20px;
+}
+.finding + .finding {
+  border-top: 1px solid var(--border);
+}
+.finding-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 12px 2px 4px;
+}
+button.finding-toggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  text-align: left;
+}
+.finding-arrow {
+  width: 12px;
+  color: var(--muted);
+}
+.badge.finding-count {
+  min-width: 34px;
+  margin-left: 0;
+  padding: 2px 8px;
+  font-size: 13px;
+  text-align: center;
+}
+.finding-label {
+  font-weight: 500;
+}
+.finding .check-issues {
+  margin: 0 0 10px 62px;
+  padding-left: 16px;
+}
+.finding .check-issues .badge {
+  margin-left: 0;
+}
+details.check-catalog > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin: 8px 0;
 }
 table.checks tr.off td {
   opacity: 0.55;
