@@ -287,6 +287,14 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect((await app.files('repo', 'generated/snowflake/ddl/')).length).toBe(27);
     expect((await app.files('repo', 'generated/snowflake/load/')).length).toBe(15);
     expect(await app.file('repo', 'generated/snowflake/ddl/PROD.sql')).toContain('PROD_CAT');
+    // Descriptions go to the database as comments; the table's own DDL section shows its foreign keys too.
+    expect(await app.file('repo', 'generated/snowflake/ddl/PROD.sql')).toContain('COMMENT ON TABLE CORE.PROD IS');
+    await app.click('Tabulky');
+    await app.openTable('CUST');
+    await app.click('DDL');
+    const ddl = (await app.texts('.sql-output .cm-line')).join('\n');
+    expect(ddl).toContain('COMMENT ON COLUMN CORE.CUST.CUST_KEY IS');
+    expect(ddl).toContain('ALTER TABLE CORE.CUST ADD CONSTRAINT CUST_REF_CNTRY_FK');
   });
 
   it('remembers the dark theme and exports the diagram in light colours', async () => {

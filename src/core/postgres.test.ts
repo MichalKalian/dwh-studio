@@ -70,9 +70,10 @@ describe('PostgreSQL', () => {
 
   it('accepts the DDL with identity keys, primary and foreign keys', async () => {
     await engine.run('DROP SCHEMA IF EXISTS STG, REF, CORE, HIST, MART CASCADE');
-    await engine.run(modelDdl(model, 'postgres', { schemas: true, foreignKeys: true }).sql);
+    await engine.run(modelDdl(model, 'postgres', { schemas: true, foreignKeys: true, comments: 'cz' }).sql);
     expect(await engine.rows("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema IN ('stg', 'ref', 'core', 'hist', 'mart')")).toEqual([['26']]);
     expect(await engine.rows("SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_type = 'FOREIGN KEY'")).toEqual([['17']]);
+    expect(await engine.rows("SELECT obj_description('core.cust'::regclass), col_description('core.cust'::regclass, 1)")).toEqual([['Zákazníci banky.', 'Surrogate klíč.']]);
     expect(await engine.rows("SELECT is_identity FROM information_schema.columns WHERE table_schema = 'core' AND table_name = 'cust' AND column_name = 'cust_key'")).toEqual([['YES']]);
   });
 

@@ -90,6 +90,8 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   potvrzení v dialogu s náhledem. Automaticky se přepisuje jen schéma při změně členění vrstev.
 - **Generované SQL** (`src/core/sqlgen.ts`): DDL z logických typů a plnicí SQL z mappingů. Rozdíly dialektů
   jsou v tabulce `SPECS` (typy, identity, MERGE vs. UPDATE+INSERT, IS DISTINCT FROM, hash, alias v UPDATE).
+  Popisy jdou do DDL jako komentáře jen na vyžádání (`DdlOptions.comments` = jazyk); test a kontrola SQL je negenerují.
+  Klíč generuje identity, sekvence vzniká jen v DuckDB.
   Význam standardních sloupců určuje `role` v šablonách ve `standards/table-types.yaml` (`columnRoles`
   v `tables.ts`), nikdy ne kód sloupce. Parametry běhu jsou zástupné symboly `{{BATCH_ID}}` a `{{LOAD_TS}}`;
   `withParams` je dosazuje i do Source SQL a výrazů sloupců a `scanSql` je při přepisu SQL nechává být.
@@ -196,6 +198,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.18 – spolehlivost: upozornění na změny na disku, ověření otisku DuckDB, žádné stahování rozšíření,
    testy v PostgreSQL a v prohlížeči
    ✅ 0.19 – stabilní ID tabulek a sloupců v YAML (formát 9)
+   ✅ 0.20 – popisy jako komentáře v DDL (`commentDdl`, `tableScript` v `sqlgen.ts`), celý skript tabulky v editoru
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

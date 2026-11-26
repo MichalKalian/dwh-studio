@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { generatedRoot, generatedSqlFiles, syncGeneratedSql } from '../core/outputs.ts';
-import { PARAM_PLACEHOLDERS, modelDdl, modelLoadSql } from '../core/sqlgen.ts';
+import { PARAM_PLACEHOLDERS, modelDdl, modelLoadSql, type CommentLanguage } from '../core/sqlgen.ts';
 import { SQL_DIALECTS, type Model, type SqlDialect } from '../core/types.ts';
 import type { ModelStorage } from '../core/yamlio.ts';
+import { usePref } from './prefs.ts';
 import { SqlOutput } from './SqlOutput.tsx';
 
 /** Generated SQL of the whole model: DDL of all tables and the load script of all mappings. */
@@ -10,6 +11,8 @@ export function SqlView({ model, storage }: { model: Model; storage?: ModelStora
   const [dialect, setDialect] = useState<SqlDialect>(model.manifest.sqlDialect);
   const [schemas, setSchemas] = useState(true);
   const [foreignKeys, setForeignKeys] = useState(false);
+  const [commentPref, setCommentPref] = usePref('ddlComments', 'en');
+  const comments = commentPref === 'none' ? undefined : (commentPref as CommentLanguage);
   const [batchId, setBatchId] = useState('');
   const [loadTs, setLoadTs] = useState('');
   const [saved, setSaved] = useState<string>();
@@ -20,13 +23,13 @@ export function SqlView({ model, storage }: { model: Model; storage?: ModelStora
     if (!storage) return;
     setSaving(true);
     setSaved(undefined);
-    syncGeneratedSql(storage, dialect, generatedSqlFiles(model, dialect, { schemas, foreignKeys }))
+    syncGeneratedSql(storage, dialect, generatedSqlFiles(model, dialect, { schemas, foreignKeys, comments }))
       .then((r) => setSaved(`Hotovo: ${r.written.length} souborů zapsáno, ${r.removed.length} odstraněno, ${r.unchanged} beze změny.`))
       .catch((e: unknown) => setSaved(`Uložení selhalo: ${e instanceof Error ? e.message : String(e)}`))
       .finally(() => setSaving(false));
   };
 
-  const ddl = useMemo(() => modelDdl(model, dialect, { schemas, foreignKeys }), [model, dialect, schemas, foreignKeys]);
+  const ddl = useMemo(() => modelDdl(model, dialect, { schemas, foreignKeys, comments }), [model, dialect, schemas, foreignKeys, comments]);
   const load = useMemo(
     () => modelLoadSql(model, { dialect, params: { batchId: batchId.trim() || undefined, loadTs: loadTs.trim() || undefined } }),
     [model, dialect, batchId, loadTs],
@@ -57,6 +60,14 @@ export function SqlView({ model, storage }: { model: Model; storage?: ModelStora
         </label>
         <label className="inline check" title="Cizí klíče z vazeb modelu. DWH je obvykle nevynucuje, plnění pak nezávisí na pořadí.">
           <input type="checkbox" checked={foreignKeys} onChange={(e) => setForeignKeys(e.target.checked)} /> Cizí klíče
+        </label>
+        <label className="inline" title="Popisy tabulek a sloupců se do databáze zapíšou jako komentáře. Kde popis ve zvoleném jazyce chybí, použije se druhý.">
+          Popisy
+          <select value={commentPref} onChange={(e) => setCommentPref(e.target.value)}>
+            <option value="en">anglicky</option>
+            <option value="cz">česky</option>
+            <option value="none">negenerovat</option>
+          </select>
         </label>
         <label className="inline" title="SQL výraz, který se dosadí za ID dávky. Prázdné = v SQL zůstane zástupný symbol.">
           ID dávky

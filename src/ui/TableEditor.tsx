@@ -12,7 +12,7 @@ import {
 } from '../core/tables.ts';
 import { mainArea } from '../core/diagram.ts';
 import { createMapping } from '../core/mappings.ts';
-import { qualifiedName, tableDdl } from '../core/sqlgen.ts';
+import { qualifiedName, tableScript, type CommentLanguage } from '../core/sqlgen.ts';
 import { WORK_STATUSES, type Cardinality, type Column, type Model, type Relation, type Table, type WorkStatus } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
 import { useFlag, usePref } from './prefs.ts';
@@ -46,7 +46,11 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
   const showDdl = section === 'ddl';
   const main = mainArea(table, model);
   const [hideStandard, setHideStandard] = useFlag('hideStandardColumns');
-  const ddl = useMemo(() => (showDdl ? tableDdl(table, model, model.manifest.sqlDialect) : undefined), [showDdl, table, model]);
+  const [commentPref] = usePref('ddlComments', 'en');
+  const ddl = useMemo(
+    () => (showDdl ? tableScript(table, model, model.manifest.sqlDialect, { foreignKeys: true, comments: commentPref === 'none' ? undefined : (commentPref as CommentLanguage) }) : undefined),
+    [showDdl, table, model, commentPref],
+  );
 
   const commit = (next: Table) => store.actions.updateTable(next);
   const header = (changes: { name?: string; type?: string; code?: string }) => commit(updateTableHeader(table, changes, ctx, source));
@@ -209,7 +213,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
         </button>
         {propsOpen && (
           <div className="props-grid">
-            <div className="field c4">
+            <div className="field c3">
               <label>
                 Název (anglicky)
                 <input value={table.name} onChange={(e) => header({ name: e.target.value })} />
@@ -239,7 +243,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                 ))}
               </select>
             </label>
-            <label className="c2">
+            <label className="c3">
               Stav
               <select value={table.status ?? ''} onChange={(e) => commit({ ...table, status: (e.target.value || undefined) as WorkStatus | undefined })}>
                 <option value="">— bez stavu —</option>
@@ -581,7 +585,11 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
 
       {ddl && (
         <>
-          <p className="muted small">CREATE TABLE pro výchozí dialekt modelu. DDL celého modelu a jiné dialekty jsou ve Výstupech.</p>
+          <p className="muted small">
+            Úplný skript tabulky pro výchozí dialekt modelu: CREATE TABLE s primárním klíčem, popisy tabulky a sloupců a cizí klíče z vazeb. Hodnotu
+            klíče generuje databáze (identity); samostatná sekvence vzniká jen v dialektu, který identity nemá (DuckDB). DDL celého modelu, jiné
+            dialekty a jazyk popisů jsou ve Výstupech.
+          </p>
           <SqlOutput sql={ddl.sql} problems={ddl.problems} dialect={model.manifest.sqlDialect} fileName={`${table.code}.sql`} />
         </>
       )}

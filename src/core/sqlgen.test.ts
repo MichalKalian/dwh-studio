@@ -1,7 +1,7 @@
 import { DuckDBInstance, type DuckDBConnection } from '@duckdb/node-api';
 import { describe, expect, it } from 'vitest';
 import { createCoreExample as createExampleModel } from './example.ts';
-import { loadSql, modelDdl, modelLoadSql, orderMappings, physicalType, tableDdl } from './sqlgen.ts';
+import { commentDdl, loadSql, modelDdl, modelLoadSql, orderMappings, physicalType, tableDdl, tableScript } from './sqlgen.ts';
 import { createContext, createTable, newUserColumn } from './tables.ts';
 import { defaultModel } from './testing.ts';
 import type { Mapping, Model, SqlDialect } from './types.ts';
@@ -70,6 +70,29 @@ describe('DDL', () => {
     expect(all.sql).toContain('ALTER TABLE CORE.CUST ADD CONSTRAINT CUST_REF_CNTRY_FK\n  FOREIGN KEY (CNTRY_KEY) REFERENCES REF.REF_CNTRY (CNTRY_KEY);');
     expect(all.sql.indexOf('CREATE TABLE STG.STG_CUST')).toBeLessThan(all.sql.indexOf('CREATE TABLE CORE.CUST'));
     expect(modelDdl(model, 'oracle', { schemas: true }).sql).not.toContain('CREATE SCHEMA');
+  });
+
+  it('writes the descriptions of tables and columns as comments, per dialect', () => {
+    const quoted = { ...cust, descriptionEn: "Bank's customers \\ clients.", descriptionCz: 'Zákazníci banky.' };
+    expect(commentDdl(quoted, model, 'postgres')[0]).toBe("COMMENT ON TABLE CORE.CUST IS 'Bank''s customers \\ clients.';");
+    expect(commentDdl(quoted, model, 'snowflake')[0]).toBe("COMMENT ON TABLE CORE.CUST IS 'Bank''s customers \\\\ clients.';");
+    expect(commentDdl(quoted, model, 'oracle', 'cz')[0]).toBe("COMMENT ON TABLE CORE.CUST IS 'Zákazníci banky.';");
+    const key = cust.columns.find((c) => c.code === 'CUST_KEY')!;
+    expect(commentDdl(cust, model, 'oracle')).toContain(`COMMENT ON COLUMN CORE.CUST.CUST_KEY IS '${key.descriptionEn}';`);
+    expect(commentDdl(cust, model, 'databricks')).toContain(`ALTER TABLE CORE.CUST ALTER COLUMN CUST_KEY COMMENT '${key.descriptionEn}';`);
+    expect(commentDdl(cust, model, 'mssql', 'cz')).toContain(
+      `EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'${key.descriptionCz}', @level0type = N'SCHEMA', @level0name = N'CORE', @level1type = N'TABLE', @level1name = N'CUST', @level2type = N'COLUMN', @level2name = N'CUST_KEY';`,
+    );
+    // A column without a description in the chosen language takes the other one; without any it gets no comment.
+    const bare = { ...cust, descriptionEn: undefined, descriptionCz: undefined, columns: [{ ...key, descriptionEn: undefined }, { ...key, code: 'X', descriptionEn: undefined, descriptionCz: undefined }] };
+    expect(commentDdl(bare, model, 'postgres')).toEqual([`COMMENT ON COLUMN CORE.CUST.CUST_KEY IS '${key.descriptionCz}';`]);
+
+    // The script of one table: CREATE TABLE, comments, foreign keys. Without options it is the plain CREATE TABLE.
+    const script = tableScript(cust, model, 'postgres', { comments: 'en', foreignKeys: true }).sql;
+    expect(script.indexOf('CREATE TABLE CORE.CUST')).toBeLessThan(script.indexOf('COMMENT ON TABLE CORE.CUST'));
+    expect(script.indexOf('COMMENT ON COLUMN CORE.CUST.CUST_KEY')).toBeLessThan(script.indexOf('ALTER TABLE CORE.CUST ADD CONSTRAINT CUST_REF_CNTRY_FK'));
+    expect(tableScript(cust, model, 'postgres').sql).toBe(tableDdl(cust, model, 'postgres').sql);
+    expect(modelDdl(model, 'postgres').sql).not.toContain('COMMENT ON');
   });
 
   it('reports unknown logical types and passes them through', () => {
@@ -156,7 +179,7 @@ describe('generated SQL runs in DuckDB', () => {
   };
   const setup = async () => {
     const db = await (await DuckDBInstance.create(':memory:')).connect();
-    await db.run(modelDdl(model, 'duckdb', { schemas: true, foreignKeys: true }).sql);
+    await db.run(modelDdl(model, 'duckdb', { schemas: true, foreignKeys: true, comments: 'en' }).sql);
     await db.run(`
       INSERT INTO REF.REF_CNTRY (CNTRY_CD, CNTRY_NM, VALID_FROM_DT, VALID_TO_DT, SRC_SYS_CD, INS_TS, UPD_TS)
         VALUES ('CZ', 'Česko', DATE '2000-01-01', DATE '9999-12-31', 'MDM', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);

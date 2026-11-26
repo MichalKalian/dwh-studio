@@ -58,6 +58,10 @@ interface DialectSpec {
   createSchema?: (schema: string) => string;
   /** Constraints added by ALTER TABLE are supported. */
   alterForeignKey: boolean;
+  /** How descriptions are stored: COMMENT ON, Databricks' ALTER COLUMN … COMMENT, or extended properties of MS SQL. */
+  comments: 'standard' | 'databricks' | 'mssql';
+  /** A backslash in a string literal is an escape character and has to be doubled. */
+  backslashEscapes: boolean;
 }
 
 const ifNotExists = (schema: string) => `CREATE SCHEMA IF NOT EXISTS ${schema};`;
@@ -82,6 +86,8 @@ const ANSI: DialectSpec = {
   literalDates: false,
   createSchema: ifNotExists,
   alterForeignKey: true,
+  comments: 'standard',
+  backslashEscapes: false,
 };
 
 const SPECS: Record<SqlDialect, DialectSpec> = {
@@ -116,6 +122,7 @@ const SPECS: Record<SqlDialect, DialectSpec> = {
     distinctFrom: false,
     updateTarget: 'from',
     createSchema: (schema) => `IF SCHEMA_ID('${schema}') IS NULL EXEC('CREATE SCHEMA ${schema}');`,
+    comments: 'mssql',
   },
   databricks: {
     ...ANSI,
@@ -123,6 +130,8 @@ const SPECS: Record<SqlDialect, DialectSpec> = {
     text: 'STRING',
     integer: 'INT',
     str: (e) => `CAST(${e} AS STRING)`,
+    comments: 'databricks',
+    backslashEscapes: true,
   },
   snowflake: {
     ...ANSI,
@@ -130,6 +139,7 @@ const SPECS: Record<SqlDialect, DialectSpec> = {
     timestamp: 'TIMESTAMP_NTZ',
     identity: 'AUTOINCREMENT',
     updateTarget: 'name',
+    backslashEscapes: true,
   },
   postgres: {
     ...ANSI,
@@ -243,6 +253,39 @@ export function tableDdl(table: Table, model: Model, dialect: SqlDialect): Gener
   return { sql, problems };
 }
 
+/** Language of the descriptions written to the database; the other one is used where the chosen one is missing. */
+export type CommentLanguage = 'en' | 'cz';
+
+function describe(item: { descriptionEn?: string; descriptionCz?: string }, language: CommentLanguage): string {
+  const [first, second] = language === 'cz' ? [item.descriptionCz, item.descriptionEn] : [item.descriptionEn, item.descriptionCz];
+  return (first?.trim() || second?.trim() || '').replace(/\r\n?/g, '\n');
+}
+
+/** Statements that store the descriptions of the table and of its columns in the database. */
+export function commentDdl(table: Table, model: Model, dialect: SqlDialect, language: CommentLanguage = 'en'): string[] {
+  const spec = SPECS[dialect];
+  const name = qualifiedName(table, model);
+  const quote = (text: string) => `'${(spec.backslashEscapes ? text.replace(/\\/g, '\\\\') : text).replace(/'/g, "''")}'`;
+  const statement = (text: string, column?: string): string => {
+    if (spec.comments === 'mssql') {
+      const level = (n: number, kind: string, object: string) => `@level${n}type = N'${kind}', @level${n}name = N'${object}'`;
+      const levels = [level(0, 'SCHEMA', schemaOf(table, model) || 'dbo'), level(1, 'TABLE', table.code), ...(column ? [level(2, 'COLUMN', column)] : [])];
+      return `EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N${quote(text)}, ${levels.join(', ')};`;
+    }
+    if (!column) return `COMMENT ON TABLE ${name} IS ${quote(text)};`;
+    if (spec.comments === 'databricks') return `ALTER TABLE ${name} ALTER COLUMN ${column} COMMENT ${quote(text)};`;
+    return `COMMENT ON COLUMN ${name}.${column} IS ${quote(text)};`;
+  };
+  const result: string[] = [];
+  const own = describe(table, language);
+  if (own) result.push(statement(own));
+  for (const c of table.columns) {
+    const text = describe(c, language);
+    if (text) result.push(statement(text, c.code));
+  }
+  return result;
+}
+
 /** ALTER TABLE statements for the table's relations; empty when the dialect cannot add them. */
 export function foreignKeyDdl(table: Table, model: Model, dialect: SqlDialect): string[] {
   if (!SPECS[dialect].alterForeignKey) return [];
@@ -272,6 +315,19 @@ export interface DdlOptions {
   schemas?: boolean;
   /** Foreign keys from the model's relations (off by default: a DWH usually does not enforce them). */
   foreignKeys?: boolean;
+  /** Descriptions of tables and columns as comments in the database, in the given language. */
+  comments?: CommentLanguage;
+}
+
+/** Everything that creates one table: its sequence, CREATE TABLE, the descriptions and, when asked for, its foreign keys. */
+export function tableScript(table: Table, model: Model, dialect: SqlDialect, options: DdlOptions = {}): GeneratedSql {
+  const ddl = tableDdl(table, model, dialect);
+  if (!ddl.sql) return ddl;
+  const blocks = [ddl.sql];
+  const comments = options.comments ? commentDdl(table, model, dialect, options.comments) : [];
+  if (comments.length) blocks.push(comments.join('\n'));
+  if (options.foreignKeys) blocks.push(...foreignKeyDdl(table, model, dialect));
+  return { sql: blocks.join('\n\n'), problems: ddl.problems };
 }
 
 /** DDL of the whole model: schemas, tables ordered by layer, then foreign keys. */
@@ -289,7 +345,7 @@ export function modelDdl(model: Model, dialect: SqlDialect, options: DdlOptions 
     else blocks.push(`-- Schémata (${schemas.join(', ')}) jsou v Oracle uživatelé, založte je zvlášť.`);
   }
   for (const t of tables) {
-    const ddl = tableDdl(t, model, dialect);
+    const ddl = tableScript(t, model, dialect, { comments: options.comments });
     problems.push(...ddl.problems.map((p) => ({ ...p, message: `${t.code}: ${p.message}` })));
     if (ddl.sql) blocks.push(ddl.sql);
   }

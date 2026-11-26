@@ -81,6 +81,8 @@ describe('generated SQL in the model folder', () => {
     expect(names.filter((n) => n.includes('/ddl/'))).toHaveLength(15);
     expect(files['generated/snowflake/ddl/CUST.sql']).toContain('CREATE TABLE CORE.CUST (');
     expect(files['generated/snowflake/ddl/_schemas.sql']).toContain('CREATE SCHEMA IF NOT EXISTS CORE;');
+    expect(files['generated/snowflake/ddl/CUST.sql']).not.toContain('COMMENT ON');
+    expect(generatedSqlFiles(model, 'snowflake', { comments: 'cz' })['generated/snowflake/ddl/CUST.sql']).toContain("COMMENT ON TABLE CORE.CUST IS '");
     expect(files['generated/snowflake/ddl/_schemas.sql']).not.toContain('CREATE TABLE');
     expect(files['generated/snowflake/ddl/_foreign_keys.sql']).toContain('ALTER TABLE CORE.CUST ADD CONSTRAINT');
     expect(files['generated/snowflake/load/01_CORE_CUST_MERGE.sql']).toContain('MERGE INTO CORE.CUST T');

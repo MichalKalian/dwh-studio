@@ -1,4 +1,4 @@
-import { foreignKeyDdl, loadSql, modelDdl, orderMappings, tableDdl, type DdlOptions } from './sqlgen.ts';
+import { foreignKeyDdl, loadSql, modelDdl, orderMappings, tableScript, type DdlOptions } from './sqlgen.ts';
 import type { Model, SqlDialect } from './types.ts';
 import { fileNameFor, type FileMap, type ModelStorage } from './yamlio.ts';
 
@@ -20,7 +20,7 @@ export function generatedSqlFiles(model: Model, dialect: SqlDialect, options: Dd
   const root = generatedRoot(dialect);
   const files: FileMap = {};
   for (const t of model.tables) {
-    const ddl = tableDdl(t, model, dialect);
+    const ddl = tableScript(t, model, dialect, { comments: options.comments });
     if (ddl.sql) files[`${root}/ddl/${fileNameFor(t.code, 'sql')}`] = `${ddl.sql}\n`;
   }
   if (options.schemas) {

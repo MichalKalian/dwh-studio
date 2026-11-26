@@ -3,6 +3,13 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.20.0 – 2026-11-26
+
+- Úplnější DDL: popisy tabulek a sloupců se generují jako komentáře v databázi (`COMMENT ON`, v Databricks `ALTER COLUMN … COMMENT`, v MS SQL rozšířená vlastnost `MS_Description`). Jazyk popisů (anglicky, česky, negenerovat) se volí ve Výstupech → Generované SQL; kde popis ve zvoleném jazyce chybí, použije se druhý.
+- Sekce DDL v editoru tabulky ukazuje celý skript tabulky: CREATE TABLE s primárním klíčem, popisy a cizí klíče z jejích vazeb.
+- Soubory `generated/<dialekt>/ddl/<TABULKA>.sql` obsahují i popisy.
+- Vlastnosti tabulky jsou zarovnané do čtvrtin: název, kód, typ a stav mají stejnou šířku a jejich okraje lícují s popisy, oblastmi a poznámkou pod nimi.
+
 ## 0.19.1 – 2026-11-26
 
 - Přehlednější editor tabulky: vlastnosti jsou v jedné kartě se zarovnanou mřížkou (název, kód, typ a stav v jednom řádku, pod nimi popisy, oblasti a poznámka).
