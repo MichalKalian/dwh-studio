@@ -99,7 +99,8 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   Přejmenování tabulky nebo sloupce se do mappingů propisuje hned (`followTableChanges`: cíl, zdroje, cílové
   sloupce). Text Source SQL se při přejmenování **nepřepisuje automaticky**: kód se mění po znacích a mezistavy
   by SQL poškodily. Přejmenování se sbírají v `session.renames` (`src/core/sqlrewrite.ts`) a přepíšou se až po
-  potvrzení v dialogu s náhledem. Automaticky se přepisuje jen schéma při změně členění vrstev.
+  potvrzení v dialogu s náhledem; když se tím změní název výstupního sloupce dotazu, následují ho i výrazy `SRC.<sloupec>`
+  (`SqlChange.expressions`). Automaticky se přepisuje jen schéma při změně členění vrstev.
 - **Generované SQL** (`src/core/sqlgen.ts`): DDL z logických typů a plnicí SQL z mappingů. Rozdíly dialektů
   jsou v tabulce `SPECS` (typy, identity, MERGE vs. UPDATE+INSERT, IS DISTINCT FROM, hash, alias v UPDATE).
   Popisy jdou do DDL jako komentáře jen na vyžádání (`DdlOptions.comments` = jazyk); test a kontrola SQL je negenerují.
@@ -228,6 +229,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.24 – výkon: zjišťování změn bez serializace celého modelu (`yamlCache` v `yamlio.ts`), memoizovaný diagram, souběžné čtení složky
    ✅ 0.25 – velký demo model (104 tabulek) pro zkoušení výkonu a ovládání
    ✅ 0.26 – jednotné ovládání: lišta pohledu pod záložkami (`ViewBar`), levý panel jen jako seznam
+   ✅ 0.27 – oddálený diagram s kódy tabulek a přehledovou mapou, sbalitelné vrstvy v seznamech, výrazy následují přejmenované výstupy SQL
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

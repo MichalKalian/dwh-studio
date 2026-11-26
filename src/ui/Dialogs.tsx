@@ -55,7 +55,8 @@ export function RenamesDialog({ model, renames, onResolve, onClose }: { model: M
     <Modal title="Přepsat Source SQL po přejmenování" onClose={onClose} wide>
       <p className="muted small">
         Přejmenováno: {renames.map(renameLabel).join(', ')}. Přepíšou se odkazy na tabulky a sloupce zapsané s tabulkou nebo jejím aliasem (
-        <code>S.EMAIL</code>). Samostatné názvy sloupců, řetězce a komentáře zůstanou beze změny.
+        <code>S.EMAIL</code>). Samostatné názvy sloupců, řetězce a komentáře zůstanou beze změny. Když se tím změní název sloupce, který dotaz
+        vrací, upraví se i výrazy cílových sloupců, které ho čtou (<code>SRC.EMAIL</code>).
       </p>
       <div className="change-list">
         {changes.map((c) => (
@@ -65,6 +66,16 @@ export function RenamesDialog({ model, renames, onResolve, onClose }: { model: M
               <DiffCount before={c.before} after={c.after} />
             </div>
             <DiffView before={c.before} after={c.after} />
+            {c.expressions.length > 0 && (
+              <p className="small expression-changes">
+                Výrazy sloupců:{' '}
+                {c.expressions.map((e) => (
+                  <span key={e.target}>
+                    <code>{e.target}</code> <span className="muted">{e.before} →</span> <code>{e.after}</code>
+                  </span>
+                ))}
+              </p>
+            )}
           </div>
         ))}
       </div>

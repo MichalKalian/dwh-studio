@@ -3,6 +3,13 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.27.0 – 2026-11-26
+
+- Oprava: když přepis Source SQL po přejmenování změní název sloupce, který dotaz vrací (například `C.CUST_KEY` → `C.CUST_ID`), upraví se i výrazy cílových sloupců, které ho čtou (`SRC.CUST_KEY` → `SRC.CUST_ID`). Dosud zůstaly na starém názvu a plnění selhalo. Náhled před přepsáním tyto výrazy vypisuje.
+- Čitelný oddálený diagram: pod 45 % přiblížení tabulky místo nečitelných řádků sloupců ukazují svůj kód velkým písmem a názvy oblastí se zvětší nad rámce. Export do SVG kreslí vždy plné tabulky.
+- Přehledová mapa v levém dolním rohu diagramu ukazuje celý model a právě zobrazenou část; kliknutím nebo tažením se v diagramu přesunete.
+- Seznamy tabulek a mappingů: vrstvy jdou sbalit kliknutím na jejich název (pamatuje se v prohlížeči) a ukazují počet položek; hledání prohledává i sbalené vrstvy. Šipkami nahoru a dolů se prochází seznam a položka se rovnou otevírá.
+
 ## 0.26.1 – 2026-11-26
 
 - Nižší vlastnosti tabulky, aby byly sloupce vidět hned: u Oblastí se vypisují jen oblasti, do kterých tabulka patří (odebírají se křížkem), další se přidá z nabídky „+ Přidat oblast…“. Dosud se vypisovaly všechny oblasti modelu, což u modelu s desítkami oblastí zabralo půl obrazovky.

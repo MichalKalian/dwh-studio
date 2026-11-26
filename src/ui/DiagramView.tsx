@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from 'react';
 import {
   ALL_DIAGRAM,
@@ -35,6 +36,9 @@ import type { ModelStore } from './useModelStore.ts';
 import { ViewBar } from './ViewBar.tsx';
 
 const FALLBACK_COLOR = '#475569';
+/** Below this zoom the column rows cannot be read; boxes show just the table code in large letters. */
+const COMPACT_BELOW = 0.45;
+const MINIMAP = { width: 210, height: 140 };
 
 interface View {
   x: number;
@@ -75,6 +79,9 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
   const [find, setFind] = useState('');
   /** A whole area being dragged by its title: its tables and the offset so far. */
   const [groupDrag, setGroupDrag] = useState<{ keys: string[]; dx: number; dy: number }>();
+  /** The export always draws full boxes, whatever the zoom. */
+  const [exporting, setExporting] = useState(false);
+  const compact = view.k < COMPACT_BELOW && !exporting;
   const byAreas = diagramId === AREAS_DIAGRAM;
   /** Data lineage: tables connected by the mappings that load them, instead of by relations. */
   const lineage = diagramId === LINEAGE_DIAGRAM;
@@ -296,6 +303,15 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
   const exportSvg = () => {
     const svg = svgRef.current;
     if (!svg) return;
+    // Draw the full boxes for the moment of the export.
+    flushSync(() => setExporting(true));
+    try {
+      writeSvg(svg);
+    } finally {
+      setExporting(false);
+    }
+  };
+  const writeSvg = (svg: SVGSVGElement) => {
     const clone = svg.cloneNode(true) as SVGSVGElement;
     // Colours come from the stylesheet (theme); a standalone file needs them as attributes. Always the light theme.
     withLightTheme(() => {
@@ -511,12 +527,19 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
                   >
                     <title>{[g.area?.name ?? 'Bez oblasti', g.area?.description, 'Tažením za název přesunete celou oblast'].filter(Boolean).join('\n')}</title>
                   </rect>
-                  <text x={f.x + 14} y={f.y + 20} fontSize={14} fontWeight={700} className="d-area-name" pointerEvents="none">
-                    {g.area?.name ?? 'Bez oblasti'}
-                    <tspan fontWeight={400} fontSize={11} dx={8}>
-                      {g.tables.length} {g.tables.length === 1 ? 'tabulka' : g.tables.length < 5 ? 'tabulky' : 'tabulek'}
-                    </tspan>
-                  </text>
+                  {compact ? (
+                    // Zoomed out: the name of the area stays readable, above its frame.
+                    <text x={f.x + 4} y={f.y - 10} fontSize={Math.min(46, 13 / view.k, f.width / ((g.area?.name ?? 'Bez oblasti').length * 0.58))} fontWeight={700} className="d-area-name" pointerEvents="none">
+                      {g.area?.name ?? 'Bez oblasti'}
+                    </text>
+                  ) : (
+                    <text x={f.x + 14} y={f.y + 20} fontSize={14} fontWeight={700} className="d-area-name" pointerEvents="none">
+                      {g.area?.name ?? 'Bez oblasti'}
+                      <tspan fontWeight={400} fontSize={11} dx={8}>
+                        {g.tables.length} {g.tables.length === 1 ? 'tabulka' : g.tables.length < 5 ? 'tabulky' : 'tabulek'}
+                      </tspan>
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -563,6 +586,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
                   color={colorOf(t)}
                   layer={t.type ? tableLayer(t, model).code : ''}
                   display={display}
+                  compact={compact}
                   external={external.has(t.code) || !!box.area}
                   dim={!!flow.focus && !flow.focus.has(t.code)}
                   note={box.area ? `Zástupce; hlavní oblast: ${mainArea(t, model)?.name ?? ''}` : !external.has(t.code) ? undefined : lineage ? 'Zdroj mimo model' : 'Tabulka z jiné oblasti'}
@@ -587,6 +611,9 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
             />
           )}
         </svg>
+        {boxes.length > 0 && !exporting && (
+          <Minimap boxes={boxes} positions={positions} display={display} colorOf={colorOf} view={view} size={size} onMove={(x, y) => setView((v) => ({ ...v, x: size.w / 2 - x * v.k, y: size.h / 2 - y * v.k }))} />
+        )}
         <div className="legend">
           {usedTypes.map((tt) => (
             <div key={tt.id}>
@@ -643,6 +670,8 @@ const TableBox = memo(function TableBox(props: {
   color: string;
   layer: string;
   display: BoxDisplay;
+  /** Zoomed out: no column rows, the code of the table in large letters instead. */
+  compact?: boolean;
   external: boolean;
   /** Fades the box out (it is not on the highlighted flow). */
   dim?: boolean;
@@ -657,8 +686,10 @@ const TableBox = memo(function TableBox(props: {
   onOpen: (table: Table) => void;
 }) {
   const { table: t, x, y, color, layer, display, external, selected } = props;
-  const cols = visibleColumns(t, display);
-  const hidden = t.columns.length - cols.length;
+  const compact = !!props.compact;
+  const cols = compact ? [] : visibleColumns(t, display);
+  const hidden = compact ? 0 : t.columns.length - visibleColumns(t, display).length;
+  const big = compact ? bigCode(t.code, boxHeight(t, display) - HEADER_HEIGHT) : undefined;
   const fk = foreignKeyColumns(t);
   const h = boxHeight(t, display);
   return (
@@ -709,6 +740,12 @@ const TableBox = memo(function TableBox(props: {
           </g>
         );
       })}
+      {big &&
+        big.lines.map((line, i) => (
+          <text key={i} x={BOX_WIDTH / 2} y={big.top + (i + 0.8) * big.size * 1.1} fontSize={big.size} fontWeight={700} textAnchor="middle" className="d-text">
+            {line}
+          </text>
+        ))}
       {props.marker && (
         <g className={`d-marker ${props.marker.level}`}>
           <title>{props.marker.text}</title>
@@ -731,3 +768,93 @@ const TableBox = memo(function TableBox(props: {
     </g>
   );
 });
+
+/**
+ * The code of a table set in letters as large as its box allows (split at underscores into up to
+ * three lines), for the zoomed-out diagram. Undefined when the box is too low for it.
+ */
+function bigCode(code: string, bodyHeight: number): { lines: string[]; size: number; top: number } | undefined {
+  let best: { lines: string[]; size: number } | undefined;
+  const parts = code.split('_');
+  for (let count = 1; count <= Math.min(3, parts.length); count++) {
+    // Fill the lines evenly: each takes parts until it reaches its share of the length.
+    const share = code.length / count;
+    const lines: string[] = [];
+    let line = '';
+    for (const part of parts) {
+      const joined = line ? `${line}_${part}` : part;
+      if (line && lines.length < count - 1 && joined.length > share) {
+        lines.push(`${line}_`);
+        line = part;
+      } else line = joined;
+    }
+    lines.push(line);
+    const longest = Math.max(...lines.map((l) => l.length));
+    const size = Math.min(44, (BOX_WIDTH - 20) / (longest * 0.62), (bodyHeight - 8) / (lines.length * 1.1));
+    if (!best || size > best.size) best = { lines, size };
+  }
+  if (!best || best.size < 15) return undefined;
+  return { ...best, top: HEADER_HEIGHT + (bodyHeight - best.lines.length * best.size * 1.1) / 2 };
+}
+
+/** Overview of the whole diagram with the part that is on screen; a click or a drag moves there. */
+function Minimap(props: {
+  boxes: DiagramBox[];
+  positions: Map<string, DiagramNode>;
+  display: BoxDisplay;
+  colorOf: (t: Table) => string;
+  view: View;
+  size: { w: number; h: number };
+  /** Centres the view on a point of the diagram. */
+  onMove: (x: number, y: number) => void;
+}) {
+  const { boxes, positions, display, colorOf, view, size, onMove } = props;
+  const map = useMemo(() => {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    const rects = boxes.flatMap((b) => {
+      const p = positions.get(b.key);
+      if (!p) return [];
+      const h = boxHeight(b.table, display);
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x + BOX_WIDTH);
+      maxY = Math.max(maxY, p.y + h);
+      return [{ key: b.key, x: p.x, y: p.y, h, color: colorOf(b.table) }];
+    });
+    const pad = 60;
+    return { rects, x: minX - pad, y: minY - pad, w: maxX - minX + pad * 2, h: maxY - minY + pad * 2 };
+    // `colorOf` changes with every render of the diagram; the colours themselves only with the boxes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boxes, positions, display]);
+  const dragging = useRef(false);
+  if (!map.rects.length || size.w === 0) return null;
+  const scale = Math.min(MINIMAP.width / map.w, MINIMAP.height / map.h);
+  const move = (e: RPointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    onMove(map.x + ((e.clientX - r.left) / r.width) * map.w, map.y + ((e.clientY - r.top) / r.height) * map.h);
+  };
+  return (
+    <svg
+      className="minimap"
+      width={map.w * scale}
+      height={map.h * scale}
+      viewBox={`${map.x} ${map.y} ${map.w} ${map.h}`}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        dragging.current = true;
+        move(e);
+      }}
+      onPointerMove={(e) => dragging.current && move(e)}
+      onPointerUp={() => (dragging.current = false)}
+    >
+      <title>Přehled diagramu: kliknutím nebo tažením se přesunete</title>
+      {map.rects.map((r) => (
+        <rect key={r.key} x={r.x} y={r.y} width={BOX_WIDTH} height={r.h} fill={r.color} opacity={0.75} />
+      ))}
+      <rect className="minimap-view" x={-view.x / view.k} y={-view.y / view.k} width={size.w / view.k} height={size.h / view.k} strokeWidth={1.5 / scale} />
+    </svg>
+  );
+}

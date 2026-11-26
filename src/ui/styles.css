@@ -311,11 +311,28 @@ button.link {
   padding: 4px 0 12px;
 }
 .layer {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
   font-size: 11px;
   font-weight: 700;
   color: var(--muted);
   letter-spacing: 0.06em;
   padding: 10px 12px 4px;
+}
+.layer .caret {
+  width: 9px;
+  font-size: 9px;
+}
+.layer .layer-count {
+  margin-left: auto;
+  font-weight: 400;
+  letter-spacing: 0;
 }
 .table-item {
   display: flex;
@@ -1815,4 +1832,30 @@ table.load-plan tr.stage-start td {
   font-size: 12px;
   border-radius: 14px;
   color: var(--muted);
+}
+
+.expression-changes {
+  margin: 6px 0 0;
+  padding: 0 12px 8px;
+}
+.expression-changes > span {
+  display: inline-block;
+  margin-right: 14px;
+}
+
+/* Overview of the diagram in the corner of the canvas */
+.minimap {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: none;
+}
+.minimap-view {
+  fill: var(--accent);
+  fill-opacity: 0.12;
+  stroke: var(--accent);
 }

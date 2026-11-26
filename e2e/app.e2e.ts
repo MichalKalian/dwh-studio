@@ -42,7 +42,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(await app.texts('.tabs button')).toEqual(['Diagram', 'Tabulky', 'Mappingy', 'Výstupy', 'Kontrola', 'Oblasti', 'Nastavení']);
     await app.click('Tabulky');
     expect((await app.page.$$('.table-item')).length).toBe(26);
-    expect(await app.texts('.sidebar .layer')).toEqual(['STG Staging', 'REF Číselníky', 'CORE Core', 'HIST Historie', 'MART Datamart']);
+    expect(await app.texts('.sidebar .layer')).toEqual(['▾STG Staging7', '▾REF Číselníky5', '▾CORE Core6', '▾HIST Historie2', '▾MART Datamart6']);
     await app.click('Mappingy');
     expect((await app.page.$$('.table-item')).length).toBe(15);
     // Checks: only what was found, the number next to the label; a row expands to exactly that many findings.
@@ -91,7 +91,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     for (const tab of ['Tabulky', 'Mappingy']) {
       await app.click(tab);
       expect(await bar(), tab).toEqual(['left', 'right']);
-      expect((await app.page.$$('.sidebar input, .sidebar select, .sidebar button:not(.table-item)')).length, tab).toBe(0);
+      expect((await app.page.$$('.sidebar input, .sidebar select, .sidebar button:not(.table-item):not(.layer)')).length, tab).toBe(0);
     }
     // Filters in the bar narrow the list; a new table is created from the bar and opens.
     await app.click('Tabulky');
@@ -113,6 +113,52 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     }
     await app.click('Oblasti');
     expect(await app.texts('.view-bar .right button')).toEqual(['+ Nová oblast']);
+  });
+
+  it('keeps a large model in hand: readable zoomed-out diagram, overview map, folding layers, arrow keys', async () => {
+    app = await openApp(browser);
+    await app.click('Velký demo model (104 tabulek)');
+    await sleep(800);
+    // Fitted to the window the boxes are too small for columns: they show the table code in large letters.
+    const drawn = () =>
+      app.page.evaluate(() => ({
+        columns: document.querySelectorAll('g.viewport text.d-muted').length,
+        big: [...document.querySelectorAll('g.viewport text.d-text')].filter((t) => Number(t.getAttribute('font-size')) > 15).length,
+        view: document.querySelector('g.viewport')!.getAttribute('transform'),
+      }));
+    const far = await drawn();
+    expect(far.columns).toBe(0);
+    expect(far.big).toBeGreaterThan(100);
+    // The overview shows every table and the visible part; a click moves the view there.
+    expect((await app.page.$$('.minimap rect')).length).toBe(105);
+    const map = (await (await app.page.$('.minimap'))!.boundingBox())!;
+    await app.page.mouse.click(map.x + map.width * 0.8, map.y + map.height * 0.8);
+    await sleep(200);
+    expect((await drawn()).view).not.toBe(far.view);
+    // Zoomed in, the boxes list their columns again.
+    for (let i = 0; i < 6; i++) await app.click('+');
+    const near = await drawn();
+    expect(near.columns).toBeGreaterThan(500);
+    expect(near.big).toBe(0);
+
+    await app.click('Tabulky');
+    const items = async () => (await app.page.$$('.table-item')).length;
+    expect(await items()).toBe(104);
+    await app.click('▾STG');
+    expect(await items()).toBe(76);
+    // A search looks into folded layers too.
+    await app.setValue('.view-bar input', 'STG_MTG_ACC');
+    expect(await app.texts('.table-item .code')).toEqual(['STG_MTG_ACC']);
+    await app.setValue('.view-bar input', '');
+    await app.click('▸STG');
+    expect(await items()).toBe(104);
+    // Arrow keys walk the list and open the table under the cursor.
+    await app.page.focus('.table-item');
+    await app.page.keyboard.press('ArrowDown');
+    await app.page.keyboard.press('ArrowDown');
+    await sleep(200);
+    expect(await app.texts('.table-item.active .code')).toEqual((await app.texts('.table-item .code')).slice(2, 3));
+    expect(app.errors).toEqual([]);
   });
 
   it('edits a table, undoes and redoes, and shows what would be saved', async () => {

@@ -24,6 +24,7 @@ import { SqlEditor } from './SqlEditor.tsx';
 import { modelSqlSchema } from './sqlSchema.ts';
 import { SqlOutput } from './SqlOutput.tsx';
 import { StatusDot, StatusFields, StatusFilter, matchesStatus } from './StatusFields.tsx';
+import { LayerHeading, listKeyDown, useFolded } from './LayerList.tsx';
 import { ViewBar } from './ViewBar.tsx';
 import type { ModelStore } from './useModelStore.ts';
 
@@ -56,6 +57,8 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
     return counts;
   }, [issues]);
   const issueCount = (id: string) => issueCounts.get(id) ?? 0;
+  const [folded, toggleLayer] = useFolded('mappings');
+  const hidden = (layer: string) => folded.has(layer) && !query.trim();
   const shown = layers.reduce((n, l) => n + l.items.length, 0);
   const targets = useMemo(() => new Set(model.mappings.map((m) => m.target)), [model.mappings]);
   const mapping = model.mappings.find((m) => m.uid === selected);
@@ -91,15 +94,12 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
         </button>
       </ViewBar>
       <aside className="sidebar">
-        <nav className="table-list">
+        <nav className="table-list" onKeyDown={listKeyDown}>
           {layers.length === 0 && <p className="muted small pad">Žádné mappingy.</p>}
           {layers.map(({ layer, items }) => (
             <div key={layer.code}>
-              <div className="layer" title={layer.name}>
-                {layer.code}
-                {layer.name !== layer.code && <span className="layer-name"> {layer.name}</span>}
-              </div>
-              {items.map((m) => (
+              <LayerHeading layer={layer} count={items.length} folded={hidden(layer.code)} onToggle={() => toggleLayer(layer.code)} />
+              {(hidden(layer.code) ? [] : items).map((m) => (
                 <button key={m.uid} className={`table-item ${m.uid === selected ? 'active' : ''}`} onClick={() => onSelect(m.uid)}>
                   <span className="code">{m.id}</span>
                   <StatusDot status={m.status} />

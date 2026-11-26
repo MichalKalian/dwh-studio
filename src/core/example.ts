@@ -642,25 +642,7 @@ export function createLargeExample(defaults: DefaultTexts): Model {
       // A historized table follows the table it historizes.
       if (!t.historizes) copy = applyTableUpdate(copy, updateTableHeader(t, { name: `${line.word} ${t.name}` }, ctx));
     }
-    const renames = detectRenames(base.tables, copy.tables);
-    copy = applyRenames(copy, renames);
-    // A renamed key that the Source SQL selects under its own name is a renamed output column
-    // of the query, so the expressions reading it from SRC follow.
-    const keys = new Map(renames.flatMap((r) => (r.kind === 'column' ? [[r.from, r.to] as const] : [])));
-    const word = (code: string) => new RegExp(`(?<![\\w$])${code}(?![\\w$])`);
-    copy = {
-      ...copy,
-      mappings: copy.mappings.map((m) => ({
-        ...m,
-        columns: m.columns.map((c) => ({
-          ...c,
-          expression: c.expression.replace(new RegExp(`\\b${SOURCE_ALIAS}\\.(\\w+)`, 'g'), (hit, column: string) => {
-            const to = keys.get(column);
-            return to && !word(column).test(m.sourceSql) && word(to).test(m.sourceSql) ? `${SOURCE_ALIAS}.${to}` : hit;
-          }),
-        })),
-      })),
-    };
+    copy = applyRenames(copy, detectRenames(base.tables, copy.tables));
     const area = (id: string) => `${line.id}_${id}`;
     result.areas = [...result.areas, ...base.areas.map((a) => ({ ...a, id: area(a.id), name: `${line.label} – ${a.name}` }))];
     const tables = copy.tables.map((t) => ({ ...t, uid: stableId('t', t.code), areas: t.areas.map(area), columns: t.columns.map(({ id: _id, ...c }) => c) }));

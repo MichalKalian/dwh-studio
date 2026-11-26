@@ -1,5 +1,6 @@
 import { allSchemas } from './layers.ts';
-import { columnRenames } from './mappings.ts';
+import { selectItems } from './lineage.ts';
+import { SOURCE_ALIAS, columnRenames } from './mappings.ts';
 import type { Mapping, Model, Table } from './types.ts';
 
 /**
@@ -132,6 +133,33 @@ export interface SqlChange {
   mapping: Mapping;
   before: string;
   after: string;
+  /** Column expressions that follow outputs of the query renamed by the rewrite (`SRC.CUST_KEY`). */
+  expressions: { target: string; before: string; after: string }[];
+}
+
+/**
+ * Outputs of a query that the rewrite gave another name: a renamed column selected under its own
+ * name (`C.CUST_KEY`) is a renamed column of the result. Paired by position in the select list.
+ */
+function renamedOutputs(before: string, after: string): Map<string, string> {
+  const was = [...selectItems(before).keys()];
+  const now = [...selectItems(after).keys()];
+  const renamed = new Map<string, string>();
+  if (was.length !== now.length) return renamed;
+  was.forEach((name, i) => {
+    if (name !== now[i] && !now.includes(name)) renamed.set(name, now[i]);
+  });
+  return renamed;
+}
+
+/** The column expressions of a mapping after outputs of its Source SQL were renamed; only those that change. */
+function followOutputs(mapping: Mapping, outputs: Map<string, string>): SqlChange['expressions'] {
+  if (outputs.size === 0) return [];
+  const re = new RegExp(`(?<![\\w$.])(${SOURCE_ALIAS}\\s*\\.\\s*)(${[...outputs.keys()].map(esc).join('|')})(?![\\w$])`, 'gi');
+  return mapping.columns.flatMap((c) => {
+    const after = rewriteSqlCode(c.expression, (code) => code.replace(re, (_hit: string, alias: string, name: string) => `${alias}${outputs.get(name.toUpperCase())}`));
+    return after === c.expression ? [] : [{ target: c.target, before: c.expression, after }];
+  });
 }
 
 /** Mappings whose Source SQL the pending renames would change, with the SQL before and after. */
@@ -140,16 +168,24 @@ export function pendingSqlChanges(model: Model, renames: Rename[]): SqlChange[] 
   const changes: SqlChange[] = [];
   for (const mapping of model.mappings) {
     const after = rewriteSourceSql(mapping.sourceSql, renames, model);
-    if (after !== mapping.sourceSql) changes.push({ mapping, before: mapping.sourceSql, after });
+    if (after !== mapping.sourceSql) changes.push({ mapping, before: mapping.sourceSql, after, expressions: followOutputs(mapping, renamedOutputs(mapping.sourceSql, after)) });
   }
   return changes;
 }
 
-/** Applies the pending renames to the Source SQL of all mappings. */
+/** Applies the pending renames to the Source SQL of all mappings; expressions reading renamed outputs follow. */
 export function applyRenames(model: Model, renames: Rename[]): Model {
-  const changes = new Map(pendingSqlChanges(model, renames).map((c) => [c.mapping.uid, c.after]));
+  const changes = new Map(pendingSqlChanges(model, renames).map((c) => [c.mapping.uid, c]));
   if (changes.size === 0) return model;
-  return { ...model, mappings: model.mappings.map((m) => (changes.has(m.uid) ? { ...m, sourceSql: changes.get(m.uid)! } : m)) };
+  return {
+    ...model,
+    mappings: model.mappings.map((m) => {
+      const change = changes.get(m.uid);
+      if (!change) return m;
+      const expressions = new Map(change.expressions.map((e) => [e.target, e.after]));
+      return { ...m, sourceSql: change.after, columns: expressions.size ? m.columns.map((c) => (expressions.has(c.target) ? { ...c, expression: expressions.get(c.target)! } : c)) : m.columns };
+    }),
+  };
 }
 
 /** Text of a rename for the user: `CUST → CLNT`, `STG_CUST.EMAIL → EMAIL_ADDR`. */

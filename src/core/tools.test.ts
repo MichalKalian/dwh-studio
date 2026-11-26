@@ -158,5 +158,13 @@ describe('rewriting Source SQL after renames', () => {
     const hist = fixed.mappings.find((m) => m.target === 'CUST_H')!.sourceSql;
     expect(hist).toContain('  C.CUST_ID,\n');
     expect(hist).toContain('WHERE C.DELETED_FLG = FALSE');
+    // The query now returns CUST_ID instead of CUST_KEY, so the expression reading that output follows.
+    const histMapping = (m: typeof model) => m.mappings.find((x) => x.target === 'CUST_H')!;
+    const reads = (m: typeof model, output: string) => histMapping(m).columns.filter((c) => c.expression === `SRC.${output}`).length;
+    expect([reads(next, 'CUST_KEY'), reads(next, 'CUST_ID')]).toEqual([1, 0]);
+    expect([reads(fixed, 'CUST_KEY'), reads(fixed, 'CUST_ID')]).toEqual([0, 1]);
+    expect(pendingSqlChanges(next, renames).find((c) => c.mapping.target === 'CUST_H')!.expressions).toEqual([expect.objectContaining({ before: 'SRC.CUST_KEY', after: 'SRC.CUST_ID' })]);
+    // An output with an alias keeps its name; nothing but the SQL changes.
+    expect(pendingSqlChanges(model, [column('STG_CUST', 'EMAIL', 'EMAIL_ADDR')])[0].expressions).toEqual([]);
   });
 });

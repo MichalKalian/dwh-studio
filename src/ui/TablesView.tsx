@@ -5,6 +5,7 @@ import { WORK_STATUSES, type WorkStatus } from '../core/types.ts';
 import type { Model } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
 import { ImportDialog } from './ImportDialog.tsx';
+import { LayerHeading, listKeyDown, useFolded } from './LayerList.tsx';
 import { StatusDot, StatusFilter, matchesStatus } from './StatusFields.tsx';
 import { TableEditor } from './TableEditor.tsx';
 import { UnknownWords } from './UnknownWords.tsx';
@@ -39,6 +40,9 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
     return groupByLayer(filtered, (t) => t, model);
   }, [model, query, area, status]);
 
+  const [folded, toggleLayer] = useFolded('tables');
+  // A search shows what it found, whatever is folded.
+  const hidden = (layer: string) => folded.has(layer) && !query.trim();
   const shown = layers.reduce((n, l) => n + l.items.length, 0);
   // Recommendations (missing descriptions…) are not counted here; they would mark every table.
   const issueCounts = useMemo(() => {
@@ -113,15 +117,12 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
         </ViewBar>
       )}
       <aside className="sidebar">
-        <nav className="table-list">
+        <nav className="table-list" onKeyDown={listKeyDown}>
           {layers.length === 0 && <p className="muted small pad">Žádné tabulky.</p>}
           {layers.map(({ layer, items }) => (
             <div key={layer.code}>
-              <div className="layer" title={layer.name}>
-                {layer.code}
-                {layer.name !== layer.code && <span className="layer-name"> {layer.name}</span>}
-              </div>
-              {items.map((t) => (
+              <LayerHeading layer={layer} count={items.length} folded={hidden(layer.code)} onToggle={() => toggleLayer(layer.code)} />
+              {(hidden(layer.code) ? [] : items).map((t) => (
                 <div key={t.uid} className="table-row">
                   {picked && (
                     <input
