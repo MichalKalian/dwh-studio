@@ -7,6 +7,8 @@ import {
   ROW_HEIGHT,
   areaGroups,
   boxHeight,
+  clip,
+  connector,
   diagramTables,
   foreignKeyColumns,
   groupBoxes,
@@ -16,6 +18,7 @@ import {
   layoutDiagram,
   mainArea,
   nodeKey,
+  rowY,
   visibleColumns,
   type BoxDisplay,
   type DiagramBox,
@@ -586,42 +589,6 @@ function otherAreas(table: Table, model: Model): Area[] {
   return model.areas.filter((a) => table.areas.includes(a.id) && a.id !== main?.id);
 }
 
-/** Vertical offset (from the box top) of a column row, or the header middle if the column is hidden. */
-function rowY(table: Table, column: string | undefined, display: BoxDisplay): number {
-  const cols = visibleColumns(table, display);
-  const i = column ? cols.findIndex((c) => c.code === column) : -1;
-  return i === -1 ? HEADER_HEIGHT / 2 : HEADER_HEIGHT + 4 + i * ROW_HEIGHT + ROW_HEIGHT / 2;
-}
-
-/** Bezier connector between two boxes, leaving/entering on the facing sides. */
-function connector(a: DiagramNode, _ta: Table, ay: number, b: DiagramNode, _tb: Table, by: number) {
-  const acx = a.x + BOX_WIDTH / 2;
-  const bcx = b.x + BOX_WIDTH / 2;
-  let x1: number, x2: number, d1: number, d2: number;
-  if (Math.abs(acx - bcx) < BOX_WIDTH * 0.8) {
-    // Boxes above each other: loop out on the right side.
-    x1 = a.x + BOX_WIDTH;
-    x2 = b.x + BOX_WIDTH;
-    d1 = 1;
-    d2 = 1;
-  } else if (acx < bcx) {
-    x1 = a.x + BOX_WIDTH;
-    x2 = b.x;
-    d1 = 1;
-    d2 = -1;
-  } else {
-    x1 = a.x;
-    x2 = b.x + BOX_WIDTH;
-    d1 = -1;
-    d2 = 1;
-  }
-  const y1 = a.y + ay;
-  const y2 = b.y + by;
-  const c = Math.max(50, Math.abs(x2 - x1) / 2);
-  const d = `M ${x1} ${y1} C ${x1 + d1 * c} ${y1}, ${x2 + d2 * c} ${y2}, ${x2} ${y2}`;
-  return { d, x1, y1, x2, y2, d1, d2, mx: (x1 + x2) / 2 + (d1 === d2 ? d1 * c * 0.75 : 0), my: (y1 + y2) / 2 };
-}
-
 /** Crow's foot notation: "many" = three prongs, "one" = two bars. `dir` points away from the box. */
 function endMarker(x: number, y: number, dir: number, kind: 'one' | 'many', className: string) {
   if (kind === 'many') {
@@ -736,8 +703,4 @@ function TableBox(props: {
       )}
     </g>
   );
-}
-
-function clip(s: string, n: number): string {
-  return s.length > n ? `${s.slice(0, n - 1)}…` : s;
 }

@@ -61,7 +61,7 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
 - **Navigace:** horní záložky jsou skupiny (`TABS` v `App.tsx`), pohledy se podzáložkami jsou ve Výstupech
   (SQL, Test, Dokumentace) a Nastavení (model, glosář, standardy). Přechody dělej přes `go()`, aby fungovalo
   tlačítko Zpět. Nový pohled přidej do `VIEWS` i do `TABS`.
-- **Výstupy mimo model:** dokumentace (`src/core/docs.ts`, HTML a CSV) a vygenerované SQL zapsané do
+- **Výstupy mimo model:** dokumentace (`src/core/docs.ts`, HTML a CSV; rozsah `DocScope` = celý model, vrstva nebo oblast, volba `draft` = návrh se stavy a poznámkami; diagram do ní kreslí `diagramSvg` v `src/core/diagramsvg.ts` bez prohlížeče, geometrii sdílí s `DiagramView` přes `connector`/`rowY` v `diagram.ts`) a vygenerované SQL zapsané do
   `generated/<dialekt>/` (`src/core/outputs.ts`: `ddl`, `load`, `tests`, `orchestration`). Složku `generated/` aplikace jen zapisuje, model z ní nečte.
 - **Záloha neuložené práce:** dokud má model neuložené změny, ukládá se koncept do localStorage
   (`src/core/draft.ts`, klíč podle názvu složky a modelu). Při otevření se nabídne obnovení, nikdy se
@@ -135,7 +135,8 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   derive.ts              navazující tabulka s mappingem (flow.test.ts pokrývá lineage, import, derive, mřížku)
   diff.ts, search.ts     rozdíl textů po řádcích, hledání v modelu (tools.test.ts)
   sqlformat.ts, compare.ts, replace.ts  formátování SQL, porovnání verzí, najít a nahradit (batch3.test.ts)
-  docs.ts, outputs.ts    dokumentace modelu (HTML, CSV), vygenerované SQL do složky modelu (outputs.test.ts)
+  diagramsvg.ts          diagram jako samostatné SVG (pro dokumentaci)
+  docs.ts, outputs.ts    dokumentace modelu (HTML s diagramem, CSV), vygenerované SQL do složky modelu (outputs.test.ts)
   migration.ts           změnový skript (CREATE/ALTER) mezi dvěma verzemi modelu
   mapsource.ts           mapování cílových sloupců ze sloupců zdrojových tabulek
   draft.ts, glossaryio.ts, sqlcheck.ts  záloha neuložené práce, import glosáře, kontrola SQL (assist.test.ts)
@@ -167,7 +168,7 @@ rozbije. Používej seznamy objektů. Při změně formátu zvyš `MODEL_FORMAT_
 `migrateManifest` (manifest) nebo `migrateStandards` (standardy).
 
 Bez externích UI knihoven kromě CodeMirroru 6 pro editor SQL (`src/ui/SqlEditor.tsx`): diagram je vlastní SVG,
-styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~1,25 MB, z toho CodeMirror asi 400 kB a DuckDB API s Arrow asi 210 kB).
+styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~1,3 MB, z toho CodeMirror asi 400 kB a DuckDB API s Arrow asi 210 kB).
 
 ## Příkazy
 ```bash
@@ -208,6 +209,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.19 – stabilní ID tabulek a sloupců v YAML (formát 9)
    ✅ 0.20 – popisy jako komentáře v DDL (`commentDdl`, `tableScript` v `sqlgen.ts`), celý skript tabulky v editoru
    ✅ 0.21 – plán plnění s etapami a Airflow DAG, kontroly kvality dat z modelu (v testu i v `generated/`)
+   ✅ 0.22 – nová dokumentace: vždy s diagramem, rozsah (model, vrstva, oblast), režim návrhu
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

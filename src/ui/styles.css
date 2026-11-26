@@ -1422,8 +1422,8 @@ button.grow {
 }
 .doc-preview {
   width: 100%;
-  height: calc(100vh - 290px);
-  min-height: 360px;
+  height: calc(100vh - 330px);
+  min-height: 420px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: #fff;

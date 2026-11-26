@@ -292,6 +292,16 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     await app.click('Dokumentace');
     const doc = await app.page.$eval('iframe.doc-preview', (f) => (f as HTMLIFrameElement).srcdoc);
     expect(doc.split('<section class="table"').length - 1).toBe(26);
+    // The diagram is always part of the document; a layer and the draft mark can be chosen.
+    expect(doc.split('<svg ').length - 1).toBe(1);
+    await app.select('.docs select', 'layer:CORE');
+    await app.page.$$eval('.docs label.check input', (boxes) => (boxes[0] as HTMLInputElement).click());
+    await sleep(250);
+    const draft = await app.page.$eval('iframe.doc-preview', (f) => (f as HTMLIFrameElement).srcdoc);
+    expect(draft.split('<section class="table"').length - 1).toBe(6);
+    expect(draft).toContain('<body class="draft">');
+    expect(draft).toContain('<p class="scope">Vrstva CORE – Core</p>');
+    expect(draft.split('<svg ').length - 1).toBe(1);
 
     await app.click('Generované SQL');
     await app.click('Uložit SQL do složky modelu');

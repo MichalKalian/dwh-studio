@@ -261,6 +261,8 @@ export function layoutByAreas(
   stored: DiagramNode[] | undefined,
   display: ColumnDisplay | BoxDisplay,
   everyArea = false,
+  /** Layout of the tables inside one area; by layer unless given. */
+  inside: (tables: Table[]) => Map<string, DiagramNode> = (group) => layoutDiagram(model, group, [], display),
 ): Map<string, DiagramNode> {
   const groups = areaGroups(model, tables, everyArea);
   const node = (g: AreaGroup, t: Table, x: number, y: number): DiagramNode =>
@@ -273,7 +275,7 @@ export function layoutByAreas(
   let rowHeight = 0;
   for (const g of groups) {
     // Inside one group a table occurs once, so the layout by table code can be reused.
-    const inner = layoutDiagram(model, g.tables, [], display);
+    const inner = inside(g.tables);
     const frame = groupFrame({ ...g, shortcuts: undefined }, inner, display)!;
     if (x > 0 && x + frame.width > ROW_WIDTH) {
       x = 0;
@@ -326,6 +328,62 @@ export function layoutByAreas(
       }
       right += GROUP_GAP + block.width;
     }
+  }
+  return result;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Geometry shared by the interactive diagram and the diagram drawn into the documentation
+
+/** Vertical offset (from the box top) of a column row, or the header middle if the column is hidden. */
+export function rowY(table: Table, column: string | undefined, display: ColumnDisplay | BoxDisplay): number {
+  const cols = visibleColumns(table, display);
+  const i = column ? cols.findIndex((c) => c.code === column) : -1;
+  return i === -1 ? HEADER_HEIGHT / 2 : HEADER_HEIGHT + 4 + i * ROW_HEIGHT + ROW_HEIGHT / 2;
+}
+
+/** Bezier connector between two boxes, leaving/entering on the facing sides. */
+export function connector(a: DiagramNode, _ta: Table, ay: number, b: DiagramNode, _tb: Table, by: number) {
+  const acx = a.x + BOX_WIDTH / 2;
+  const bcx = b.x + BOX_WIDTH / 2;
+  let x1: number, x2: number, d1: number, d2: number;
+  if (Math.abs(acx - bcx) < BOX_WIDTH * 0.8) {
+    // Boxes above each other: loop out on the right side.
+    x1 = a.x + BOX_WIDTH;
+    x2 = b.x + BOX_WIDTH;
+    d1 = 1;
+    d2 = 1;
+  } else if (acx < bcx) {
+    x1 = a.x + BOX_WIDTH;
+    x2 = b.x;
+    d1 = 1;
+    d2 = -1;
+  } else {
+    x1 = a.x;
+    x2 = b.x + BOX_WIDTH;
+    d1 = -1;
+    d2 = 1;
+  }
+  const y1 = a.y + ay;
+  const y2 = b.y + by;
+  const c = Math.max(50, Math.abs(x2 - x1) / 2);
+  const d = `M ${x1} ${y1} C ${x1 + d1 * c} ${y1}, ${x2 + d2 * c} ${y2}, ${x2} ${y2}`;
+  return { d, x1, y1, x2, y2, d1, d2, mx: (x1 + x2) / 2 + (d1 === d2 ? d1 * c * 0.75 : 0), my: (y1 + y2) / 2 };
+}
+
+/** Shortens a text to `n` characters. */
+export function clip(s: string, n: number): string {
+  return s.length > n ? `${s.slice(0, n - 1)}…` : s;
+}
+
+/** Automatic layout of tables that have nothing to order them by (one layer): columns of similar height. */
+export function layoutGrid(tables: Table[], display: ColumnDisplay | BoxDisplay): Map<string, DiagramNode> {
+  const result = new Map<string, DiagramNode>();
+  const heights = new Array<number>(Math.min(4, Math.ceil(Math.sqrt(tables.length)))).fill(0);
+  for (const t of [...tables].sort((a, b) => a.code.localeCompare(b.code))) {
+    const col = heights.indexOf(Math.min(...heights));
+    result.set(t.code, { table: t.code, x: col * (BOX_WIDTH + GAP_X), y: heights[col] });
+    heights[col] += boxHeight(t, display) + GAP_Y;
   }
   return result;
 }

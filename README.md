@@ -48,7 +48,7 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
   lze vypnout, nastavení se ukládá s modelem.
 - **Změnový skript**: CREATE a ALTER příkazy mezi dvěma verzemi modelu (poslední uložený stav nebo jiná
   složka, například klon s větví main).
-- **Dokumentace modelu**: datový slovník jako jeden soubor HTML a seznamy sloupců a tabulek v CSV pro Excel.
+- **Dokumentace modelu**: datový slovník s diagramem jako jeden soubor HTML (celý model, jedna vrstva nebo oblast; i jako návrh k připomínkám) a seznamy sloupců a tabulek v CSV pro Excel.
   Vygenerované SQL lze uložit do složky modelu (`generated/<dialekt>/`), jeden soubor na tabulku a mapping.
 - **Tmavý režim** a možnost skrýt standardní sloupce v editoru, diagramu i mappingu.
 - **Linie sloupců, kopie tabulky, hromadné akce, najít a nahradit** (Ctrl+H) a **stav rozpracovanosti**

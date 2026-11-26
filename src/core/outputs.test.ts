@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { columnsCsv, modelDocHtml, tablesCsv } from './docs.ts';
+import { columnsCsv, docDiagram, modelDocHtml, scopeModel, tablesCsv } from './docs.ts';
 import { createCoreExample as createExampleModel } from './example.ts';
 import { generatedSqlFiles, syncGeneratedSql } from './outputs.ts';
+import { findTableType } from './tables.ts';
 import { defaultModel } from './testing.ts';
 import type { Model } from './types.ts';
 import { serializeModel, type ModelStorage } from './yamlio.ts';
@@ -33,15 +34,72 @@ describe('documentation', () => {
     expect(html.match(/<section class="table"/g)).toHaveLength(13);
     expect(html).toContain('<h3><span class="code">CORE.CUST</span> – Customer</h3>');
     expect(html).toContain('<p>Bank customers.</p><p>Zákazníci banky.</p>');
-    expect(html).toContain('<td class="code">CUST_NUM</td><td>Customer Number</td><td class="code">string(20)</td><td class="flag">BK</td><td>NOT NULL</td>');
-    expect(html).toContain('<td class="code">CNTRY_KEY</td><td>Country Key</td><td class="code">bigint</td><td class="flag">FK</td>');
+    expect(html).toContain('<td class="code">CUST_NUM</td><td>Customer Number</td><td class="code">string(20)</td><td class="flag"><b class="k-bk">BK</b></td><td class="nn">NOT NULL</td>');
+    expect(html).toContain('<td class="code">CNTRY_KEY</td><td>Country Key</td><td class="code">bigint</td><td class="flag"><b class="k-fk">FK</b></td>');
     expect(html).toContain('<li><a href="#t-REF_CNTRY" class="code">REF_CNTRY</a> <span class="muted">(N:1; CNTRY_KEY → CNTRY_KEY)</span></li>');
     expect(html).toContain('<span class="code">CORE_CUST_MERGE</span> · Merge / SCD1 · zdroje: <a href="#t-STG_CUST" class="code">STG_CUST</a>, <a href="#t-REF_CNTRY" class="code">REF_CNTRY</a>');
     expect(html).toContain('<h4>Plní tabulky</h4><p><a href="#t-CUST_H" class="code">CUST_H</a>, <a href="#t-D_CUST" class="code">D_CUST</a></p>');
     expect(html).toContain('LEFT JOIN REF.REF_CNTRY C');
     // Layers in their order, each table once.
-    expect(html.indexOf('<h2>STG – Staging</h2>')).toBeLessThan(html.indexOf('<h2>CORE – Core</h2>'));
-    expect(html).not.toContain('<h2>Glosář</h2>');
+    expect(html.indexOf('<h2 id="l-STG">STG – Staging<small>')).toBeLessThan(html.indexOf('<h2 id="l-CORE">CORE – Core<small>'));
+    expect(html).not.toContain('<h2 id="glosar">Glosář</h2>');
+  });
+
+  it('always draws the diagram, with boxes linked to the chapters of the tables', () => {
+    const html = modelDocHtml(model);
+    expect(html).toContain('<h2 id="diagram">Diagram</h2>');
+    expect(html.match(/<svg /g)).toHaveLength(1);
+    // Every table has a box that leads to its chapter; the whole model is framed by areas.
+    expect(html.match(/<a href="#t-[A-Z_]+"><g transform=/g)).toHaveLength(13);
+    expect(html).toContain('>Zákazník<tspan');
+    // Relations: crow's foot at the child, and the history link.
+    expect(html).toContain('<title>CUST → REF_CNTRY (N:1)');
+    expect(html).toContain('>historie</text>');
+    // Stored positions of the diagram are used.
+    const moved = { ...model, diagrams: [{ id: 'all', nodes: [{ table: 'CUST', x: 7777, y: 55 }] }] };
+    expect(modelDocHtml(moved)).toContain('<g transform="translate(7777,55)">');
+    expect(docDiagram(model, { kind: 'all' }, 'none').display.columns).toBe('none');
+  });
+
+  it('covers one layer or one area', () => {
+    const core = modelDocHtml(model, { scope: { kind: 'layer', code: 'CORE' } });
+    expect(core).toContain('<title>Ukázkový model – banka – Vrstva CORE – Core – dokumentace modelu</title>');
+    const coreTables = model.tables.filter((t) => findTableType(model.standards, t.type)?.layer === 'CORE');
+    expect(core.match(/<section class="table"/g)).toHaveLength(coreTables.length);
+    expect(core).toContain('<h3><span class="code">CORE.CUST</span> – Customer</h3>');
+    expect(core).not.toContain('id="t-STG_CUST"');
+    // A table outside the document is named but not linked, in the text and in the diagram.
+    expect(core).toContain('zdroje: <span class="code">STG_CUST</span>');
+    expect(core).not.toContain('href="#t-STG_CUST"');
+    expect(scopeModel(model, { kind: 'layer', code: 'CORE' }).mappings.every((m) => coreTables.some((t) => t.code === m.target))).toBe(true);
+
+    const area = model.areas.find((a) => docDiagram(model, { kind: 'area', id: a.id }).external.size > 0)!;
+    const own = model.tables.filter((t) => t.areas.includes(area.id));
+    const html = modelDocHtml(model, { scope: { kind: 'area', id: area.id } });
+    expect(html).toContain(`<p class="scope">Oblast ${area.name}</p>`);
+    expect(html.match(/<section class="table"/g)).toHaveLength(own.length);
+    // The diagram of an area also shows the tables it refers to, as in the application.
+    const diagram = docDiagram(model, { kind: 'area', id: area.id });
+    expect(diagram.boxes.length).toBe(own.length + diagram.external.size);
+    expect(diagram.external.size).toBeGreaterThan(0);
+    expect(html).toContain('tabulka mimo tento dokument');
+    // An empty scope still gives a document.
+    expect(modelDocHtml(model, { scope: { kind: 'layer', code: 'NONE' } })).toContain('nejsou žádné tabulky');
+  });
+
+  it('marks a draft and shows the work status and notes only there', () => {
+    const noted = { ...model, tables: model.tables.map((t) => (t.code === 'CUST' ? { ...t, status: 'draft' as const, note: 'Chybí segment <B2B>' } : t)) };
+    const draft = modelDocHtml(noted, { draft: true, date: '26. 11. 2026' });
+    expect(draft).toContain('<title>Ukázkový model – banka – návrh modelu</title>');
+    expect(draft).toContain('<body class="draft">');
+    expect(draft).toContain('<h2 id="stav">Stav rozpracovanosti</h2>');
+    expect(draft).toContain('<span class="status draft">Návrh 1</span>');
+    expect(draft).toContain('<td><span class="status draft">Návrh</span></td><td>Chybí segment &lt;B2B&gt;</td>');
+    expect(draft).toContain('<li><b>26. 11. 2026</b><span>datum návrhu</span></li>');
+    const final = modelDocHtml(noted);
+    expect(final).not.toContain('Chybí segment');
+    expect(final).not.toContain('<body class="draft">');
+    expect(final).not.toContain('id="stav"');
   });
 
   it('escapes text and follows the options', () => {
@@ -51,7 +109,7 @@ describe('documentation', () => {
     expect(html).toContain('<p>1 &lt; 2 &amp; &lt;script&gt;</p>');
     expect(html).not.toContain('<script>');
     expect(html).not.toContain('<pre>');
-    expect(html).toContain('<h2>Glosář</h2>');
+    expect(html).toContain('<h2 id="glosar">Glosář</h2>');
     // The scheme decides the chapters.
     expect(modelDocHtml({ ...model, manifest: { ...model.manifest, layerScheme: 'levels' } })).toContain('<h3><span class="code">L1.CUST</span> – Customer</h3>');
   });

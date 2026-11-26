@@ -3,6 +3,13 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.22.0 – 2026-11-26
+
+- Nová podoba dokumentace modelu: obsah v postranním panelu, souhrn v hlavičce, přehled tabulek u každé vrstvy, tabulky jako karty, barevné značky klíčů, popisy EN a CZ v jednom sloupci a seznam tabulek, které na tabulku odkazují.
+- Dokumentace vždy obsahuje diagram. Kliknutím na tabulku v diagramu se přejde na její popis. Celý model se kreslí podle oblastí, oblast svým diagramem z aplikace (včetně ručního rozmístění); volí se, zda tabulky ukazují klíče, všechny sloupce nebo jen názvy.
+- Rozsah dokumentace: celý model, jedna vrstva nebo jedna oblast. Stejný rozsah platí i pro seznamy v CSV.
+- Dokumentace jako návrh: dokument je označený jako návrh k připomínkám (pruh v hlavičce a vodoznak), má datum a navíc ukazuje stavy rozpracovanosti a poznámky pro tým u tabulek a mappingů se souhrnem otevřených bodů.
+
 ## 0.21.0 – 2026-11-26
 
 - Pořadí plnění: Výstupy → Generované SQL ukazují plán plnění. U každého mappingu je vidět, na které mappingy čeká, a etapa; mappingy stejné etapy na sobě nezávisejí a mohou běžet souběžně.
