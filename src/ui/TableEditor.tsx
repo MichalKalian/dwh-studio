@@ -256,31 +256,41 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             </label>
             <label className="c6">
               Popis anglicky (EN)
-              <textarea rows={2} lang="en" value={table.descriptionEn ?? ''} onChange={(e) => commit({ ...table, descriptionEn: e.target.value || undefined })} />
+              <textarea rows={1} lang="en" value={table.descriptionEn ?? ''} onChange={(e) => commit({ ...table, descriptionEn: e.target.value || undefined })} />
             </label>
             <label className="c6">
               Popis česky (CZ)
-              <textarea rows={2} lang="cs" value={table.descriptionCz ?? ''} onChange={(e) => commit({ ...table, descriptionCz: e.target.value || undefined })} />
+              <textarea rows={1} lang="cs" value={table.descriptionCz ?? ''} onChange={(e) => commit({ ...table, descriptionCz: e.target.value || undefined })} />
             </label>
             <div className="field c6">
               <div className="label">Oblasti</div>
               <div className="chips">
-                {model.areas.map((a) => {
-                  const on = table.areas.includes(a.id);
-                  return (
-                    <button
-                      key={a.id}
-                      className={`chip ${on ? 'on' : ''}`}
-                      style={on ? { background: a.color, borderColor: a.color } : undefined}
-                      onClick={() => commit({ ...table, areas: on ? table.areas.filter((x) => x !== a.id) : [...table.areas, a.id] })}
-                      title={a.id === main?.id && table.areas.length > 1 ? 'Hlavní oblast tabulky' : a.description}
-                    >
-                      {a.id === main?.id && table.areas.length > 1 ? '★ ' : ''}
-                      {a.name}
+                {/* Only the areas of the table are listed; a model can have dozens of them. */}
+                {tableAreas.map((a) => (
+                  <span key={a.id} className="chip on area-chip" style={{ background: a.color, borderColor: a.color }} title={a.id === main?.id && tableAreas.length > 1 ? 'Hlavní oblast tabulky' : a.description}>
+                    {a.id === main?.id && tableAreas.length > 1 ? '★ ' : ''}
+                    {a.name}
+                    <button className="chip-x" title={`Odebrat z oblasti ${a.name}`} onClick={() => commit({ ...table, areas: table.areas.filter((x) => x !== a.id) })}>
+                      ✕
                     </button>
-                  );
-                })}
-                {model.areas.length === 0 && <span className="muted small">Zatím nejsou žádné oblasti.</span>}
+                  </span>
+                ))}
+                {model.areas.length === 0 ? (
+                  <span className="muted small">Zatím nejsou žádné oblasti.</span>
+                ) : (
+                  tableAreas.length < model.areas.length && (
+                    <select className="add-area" value="" title="Zařadit tabulku do další oblasti" onChange={(e) => e.target.value && commit({ ...table, areas: [...table.areas, e.target.value] })}>
+                      <option value="">+ Přidat oblast…</option>
+                      {model.areas
+                        .filter((a) => !table.areas.includes(a.id))
+                        .map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name}
+                          </option>
+                        ))}
+                    </select>
+                  )
+                )}
                 {main && tableAreas.length > 1 && (
                   <label className="inline" title="V diagramu podle oblastí je tabulka zakreslená ve své hlavní oblasti; ostatní oblasti jsou u ní vyznačené tečkou.">
                     hlavní

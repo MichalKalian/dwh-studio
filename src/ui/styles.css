@@ -1782,3 +1782,37 @@ table.load-plan tr.stage-start td {
 .view-bar .findings-bar .level-filter {
   padding: 3px 10px;
 }
+
+/* Table properties stay low: descriptions grow with their text, only the areas of the table are listed. */
+.props-grid textarea {
+  field-sizing: content;
+  min-height: 0;
+  max-height: 9em;
+  resize: vertical;
+}
+.props-grid .chips {
+  align-items: center;
+}
+.area-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid;
+}
+.area-chip .chip-x {
+  color: inherit;
+  opacity: 0.75;
+  font-size: 11px;
+}
+.area-chip .chip-x:hover {
+  opacity: 1;
+}
+.props-grid select.add-area {
+  width: auto;
+  max-width: 150px;
+  height: 26px;
+  padding: 2px 6px;
+  font-size: 12px;
+  border-radius: 14px;
+  color: var(--muted);
+}

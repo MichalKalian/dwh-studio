@@ -3,6 +3,11 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.26.1 – 2026-11-26
+
+- Nižší vlastnosti tabulky, aby byly sloupce vidět hned: u Oblastí se vypisují jen oblasti, do kterých tabulka patří (odebírají se křížkem), další se přidá z nabídky „+ Přidat oblast…“. Dosud se vypisovaly všechny oblasti modelu, což u modelu s desítkami oblastí zabralo půl obrazovky.
+- Popisy tabulky mají jeden řádek a rostou s textem.
+
 ## 0.26.0 – 2026-11-26
 
 - Jednotné ovládání: každý pohled se ovládá z jedné lišty pod záložkami. Vlevo v ní jsou podzáložky, hledání a filtry, vpravo akce (nová tabulka, import, uložit SQL, stáhnout dokumentaci…). Panel vlevo u Tabulek a Mappingů už jen vypisuje objekty k výběru.
