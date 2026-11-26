@@ -75,7 +75,7 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   úložištěm nad localStorage; tak se dá ověřit otevření, uložení, obnova konceptu i zápis `generated/`.
 - **Historie změn:** každá změna modelu jde přes `mutate` v `useModelStore.ts`, který ukládá předchozí stav pro
   Zpět/Znovu (rychle po sobě jdoucí změny slučuje do jednoho kroku) a sbírá přejmenování. Model neměň jinak.
-- **Předvolby prohlížeče** (tmavý režim, skrytí standardních sloupců) jsou v localStorage (`src/ui/prefs.ts`),
+- **Předvolby prohlížeče** (tmavý režim, skrytí standardních sloupců, sbalená karta vlastností tabulky) jsou v localStorage (`src/ui/prefs.ts`),
   ne v modelu. Barvy piš jen přes CSS proměnné ve `styles.css`, jinak se rozbije tmavý režim; diagram je
   barví třídami `d-*` a export do SVG je převádí na atributy.
 - **Mappingy:** mapping (`mappings/<id>.yaml`, ID vzniká ze šablony `naming.mapping_template`, výchozí

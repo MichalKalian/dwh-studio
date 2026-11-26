@@ -3,6 +3,12 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.19.1 – 2026-11-26
+
+- Přehlednější editor tabulky: vlastnosti jsou v jedné kartě se zarovnanou mřížkou (název, kód, typ a stav v jednom řádku, pod nimi popisy, oblasti a poznámka).
+- Kartu vlastností lze sbalit, aby sloupce začínaly hned pod názvem; sbalená ukazuje oblasti, popis a poznámku. Volba se pamatuje.
+- Historizovaná tabulka se vytváří tlačítkem v záhlaví a odkaz na ni je v řádku pod názvem; stav tabulky je vidět jako tečka u názvu.
+
 ## 0.19.0 – 2026-11-26
 
 - Stabilní ID tabulek a sloupců: každá tabulka a každý sloupec má v YAML trvalé `id`, které se při přejmenování nemění. Dvě verze modelu (větve, složky) se tak shodnou na tom, která tabulka a který sloupec je který.

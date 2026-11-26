@@ -1516,3 +1516,115 @@ button.active-toggle {
   color: var(--d-bk);
   text-decoration: none;
 }
+
+/* Table editor: properties of the table in one card that can be folded away */
+.editor-head h2 .status-dot {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.props {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 14px;
+}
+.props-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  text-align: left;
+}
+.props-toggle .caret {
+  width: 10px;
+}
+.props-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.props-summary > span:not(.chip) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.props-summary .chip {
+  flex-shrink: 0;
+  border: 1px solid;
+}
+.props-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 12px 16px;
+  padding: 2px 14px 14px;
+}
+.props-grid > label,
+.props-grid .field > label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.props-grid input,
+.props-grid select,
+.props-grid textarea {
+  color: var(--text);
+  font-size: 14px;
+}
+.props-grid input,
+.props-grid select {
+  height: 32px;
+  box-sizing: border-box;
+}
+.props-grid label.inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+.props-grid label.inline select {
+  font-size: 12px;
+}
+.props-grid textarea {
+  resize: vertical;
+  min-height: 52px;
+}
+.props-grid input.mono {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+.props-grid .hint {
+  opacity: 0.75;
+}
+.props-grid .c2 {
+  grid-column: span 2;
+}
+.props-grid .c3 {
+  grid-column: span 3;
+}
+.props-grid .c4 {
+  grid-column: span 4;
+}
+.props-grid .c6 {
+  grid-column: span 6;
+}
+@media (max-width: 1250px) {
+  .props-grid .c2,
+  .props-grid .c3,
+  .props-grid .c4 {
+    grid-column: span 6;
+  }
+}

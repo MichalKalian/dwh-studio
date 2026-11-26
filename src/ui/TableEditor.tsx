@@ -13,11 +13,11 @@ import {
 import { mainArea } from '../core/diagram.ts';
 import { createMapping } from '../core/mappings.ts';
 import { qualifiedName, tableDdl } from '../core/sqlgen.ts';
-import type { Cardinality, Column, Model, Relation, Table } from '../core/types.ts';
+import { WORK_STATUSES, type Cardinality, type Column, type Model, type Relation, type Table, type WorkStatus } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
 import { useFlag, usePref } from './prefs.ts';
 import { SqlOutput } from './SqlOutput.tsx';
-import { StatusFields } from './StatusFields.tsx';
+import { StatusDot } from './StatusFields.tsx';
 import { UnknownWords } from './UnknownWords.tsx';
 import type { ModelStore } from './useModelStore.ts';
 
@@ -120,18 +120,48 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
   const histCode = histType ? `${histType.codePrefix ?? ''}${baseCodeOf(table, type)}${histType.codeSuffix ?? ''}` : '';
   const histConflict = !table.historizedTable && model.tables.some((t) => t.code === histCode);
   const unknownWords = table.codeLocked ? [] : ctx.glossary.generate(table.name, ctx.naming).unknownWords;
+  /** The properties can be folded away, so that the columns start right under the title. */
+  const [propsOpen, setPropsOpen] = useFlag('table.props', true);
+  const tableAreas = model.areas.filter((a) => table.areas.includes(a.id)).sort((a, b) => table.areas.indexOf(a.id) - table.areas.indexOf(b.id));
 
   return (
     <div className="editor">
       <div className="editor-head">
         <div>
-          <h2>{table.name || '(bez názvu)'}</h2>
+          <h2>
+            {table.name || '(bez názvu)'} <StatusDot status={table.status} />
+          </h2>
           <div className="muted">
             <code title="Schéma (vrstva) a kód tabulky v databázi">{qualifiedName(table, model)}</code>{' '}
             · {type?.name ?? table.type}
+            {table.historizedTable && (
+              <>
+                {' · historie v '}
+                <button className="link" title="Historizovaná tabulka; její sloupce se při změně této tabulky synchronizují automaticky" onClick={() => onSelect(table.historizedTable)}>
+                  {table.historizedTable}
+                </button>
+              </>
+            )}
+            {table.historizes && (
+              <>
+                {' · historizuje '}
+                <button className="link" title="Sloupce „z domény“ se přebírají automaticky, upravujte je ve zdrojové tabulce" onClick={() => onSelect(table.historizes)}>
+                  {table.historizes}
+                </button>
+              </>
+            )}
           </div>
         </div>
         <span className="row">
+          {histType && !table.historizedTable && (
+            <button
+              disabled={histConflict}
+              title={histConflict ? `Tabulka ${histCode} už existuje.` : `Vytvoří tabulku ${histCode} (${histType.name}: platnost od–do, příznak aktuální verze). Její sloupce se pak synchronizují automaticky.`}
+              onClick={() => store.actions.createHistorized(table.uid!)}
+            >
+              + Historie {histCode}
+            </button>
+          )}
           <button
             title="Vytvoří kopii tabulky se stejnými sloupci a vazbami pod novým názvem"
             onClick={() => {
@@ -148,131 +178,126 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
           >
             Duplikovat
           </button>
-        <button
-          className="danger"
-          onClick={() => {
-            if (confirm(`Smazat tabulku ${table.code}?`)) {
-              store.actions.deleteTable(table.uid!);
-              onSelect(undefined);
-            }
-          }}
-        >
-          Smazat
-        </button>
+          <button
+            className="danger"
+            onClick={() => {
+              if (confirm(`Smazat tabulku ${table.code}?`)) {
+                store.actions.deleteTable(table.uid!);
+                onSelect(undefined);
+              }
+            }}
+          >
+            Smazat
+          </button>
         </span>
       </div>
 
-      <div className="grid-form">
-        <div className="field">
-          <label>
-            Název (anglicky)
-            <input value={table.name} onChange={(e) => header({ name: e.target.value })} />
-          </label>
-          <UnknownWords words={unknownWords} model={model} store={store} />
-        </div>
-        <label>
-          Kód
-          <div className="row tight">
-            <input value={table.code} onChange={(e) => header({ code: e.target.value.toUpperCase() })} />
-            {table.codeLocked && (
-              <button title="Kód zase generovat z glosáře" onClick={() => commit(updateTableHeader({ ...table, codeLocked: false }, {}, ctx, source))}>
-                Z glosáře
-              </button>
-            )}
-          </div>
-          <span className="muted small">{table.codeLocked ? 'Kód je zadaný ručně.' : 'Generováno z glosáře.'}</span>
-        </label>
-        <label>
-          Typ tabulky
-          <select value={table.type} onChange={(e) => header({ type: e.target.value })}>
-            {model.standards.tableTypes.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name} ({t.layer})
-              </option>
-            ))}
-          </select>
-        </label>
-        <StatusFields status={table.status} note={table.note} onChange={(patch) => commit({ ...table, ...patch })} />
-        <div className="pair">
-          <label>
-            Popis anglicky (EN)
-            <textarea rows={2} lang="en" value={table.descriptionEn ?? ''} onChange={(e) => commit({ ...table, descriptionEn: e.target.value || undefined })} />
-          </label>
-          <label>
-            Popis česky (CZ)
-            <textarea rows={2} lang="cs" value={table.descriptionCz ?? ''} onChange={(e) => commit({ ...table, descriptionCz: e.target.value || undefined })} />
-          </label>
-        </div>
-        <div className="pair one">
-          <div className="label">Oblasti</div>
-          <div className="chips">
-            {model.areas.map((a) => {
-              const on = table.areas.includes(a.id);
-              return (
-                <button
-                  key={a.id}
-                  className={`chip ${on ? 'on' : ''}`}
-                  style={on ? { background: a.color, borderColor: a.color } : undefined}
-                  onClick={() => commit({ ...table, areas: on ? table.areas.filter((x) => x !== a.id) : [...table.areas, a.id] })}
-                  title={a.id === main?.id && table.areas.length > 1 ? 'Hlavní oblast tabulky' : a.description}
-                >
-                  {a.id === main?.id && table.areas.length > 1 ? '★ ' : ''}
+      <section className={`props ${propsOpen ? 'open' : ''}`}>
+        <button className="props-toggle" aria-expanded={propsOpen} title={propsOpen ? 'Sbalit vlastnosti tabulky' : 'Rozbalit vlastnosti tabulky'} onClick={() => setPropsOpen(!propsOpen)}>
+          <span className="caret">{propsOpen ? '▾' : '▸'}</span> Vlastnosti
+          {!propsOpen && (
+            <span className="props-summary">
+              {tableAreas.map((a) => (
+                <span key={a.id} className="chip on" style={{ background: a.color, borderColor: a.color }}>
                   {a.name}
-                </button>
-              );
-            })}
-            {model.areas.length === 0 && <span className="muted small">Zatím nejsou žádné oblasti.</span>}
-            {main && table.areas.filter((id) => model.areas.some((a) => a.id === id)).length > 1 && (
-              <label className="inline" title="V diagramu podle oblastí je tabulka zakreslená ve své hlavní oblasti; ostatní oblasti jsou u ní vyznačené tečkou.">
-                hlavní
-                <select value={main.id} onChange={(e) => commit({ ...table, areas: [e.target.value, ...table.areas.filter((x) => x !== e.target.value)] })}>
-                  {model.areas
-                    .filter((a) => table.areas.includes(a.id))
-                    .map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {histType && (
-        <div className="panel">
-          {table.historizedTable ? (
-            <>
-              Historizovaná tabulka:{' '}
-              <button className="link" onClick={() => onSelect(table.historizedTable)}>
-                {table.historizedTable}
-              </button>{' '}
-              <span className="muted small">– sloupce se při změně této tabulky synchronizují automaticky.</span>
-            </>
-          ) : (
-            <>
-              <button disabled={histConflict} onClick={() => store.actions.createHistorized(table.uid!)}>
-                Vytvořit historizovanou tabulku {histCode}
-              </button>{' '}
-              {histConflict ? (
-                <span className="warn-text small">Tabulka {histCode} už existuje.</span>
-              ) : (
-                <span className="muted small">({histType.name}: platnost od–do, příznak aktuální verze)</span>
-              )}
-            </>
+                </span>
+              ))}
+              <span className="muted">{table.descriptionCz || table.descriptionEn || 'Bez popisu'}</span>
+              {table.note && <span className="warn-text">✎ {table.note}</span>}
+            </span>
           )}
-        </div>
-      )}
-      {table.historizes && (
-        <div className="panel">
-          Historizuje tabulku{' '}
-          <button className="link" onClick={() => onSelect(table.historizes)}>
-            {table.historizes}
-          </button>
-          . <span className="muted small">Sloupce „z domény“ se přebírají automaticky, upravujte je ve zdrojové tabulce.</span>
-        </div>
-      )}
+        </button>
+        {propsOpen && (
+          <div className="props-grid">
+            <div className="field c4">
+              <label>
+                Název (anglicky)
+                <input value={table.name} onChange={(e) => header({ name: e.target.value })} />
+              </label>
+              <UnknownWords words={unknownWords} model={model} store={store} />
+            </div>
+            <label className="c3">
+              <span title={table.codeLocked ? 'Kód je zadaný ručně a z názvu se negeneruje.' : 'Kód se generuje z názvu podle glosáře. Přepsáním ho zadáte ručně.'}>
+                Kód <span className="hint">· {table.codeLocked ? 'zadaný ručně' : 'z glosáře'}</span>
+              </span>
+              <div className="row tight">
+                <input className="mono" value={table.code} onChange={(e) => header({ code: e.target.value.toUpperCase() })} />
+                {table.codeLocked && (
+                  <button title="Kód zase generovat z glosáře" onClick={() => commit(updateTableHeader({ ...table, codeLocked: false }, {}, ctx, source))}>
+                    Z glosáře
+                  </button>
+                )}
+              </div>
+            </label>
+            <label className="c3">
+              Typ tabulky
+              <select value={table.type} onChange={(e) => header({ type: e.target.value })}>
+                {model.standards.tableTypes.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.layer})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="c2">
+              Stav
+              <select value={table.status ?? ''} onChange={(e) => commit({ ...table, status: (e.target.value || undefined) as WorkStatus | undefined })}>
+                <option value="">— bez stavu —</option>
+                {WORK_STATUSES.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="c6">
+              Popis anglicky (EN)
+              <textarea rows={2} lang="en" value={table.descriptionEn ?? ''} onChange={(e) => commit({ ...table, descriptionEn: e.target.value || undefined })} />
+            </label>
+            <label className="c6">
+              Popis česky (CZ)
+              <textarea rows={2} lang="cs" value={table.descriptionCz ?? ''} onChange={(e) => commit({ ...table, descriptionCz: e.target.value || undefined })} />
+            </label>
+            <div className="field c6">
+              <div className="label">Oblasti</div>
+              <div className="chips">
+                {model.areas.map((a) => {
+                  const on = table.areas.includes(a.id);
+                  return (
+                    <button
+                      key={a.id}
+                      className={`chip ${on ? 'on' : ''}`}
+                      style={on ? { background: a.color, borderColor: a.color } : undefined}
+                      onClick={() => commit({ ...table, areas: on ? table.areas.filter((x) => x !== a.id) : [...table.areas, a.id] })}
+                      title={a.id === main?.id && table.areas.length > 1 ? 'Hlavní oblast tabulky' : a.description}
+                    >
+                      {a.id === main?.id && table.areas.length > 1 ? '★ ' : ''}
+                      {a.name}
+                    </button>
+                  );
+                })}
+                {model.areas.length === 0 && <span className="muted small">Zatím nejsou žádné oblasti.</span>}
+                {main && tableAreas.length > 1 && (
+                  <label className="inline" title="V diagramu podle oblastí je tabulka zakreslená ve své hlavní oblasti; ostatní oblasti jsou u ní vyznačené tečkou.">
+                    hlavní
+                    <select value={main.id} onChange={(e) => commit({ ...table, areas: [e.target.value, ...table.areas.filter((x) => x !== e.target.value)] })}>
+                      {tableAreas.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+            </div>
+            <label className="c6">
+              Poznámka pro tým
+              <input value={table.note ?? ''} placeholder="Co zbývá udělat, na co si dát pozor…" onChange={(e) => commit({ ...table, note: e.target.value || undefined })} />
+            </label>
+          </div>
+        )}
+      </section>
 
       <nav className="sections">
         {(

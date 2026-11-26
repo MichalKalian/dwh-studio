@@ -56,7 +56,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
   it('edits a table, undoes and redoes, and shows what would be saved', async () => {
     await demo();
     await app.openTable('PROD');
-    await app.setValue('.pair textarea', 'Produkty – upraveno.', 1);
+    await app.setValue('.props textarea', 'Produkty – upraveno.', 1);
     await app.setValue('.add-row input', 'Loyalty Wallet Number');
     expect(await app.texts('.unknown-word')).toEqual(['loyalty+', 'wallet+']);
     // A missing word goes to the glossary with a suggested abbreviation; the code follows.
@@ -140,7 +140,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     await folder();
     expect((await app.texts('.model-name'))[0]).toContain('repo');
     await app.openTable('PROD');
-    await app.setValue('.pair textarea', 'Produkty banky – rozpracováno.', 1);
+    await app.setValue('.props textarea', 'Produkty banky – rozpracováno.', 1);
     await sleep(2200);
     await app.page.reload();
     await sleep(500);
@@ -149,7 +149,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect((await app.texts('.rename-banner span'))[0]).toContain('zůstala neuložená práce');
     await app.click('Obnovit');
     await app.openTable('PROD');
-    expect(await app.page.$$eval('.pair textarea', (e) => (e[1] as HTMLTextAreaElement).value)).toBe('Produkty banky – rozpracováno.');
+    expect(await app.page.$$eval('.props textarea', (e) => (e[1] as HTMLTextAreaElement).value)).toBe('Produkty banky – rozpracováno.');
     await app.click('Uložit');
     await sleep(600);
     expect(await app.file('repo', 'tables/PROD.yaml')).toContain('rozpracováno');
@@ -161,7 +161,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
   it('warns when files changed on disk and asks before overwriting them', async () => {
     await folder();
     await app.openTable('PROD');
-    await app.setValue('.pair textarea', 'Moje změna.', 1);
+    await app.setValue('.props textarea', 'Moje změna.', 1);
     // Meanwhile another program rewrites one file, removes another and adds a third.
     const cust = (await app.file('repo', 'tables/CUST.yaml'))!;
     await app.writeFile('repo', 'tables/CUST.yaml', `${cust}# edited in another editor\n`);
