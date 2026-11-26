@@ -90,7 +90,7 @@ export function regenerateModel(next: Model, previous: Model, scope: 'all' | Set
 
   const result = { ...next, tables: sortTables(tables), diagrams };
   const followed = followSchemaChanges(followTableChanges(next.mappings, previous.tables, tables), previous, result);
-  return { ...result, mappings: sortMappings(renameMappings(followed, result)), testData: followTestData(next.testData, previous.tables, tables) };
+  return { ...result, mappings: sortMappings(renameMappings(followed, result)), testData: followTestData(next.testData, previous.tables, tables), expected: followTestData(next.expected, previous.tables, tables) };
 }
 
 /** Number of tables of each type, to show what a change of the type touches. */

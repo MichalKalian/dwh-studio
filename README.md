@@ -3,7 +3,7 @@
 Webový modelovací nástroj pro datové sklady (podobný PowerDesigneru). Model se ukládá jako YAML soubory
 v git repozitáři, takže každá větev může mít vlastní verzi modelu a změny se slučují přes pull requesty.
 
-## Funkce (verze 0.15)
+## Funkce (verze 0.16)
 
 - **Diagram datového modelu**: tabulky barevně podle typu, sloupce s PK/FK/BK, vazby s kardinalitou
   (crow's foot) a historizace. Diagram pro celý model i pro každou oblast, přetahování, zoom, automatické
@@ -51,6 +51,8 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
 - **Dokumentace modelu**: datový slovník jako jeden soubor HTML a seznamy sloupců a tabulek v CSV pro Excel.
   Vygenerované SQL lze uložit do složky modelu (`generated/<dialekt>/`), jeden soubor na tabulku a mapping.
 - **Tmavý režim** a možnost skrýt standardní sloupce v editoru, diagramu i mappingu.
+- **Linie sloupců, kopie tabulky, hromadné akce, najít a nahradit** (Ctrl+H) a **stav rozpracovanosti**
+  s poznámkou u tabulek a mappingů.
 - **Záloha neuložené práce** v prohlížeči s nabídkou obnovení po zavření karty nebo pádu.
 - **Zpět a Znovu** (Ctrl+Z, Ctrl+Shift+Z), **hledání v celém modelu** (Ctrl+K) a **přehled neuložených změn**
   s rozdílem po řádcích před uložením.
@@ -76,8 +78,14 @@ samostatně stáhnout z [Releases](../../releases) a zkopírovat kamkoli, třeba
 ### Test v DuckDB a připojení k internetu
 
 Databáze DuckDB (asi 36 MB) není součástí `dwh-studio.html`. Při prvním spuštění testu ji prohlížeč stáhne
-z `cdn.jsdelivr.net` a uloží do mezipaměti. Model ani testovací data se nikam neodesílají. Bez přístupu
-k tomuto serveru (například v síti, která ho blokuje) záložka Test nefunguje, zbytek aplikace ano.
+z `cdn.jsdelivr.net` a uloží do mezipaměti. Model ani testovací data se nikam neodesílají.
+
+V síti, která tento server blokuje, lze DuckDB spustit z lokální složky: na záložce Test rozbalte řádek
+„DuckDB“, stáhněte na jiném počítači dva uvedené soubory (`duckdb-browser-eh.worker.js` a `duckdb-eh.wasm`),
+uložte je do jedné složky a vyberte ji tlačítkem „Použít lokální složku…“.
+
+K testovacím datům lze zadat **očekávaný výsledek** tabulky; test ho po spuštění mappingů porovná se
+skutečným obsahem.
 
 Test běží v dialektu DuckDB: DDL a vzor plnění se vygenerují pro DuckDB, ručně psané Source SQL a výrazy se
 spustí beze změny. Funkce, které DuckDB nezná, proto v testu selžou, i když v cílové databázi fungují.
@@ -101,6 +109,7 @@ diagrams/<id>.yaml             rozmístění tabulek v diagramu (all = celý mod
                                _lineage = datová linie, jinak ID oblasti)
 mappings/<id>.yaml             mapping: cílová tabulka, vzor plnění, zdroje, výrazy sloupců, Source SQL
 testdata/<KÓD>.csv             testovací data tabulky (hlavička = kódy sloupců)
+testdata/<KÓD>.expected.csv    očekávaný obsah tabulky po testu
 generated/<dialekt>/ddl, load  vygenerované SQL (volitelně, tlačítkem ve Výstupech); aplikace ho jen zapisuje
 ```
 
@@ -116,8 +125,8 @@ Výrazy sloupců mappingu se počítají nad výsledkem Source SQL (alias `SRC`)
 doplní vzor plnění podle jejich role ve standardech: časová razítka a platnost od dostanou `{{LOAD_TS}}`,
 ID dávky `{{BATCH_ID}}`, platnost do `9999-12-31`, hash se spočítá ze sledovaných atributů a surrogate klíč
 generuje databáze (identity nebo sekvence). Oba zástupné symboly nahraďte při spuštění, typicky
-v orchestraci. Merge a SCD2 párují řádky podle sloupců označených jako BK. Smazání ve zdroji se zatím
-negeneruje. Ověřeno spuštěním je SQL pro DuckDB; ostatní dialekty vznikají ze stejných šablon, ale před
+v orchestraci. Merge a SCD2 párují řádky podle sloupců označených jako BK. Smazání ve zdroji se generuje u mappingů
+označených jako úplný zdroj: merge nastaví příznak smazání, SCD2 uzavře aktuální verzi. Ověřeno spuštěním je SQL pro DuckDB; ostatní dialekty vznikají ze stejných šablon, ale před
 nasazením je vyzkoušejte v cílové databázi.
 
 ## Vývoj

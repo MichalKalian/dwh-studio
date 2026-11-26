@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { deriveTable, suggestedNextType } from '../core/derive.ts';
+import { tableColumnLineage } from '../core/lineage.ts';
 import {
   baseCodeOf,
   createContext as createModelContext,
   findTableType,
+  duplicateTable,
   moveColumns,
   newUserColumn,
   updateTableHeader,
@@ -15,6 +17,7 @@ import type { Cardinality, Column, Model, Relation, Table } from '../core/types.
 import type { Issue } from '../core/validate.ts';
 import { useFlag, usePref } from './prefs.ts';
 import { SqlOutput } from './SqlOutput.tsx';
+import { StatusFields } from './StatusFields.tsx';
 import { UnknownWords } from './UnknownWords.tsx';
 import type { ModelStore } from './useModelStore.ts';
 
@@ -128,6 +131,23 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             · {type?.name ?? table.type}
           </div>
         </div>
+        <span className="row">
+          <button
+            title="Vytvoří kopii tabulky se stejnými sloupci a vazbami pod novým názvem"
+            onClick={() => {
+              const name = prompt('Anglický název kopie:', `${table.name} Copy`)?.trim();
+              if (!name) return;
+              const copy = duplicateTable(table, name, ctx);
+              if (model.tables.some((t) => t.code === copy.code)) {
+                alert(`Tabulka s kódem ${copy.code} už existuje. Zvolte jiný název.`);
+                return;
+              }
+              store.actions.addTables([copy]);
+              onOpenUid(copy.uid);
+            }}
+          >
+            Duplikovat
+          </button>
         <button
           className="danger"
           onClick={() => {
@@ -139,6 +159,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
         >
           Smazat
         </button>
+        </span>
       </div>
 
       <div className="grid-form">
@@ -171,6 +192,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             ))}
           </select>
         </label>
+        <StatusFields status={table.status} note={table.note} onChange={(patch) => commit({ ...table, ...patch })} />
         <div className="pair">
           <label>
             Popis anglicky (EN)
@@ -258,6 +280,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             ['columns', `Sloupce (${table.columns.length})`],
             ['relations', `Vazby (${table.relations.length})`],
             ['mappings', `Mappingy (${model.mappings.filter((m) => m.target === table.code).length})`],
+            ['lineage', 'Linie sloupců'],
             ['ddl', 'DDL'],
             ['checks', `Kontrola (${issues.length})`],
           ] as const
@@ -538,6 +561,8 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
         </>
       )}
 
+      {section === 'lineage' && <ColumnLineage table={table} model={model} onSelect={onSelect} onOpenMapping={onOpenMapping} />}
+
       {section === 'checks' &&
         (issues.length > 0 ? (
           <ul className="issues">
@@ -640,6 +665,55 @@ function Relations({ table, model, commit, onSelect }: { table: Table; model: Mo
         </button>
         <span className="muted small">Chybějící sloupce cizího klíče se přidají automaticky.</span>
       </div>
+    </>
+  );
+}
+
+/** Where the value of each column comes from and which columns of other tables are computed from it. */
+function ColumnLineage({ table, model, onSelect, onOpenMapping }: { table: Table; model: Model; onSelect: (code?: string) => void; onOpenMapping: (uid?: string) => void }) {
+  const flows = useMemo(() => tableColumnLineage(table, model), [table, model]);
+  const used = flows.filter((f) => f.from.length || f.to.length);
+  const ref = (r: { table: string; column: string; mapping: string }, i: number) => (
+    <span key={i} className="lineage-ref">
+      <button className="link" onClick={() => onSelect(r.table)}>
+        {r.table}
+      </button>
+      <code>.{r.column}</code>{' '}
+      <button className="link plain muted small" title="Otevřít mapping" onClick={() => onOpenMapping(model.mappings.find((m) => m.id === r.mapping)?.uid)}>
+        ({r.mapping})
+      </button>
+    </span>
+  );
+  return (
+    <>
+      <p className="muted small">
+        Odvozeno z mappingů: výraz cílového sloupce odkazuje na výstup Source SQL a ten na sloupce zdrojových tabulek. Sloupce, které plní vzor
+        plnění (klíče, auditní sloupce), a dotazy s UNION se zde neobjeví.
+      </p>
+      {used.length === 0 ? (
+        <p className="muted">Žádný sloupec této tabulky se zatím v mappingu neplní ani nečte.</p>
+      ) : (
+        <table className="grid compact">
+          <thead>
+            <tr>
+              <th>Plní se z</th>
+              <th>Sloupec</th>
+              <th>Plní</th>
+            </tr>
+          </thead>
+          <tbody>
+            {used.map((f) => (
+              <tr key={f.column}>
+                <td className="small">{f.from.map(ref)}</td>
+                <td>
+                  <code>{f.column}</code>
+                </td>
+                <td className="small">{f.to.map(ref)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </>
   );
 }

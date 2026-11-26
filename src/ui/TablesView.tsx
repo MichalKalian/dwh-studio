@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { groupByLayer } from '../core/layers.ts';
-import { createContext as createModelContext, createTable, findTableType } from '../core/tables.ts';
+import { createContext as createModelContext, createTable, findTableType, updateTableHeader } from '../core/tables.ts';
+import { WORK_STATUSES, type WorkStatus } from '../core/types.ts';
 import type { Model } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
 import { ImportDialog } from './ImportDialog.tsx';
+import { StatusDot, StatusFilter, matchesStatus } from './StatusFields.tsx';
 import { TableEditor } from './TableEditor.tsx';
 import { UnknownWords } from './UnknownWords.tsx';
 import type { ModelStore } from './useModelStore.ts';
@@ -22,16 +24,19 @@ interface Props {
 export function TablesView({ model, store, issues, selected, onSelect, onOpenMapping }: Props) {
   const [query, setQuery] = useState('');
   const [area, setArea] = useState('');
+  const [status, setStatus] = useState('');
+  /** Tables ticked for a bulk action (by uid); undefined = the ticks are not shown. */
+  const [picked, setPicked] = useState<Set<string>>();
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
 
   const layers = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = model.tables.filter(
-      (t) => (!area || t.areas.includes(area)) && (!q || t.name.toLowerCase().includes(q) || t.code.toLowerCase().includes(q)),
+      (t) => (!area || t.areas.includes(area)) && matchesStatus(t.status, status) && (!q || t.name.toLowerCase().includes(q) || t.code.toLowerCase().includes(q)),
     );
     return groupByLayer(filtered, (t) => t, model);
-  }, [model, query, area]);
+  }, [model, query, area, status]);
 
   // Recommendations (missing descriptions…) are not counted here; they would mark every table.
   const issueCount = (code: string) => issues.filter((i) => i.table === code && i.level !== 'info').length;
@@ -52,6 +57,12 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
               </option>
             ))}
           </select>
+          <div className="row tight">
+            <StatusFilter value={status} onChange={setStatus} />
+            <button className={picked ? 'active-toggle' : ''} onClick={() => setPicked(picked ? undefined : new Set())} title="Vybrat více tabulek a upravit je najednou">
+              Hromadně
+            </button>
+          </div>
           <div className="row tight">
             <button className="primary grow" onClick={() => setCreating(true)}>
               + Nová tabulka
@@ -79,8 +90,20 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
             }}
           />
         )}
+        {picked && (
+          <BulkBar
+            model={model}
+            tables={model.tables.filter((t) => picked.has(t.uid!))}
+            onAll={() => setPicked(new Set(layers.flatMap((l) => l.items.map((t) => t.uid!))))}
+            onApply={(tables) => store.actions.updateTables(tables)}
+            onDelete={(uids) => {
+              store.actions.deleteTables(uids);
+              setPicked(new Set());
+            }}
+          />
+        )}
         <nav className="table-list">
-          {layers.length === 0 && <p className="muted small">Žádné tabulky.</p>}
+          {layers.length === 0 && <p className="muted small pad">Žádné tabulky.</p>}
           {layers.map(({ layer, items }) => (
             <div key={layer.code}>
               <div className="layer" title={layer.name}>
@@ -88,11 +111,27 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
                 {layer.name !== layer.code && <span className="layer-name"> {layer.name}</span>}
               </div>
               {items.map((t) => (
-                <button key={t.uid} className={`table-item ${t.uid === selected ? 'active' : ''}`} onClick={() => onSelect(t.uid)}>
+                <div key={t.uid} className="table-row">
+                  {picked && (
+                    <input
+                      type="checkbox"
+                      aria-label={`Vybrat ${t.code}`}
+                      checked={picked.has(t.uid!)}
+                      onChange={(e) => {
+                        const next = new Set(picked);
+                        if (e.target.checked) next.add(t.uid!);
+                        else next.delete(t.uid!);
+                        setPicked(next);
+                      }}
+                    />
+                  )}
+                <button className={`table-item ${t.uid === selected ? 'active' : ''}`} onClick={() => onSelect(t.uid)}>
                   <span className="code">{t.code}</span>
+                  <StatusDot status={t.status} />
                   <span className="name">{t.name}</span>
                   {issueCount(t.code) > 0 && <span className="badge warn">{issueCount(t.code)}</span>}
                 </button>
+                </div>
               ))}
             </div>
           ))}
@@ -178,5 +217,53 @@ function NewTableForm({
         </button>
       </div>
     </form>
+  );
+}
+
+/** Actions over the ticked tables: areas, type, status, delete. */
+function BulkBar({ model, tables, onAll, onApply, onDelete }: { model: Model; tables: Model['tables']; onAll: () => void; onApply: (tables: Model['tables']) => void; onDelete: (uids: string[]) => void }) {
+  const ctx = useMemo(() => createModelContext(model), [model]);
+  const none = tables.length === 0;
+  const pick = (label: string, options: { id: string; name: string }[], apply: (id: string) => void) => (
+    <select value="" disabled={none} onChange={(e) => e.target.value && apply(e.target.value)}>
+      <option value="">{label}</option>
+      {options.map((o) => (
+        <option key={o.id} value={o.id}>
+          {o.name}
+        </option>
+      ))}
+    </select>
+  );
+  return (
+    <div className="bulk-tables">
+      <div className="row tight">
+        <strong className="small">Vybráno {tables.length}</strong>
+        <button className="link plain small" onClick={onAll}>
+          vybrat vše zobrazené
+        </button>
+      </div>
+      {pick('Přidat do oblasti…', model.areas, (id) => onApply(tables.filter((t) => !t.areas.includes(id)).map((t) => ({ ...t, areas: [...t.areas, id] }))))}
+      {pick('Odebrat z oblasti…', model.areas, (id) => onApply(tables.filter((t) => t.areas.includes(id)).map((t) => ({ ...t, areas: t.areas.filter((a) => a !== id) }))))}
+      {pick(
+        'Nastavit stav…',
+        [...WORK_STATUSES.map((s) => ({ id: s.id as string, name: s.label })), { id: 'none', name: 'Bez stavu' }],
+        (id) => onApply(tables.map((t) => ({ ...t, status: id === 'none' ? undefined : (id as WorkStatus) }))),
+      )}
+      {pick(
+        'Změnit typ…',
+        model.standards.tableTypes.map((t) => ({ id: t.id, name: `${t.name} (${t.layer})` })),
+        // Generated history tables keep their type: it follows from the table they historize.
+        (id) => onApply(tables.filter((t) => !t.historizes && t.type !== id).map((t) => updateTableHeader(t, { type: id }, ctx))),
+      )}
+      <button
+        className="danger"
+        disabled={none}
+        onClick={() => {
+          if (confirm(`Smazat ${tables.length} vybraných tabulek?`)) onDelete(tables.map((t) => t.uid!));
+        }}
+      >
+        Smazat vybrané
+      </button>
+    </div>
   );
 }

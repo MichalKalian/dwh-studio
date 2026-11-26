@@ -3,6 +3,7 @@ import { draftDiffers, draftKey, makeDraft, modelFromDraft, parseDraft, type Dra
 import { createContext as createModelContext, renameKeyReferences, generateHistorized, renameTableReferences } from '../core/tables.ts';
 import type { Area, DiagramNode, GlossaryTerm, LayerScheme, Mapping, Model, ModelManifest, Table, TableType } from '../core/types.ts';
 import { followSchemaChanges, followTableChanges, renameMappings } from '../core/mappings.ts';
+import { generatedSqlFiles, syncGeneratedSql } from '../core/outputs.ts';
 import { deleteTableType, regenerateModel, saveTableType } from '../core/rebuild.ts';
 import { applyRenames, detectRenames, mergeRenames, type Rename } from '../core/sqlrewrite.ts';
 import { followTestData, setTestData } from '../core/testdata.ts';
@@ -99,6 +100,64 @@ function withSchemas(m: Model, next: Model): Model {
 /** Regenerates all unlocked table and column codes from the current glossary. */
 const regenerateCodes = (m: Model) => regenerateModel(m, m, 'all');
 
+/** Replaces the table with the same uid, keeping references, historization, diagrams and mappings in sync. */
+function applyTableUpdate(m: Model, next: Table): Model {
+    const old = m.tables.find((t) => t.uid === next.uid);
+    if (!old) return m;
+    let tables = m.tables.map((t) => (t.uid === next.uid ? next : t));
+    // Only follow a rename when no other table already uses the new code.
+    if (!m.tables.some((t) => t.uid !== next.uid && t.code === next.code)) {
+      tables = renameTableReferences(tables, old.code, next.code);
+      // Standard key columns follow the table code (CUST_KEY → CLNT_KEY); fix FKs pointing to them.
+      const oldKeys = old.columns.filter((c) => c.pk && c.origin === 'standard');
+      const newKeys = next.columns.filter((c) => c.pk && c.origin === 'standard');
+      const renames = new Map<string, { code: string; name: string }>();
+      oldKeys.forEach((c, i) => {
+        const n = newKeys[i];
+        if (n && n.code !== c.code) renames.set(c.code, { code: n.code, name: n.name });
+      });
+      tables = renameKeyReferences(tables, next.code, renames);
+    }
+    const updated = tables.find((t) => t.uid === next.uid)!;
+    tables = syncHistorized(tables, updated, m);
+    // Diagram positions follow renamed tables (incl. a renamed historized companion).
+    let diagrams = m.diagrams;
+    if (old.code !== next.code && !m.tables.some((t) => t.uid !== next.uid && t.code === next.code)) {
+      diagrams = renameDiagramTable(diagrams, old.code, next.code);
+    }
+    for (const before of m.tables) {
+      const after = tables.find((t) => t.uid === before.uid);
+      if (after && before.uid !== next.uid && after.code !== before.code) diagrams = renameDiagramTable(diagrams, before.code, after.code);
+    }
+    diagrams = releaseFromAreaDiagram(diagrams, old, tables.find((t) => t.uid === next.uid)!, m);
+    // Mappings follow renamed tables and columns (incl. the historized companion).
+    const followed = followSchemaChanges(followTableChanges(m.mappings, m.tables, tables), m, { ...m, tables });
+    const mappings = sortMappings(renameMappings(followed, { ...m, tables }));
+    return { ...m, tables: sortTables(tables), diagrams, mappings, testData: followTestData(m.testData, m.tables, tables), expected: followTestData(m.expected, m.tables, tables) };
+}
+
+/** Removes a table; its mappings stay (their SQL is work worth keeping) and are reported by the checks. */
+function removeTable(m: Model, uid: string): Model {
+    // Mappings of the deleted table stay (their SQL is work worth keeping) and are reported by the checks.
+    const code = m.tables.find((t) => t.uid === uid)?.code;
+    const duplicate = m.tables.some((t) => t.uid !== uid && t.code === code);
+    return {
+    ...m,
+    testData: code && !duplicate ? setTestData(m.testData, code, '') : m.testData,
+    expected: code && !duplicate ? setTestData(m.expected, code, '') : m.expected,
+    diagrams: code && !duplicate ? renameDiagramTable(m.diagrams, code, undefined) : m.diagrams,
+    tables: m.tables
+      .filter((t) => t.uid !== uid)
+      .map((t) => {
+        if (t.historizedTable !== code && t.historizes !== code) return t;
+        const copy = { ...t };
+        if (copy.historizedTable === code) delete copy.historizedTable;
+        if (copy.historizes === code) delete copy.historizes;
+        return copy;
+      }),
+    };
+}
+
 export function useModelStore() {
   const [session, setSession] = useState<Session>();
   const [busy, setBusy] = useState(false);
@@ -142,6 +201,11 @@ export function useModelStore() {
     try {
       const snapshot = await saveModel(session.storage, session.model, session.snapshot, __APP_VERSION__);
       const model = { ...session.model, manifest: { ...session.model.manifest, savedWith: __APP_VERSION__ } };
+      // Generated SQL is kept next to the model when the model asks for it.
+      if (model.manifest.autoSaveSql) {
+        const dialect = model.manifest.sqlDialect;
+        await syncGeneratedSql(session.storage, dialect, generatedSqlFiles(model, dialect, { schemas: true }));
+      }
       setSession({ ...session, model, saved: model, snapshot, recovery: undefined });
     } finally {
       setBusy(false);
@@ -249,62 +313,25 @@ export function useModelStore() {
 
       /** Replaces the table with the same uid, keeping references and historization in sync. */
       updateTable(next: Table) {
+        mutate((m) => applyTableUpdate(m, next));
+      },
+
+      /** Changes several tables at once (bulk actions, find and replace); one undoable step. */
+      updateTables(tables: Table[], mappings: Mapping[] = [], areas: Area[] = []) {
         mutate((m) => {
-          const old = m.tables.find((t) => t.uid === next.uid);
-          if (!old) return m;
-          let tables = m.tables.map((t) => (t.uid === next.uid ? next : t));
-          // Only follow a rename when no other table already uses the new code.
-          if (!m.tables.some((t) => t.uid !== next.uid && t.code === next.code)) {
-            tables = renameTableReferences(tables, old.code, next.code);
-            // Standard key columns follow the table code (CUST_KEY → CLNT_KEY); fix FKs pointing to them.
-            const oldKeys = old.columns.filter((c) => c.pk && c.origin === 'standard');
-            const newKeys = next.columns.filter((c) => c.pk && c.origin === 'standard');
-            const renames = new Map<string, { code: string; name: string }>();
-            oldKeys.forEach((c, i) => {
-              const n = newKeys[i];
-              if (n && n.code !== c.code) renames.set(c.code, { code: n.code, name: n.name });
-            });
-            tables = renameKeyReferences(tables, next.code, renames);
-          }
-          const updated = tables.find((t) => t.uid === next.uid)!;
-          tables = syncHistorized(tables, updated, m);
-          // Diagram positions follow renamed tables (incl. a renamed historized companion).
-          let diagrams = m.diagrams;
-          if (old.code !== next.code && !m.tables.some((t) => t.uid !== next.uid && t.code === next.code)) {
-            diagrams = renameDiagramTable(diagrams, old.code, next.code);
-          }
-          for (const before of m.tables) {
-            const after = tables.find((t) => t.uid === before.uid);
-            if (after && before.uid !== next.uid && after.code !== before.code) diagrams = renameDiagramTable(diagrams, before.code, after.code);
-          }
-          diagrams = releaseFromAreaDiagram(diagrams, old, tables.find((t) => t.uid === next.uid)!, m);
-          // Mappings follow renamed tables and columns (incl. the historized companion).
-          const followed = followSchemaChanges(followTableChanges(m.mappings, m.tables, tables), m, { ...m, tables });
-          const mappings = sortMappings(renameMappings(followed, { ...m, tables }));
-          return { ...m, tables: sortTables(tables), diagrams, mappings, testData: followTestData(m.testData, m.tables, tables) };
+          let next = tables.reduce(applyTableUpdate, m);
+          if (mappings.length) next = { ...next, mappings: renameMappings(next.mappings.map((x) => mappings.find((y) => y.uid === x.uid) ?? x), next) };
+          if (areas.length) next = { ...next, areas: next.areas.map((x) => areas.find((y) => y.id === x.id) ?? x) };
+          return next;
         });
       },
 
+      deleteTables(uids: string[]) {
+        mutate((m) => uids.reduce(removeTable, m));
+      },
+
       deleteTable(uid: string) {
-        mutate((m) => {
-          // Mappings of the deleted table stay (their SQL is work worth keeping) and are reported by the checks.
-          const code = m.tables.find((t) => t.uid === uid)?.code;
-          const duplicate = m.tables.some((t) => t.uid !== uid && t.code === code);
-          return {
-          ...m,
-          testData: code && !duplicate ? setTestData(m.testData, code, '') : m.testData,
-          diagrams: code && !duplicate ? renameDiagramTable(m.diagrams, code, undefined) : m.diagrams,
-          tables: m.tables
-            .filter((t) => t.uid !== uid)
-            .map((t) => {
-              if (t.historizedTable !== code && t.historizes !== code) return t;
-              const copy = { ...t };
-              if (copy.historizedTable === code) delete copy.historizedTable;
-              if (copy.historizes === code) delete copy.historizes;
-              return copy;
-            }),
-          };
-        });
+        mutate((m) => removeTable(m, uid));
       },
 
       createHistorized(uid: string) {
@@ -323,6 +350,11 @@ export function useModelStore() {
       /** Sets the test CSV of a table; an empty text removes it. */
       setTestData(table: string, csv: string) {
         mutate((m) => ({ ...m, testData: setTestData(m.testData, table, csv) }));
+      },
+
+      /** Sets the expected content of a table after the test run; an empty text removes it. */
+      setExpected(table: string, csv: string) {
+        mutate((m) => ({ ...m, expected: setTestData(m.expected, table, csv) }));
       },
 
       addMapping(mapping: Mapping) {

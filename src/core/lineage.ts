@@ -101,3 +101,127 @@ export function layoutLineage(model: Pick<Model, 'mappings'>, tables: Table[], s
   }
   return result;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Column lineage
+
+export interface ColumnRef {
+  table: string;
+  column: string;
+}
+
+/** Splits text on commas that are outside parentheses. */
+function splitTop(text: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let current = '';
+  for (const ch of text) {
+    if (ch === '(') depth++;
+    if (ch === ')') depth--;
+    if (ch === ',' && depth === 0) {
+      parts.push(current);
+      current = '';
+    } else current += ch;
+  }
+  parts.push(current);
+  return parts.map((p) => p.trim()).filter(Boolean);
+}
+
+/** SQL without comments and with string literals emptied, so that words in them are not read as columns. */
+const codeOnly = (sql: string) => sql.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/'(?:[^']|'')*'/g, "''");
+
+/**
+ * Items of the outermost select list of a query: output name → the expression that produces it.
+ * `S.EMAIL` is named EMAIL, `LOWER(S.EMAIL) AS MAIL` is named MAIL. Queries without one plain
+ * outer select (UNION…) give an empty map.
+ */
+export function selectItems(sql: string): Map<string, string> {
+  const code = codeOnly(sql);
+  let depth = 0;
+  let select = -1;
+  let from = -1;
+  for (const m of code.matchAll(/[()]|\b(SELECT|FROM|UNION|EXCEPT|INTERSECT|MINUS)\b/gi)) {
+    if (m[0] === '(') depth++;
+    else if (m[0] === ')') depth--;
+    else if (depth === 0) {
+      const word = m[1].toUpperCase();
+      if (word === 'SELECT') select = m.index + m[0].length;
+      else if (word === 'FROM') {
+        if (from === -1) from = m.index;
+      } else return new Map();
+    }
+  }
+  const items = new Map<string, string>();
+  if (select === -1 || from === -1 || from < select) return items;
+  for (const item of splitTop(code.slice(select, from).replace(/^\s*DISTINCT\b/i, ''))) {
+    const alias = /^(.*?)\s+(?:AS\s+)?("?[A-Za-z_][\w$]*"?)$/is.exec(item);
+    const bare = /^(?:[A-Za-z_][\w$]*\s*\.\s*)*([A-Za-z_][\w$]*)$/.exec(item);
+    if (bare) items.set(bare[1].toUpperCase(), item);
+    else if (alias && !/[.(]$/.test(alias[1].trim())) items.set(alias[2].replace(/"/g, '').toUpperCase(), alias[1]);
+  }
+  return items;
+}
+
+/** Columns of source tables an expression of the Source SQL reads (`alias.COLUMN`, `TABLE.COLUMN`). */
+function sourceRefs(expression: string, mapping: Mapping, sql: string, model: Pick<Model, 'tables'>): ColumnRef[] {
+  // Aliases come from the FROM/JOIN clauses of the SQL; the sources of the mapping fill in the rest.
+  const aliases = new Map<string, string>();
+  for (const t of model.tables) aliases.set(t.code.toUpperCase(), t.code);
+  for (const s of mapping.sources) if (s.alias) aliases.set(s.alias.toUpperCase(), s.table);
+  for (const m of codeOnly(sql).matchAll(/\b(?:FROM|JOIN)\s+(?:[A-Za-z_][\w$]*\s*\.\s*)*([A-Za-z_][\w$]*)(?:\s+(?:AS\s+)?([A-Za-z_][\w$]*))?/gi)) {
+    const table = model.tables.find((t) => t.code.toUpperCase() === m[1].toUpperCase());
+    if (table && m[2]) aliases.set(m[2].toUpperCase(), table.code);
+  }
+  const refs: ColumnRef[] = [];
+  for (const m of expression.matchAll(/(?<![\w$.])([A-Za-z_][\w$]*)\s*\.\s*([A-Za-z_][\w$]*)(?![\w$(])/g)) {
+    const table = aliases.get(m[1].toUpperCase());
+    const column = table && model.tables.find((t) => t.code === table)?.columns.find((c) => c.code.toUpperCase() === m[2].toUpperCase());
+    if (table && column && !refs.some((r) => r.table === table && r.column === column.code)) refs.push({ table, column: column.code });
+  }
+  return refs;
+}
+
+/**
+ * For every mapped target column of a mapping: the source columns its value is computed from.
+ * The column expression names outputs of the Source SQL (SRC.X); each output is traced to the
+ * `alias.COLUMN` references of the select item that produces it.
+ */
+export function mappingColumnLineage(mapping: Mapping, model: Pick<Model, 'tables'>): Map<string, ColumnRef[]> {
+  const result = new Map<string, ColumnRef[]>();
+  const items = selectItems(mapping.sourceSql);
+  for (const c of mapping.columns) {
+    const refs: ColumnRef[] = [];
+    for (const m of codeOnly(c.expression).matchAll(/(?<![\w$.])SRC\s*\.\s*([A-Za-z_][\w$]*)/gi)) {
+      const item = items.get(m[1].toUpperCase());
+      for (const ref of item ? sourceRefs(item, mapping, mapping.sourceSql, model) : []) {
+        if (!refs.some((r) => r.table === ref.table && r.column === ref.column)) refs.push(ref);
+      }
+    }
+    if (refs.length) result.set(c.target, refs);
+  }
+  return result;
+}
+
+export interface ColumnFlow {
+  /** Code of the column in the table asked about. */
+  column: string;
+  /** Columns it is computed from, with the mapping that does it. */
+  from: (ColumnRef & { mapping: string })[];
+  /** Columns of other tables computed from it. */
+  to: (ColumnRef & { mapping: string })[];
+}
+
+/** Direct column lineage of every column of a table: where its value comes from and where it goes. */
+export function tableColumnLineage(table: Table, model: Pick<Model, 'tables' | 'mappings'>): ColumnFlow[] {
+  const flows = new Map<string, ColumnFlow>(table.columns.map((c) => [c.code, { column: c.code, from: [], to: [] }]));
+  for (const mapping of model.mappings) {
+    const lineage = mappingColumnLineage(mapping, model);
+    for (const [target, refs] of lineage) {
+      if (mapping.target === table.code) flows.get(target)?.from.push(...refs.map((r) => ({ ...r, mapping: mapping.id })));
+      for (const r of refs) {
+        if (r.table === table.code && mapping.target !== table.code) flows.get(r.column)?.to.push({ table: mapping.target, column: target, mapping: mapping.id });
+      }
+    }
+  }
+  return [...flows.values()];
+}

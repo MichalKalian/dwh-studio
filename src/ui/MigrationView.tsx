@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { modelChanges } from '../core/compare.ts';
 import { migrationSql, suggestRenames } from '../core/migration.ts';
 import { renameLabel } from '../core/sqlrewrite.ts';
 import { SQL_DIALECTS, type Model, type SqlDialect } from '../core/types.ts';
@@ -26,6 +27,9 @@ export function MigrationView({ model, saved }: Props) {
   const renames = suggested.filter((r) => !declined.has(renameLabel(r)));
   const migration = useMemo(() => migrationSql(baseline, model, dialect, { renames, drops }), [baseline, model, dialect, renames.map(renameLabel).join('|'), drops]);
 
+  const changes = useMemo(() => modelChanges(baseline, model, renames), [baseline, model, renames.map(renameLabel).join('|')]);
+  const groups = [...new Set(changes.map((c) => c.group))];
+
   const pickOther = () => {
     setError(undefined);
     void (async () => {
@@ -42,9 +46,9 @@ export function MigrationView({ model, saved }: Props) {
 
   return (
     <div className="page wide">
-      <h2>Změnový skript</h2>
+      <h2>Porovnání verzí a změnový skript</h2>
       <p className="muted">
-        Co je potřeba spustit v databázi postavené podle jiné verze modelu, aby odpovídala té současné: CREATE pro nové tabulky a ALTER pro
+        Co se v modelu změnilo proti jiné verzi a co je potřeba spustit v databázi postavené podle jiné verze modelu, aby odpovídala té současné: CREATE pro nové tabulky a ALTER pro
         změněné. Porovnává se struktura tabulek; plnění ani data skript neřeší.
       </p>
       <div className="panel row">
@@ -104,16 +108,31 @@ export function MigrationView({ model, saved }: Props) {
         </div>
       )}
 
-      <h3>Změny ({migration.summary.length})</h3>
+      <h3>Co se změnilo ({changes.length})</h3>
+      {changes.length === 0 ? (
+        <p className="muted">Model je stejný jako {other ? `ve složce „${other.label}“` : 'poslední uložený stav'}.</p>
+      ) : (
+        groups.map((g) => (
+          <div key={g}>
+            <div className="label">{g}</div>
+            <ul className="check-issues">
+              {changes
+                .filter((c) => c.group === g)
+                .map((c, i) => (
+                  <li key={i}>
+                    <code>{c.object}</code> {c.text}
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ))
+      )}
+
+      <h3>Změnový skript ({migration.summary.length} změn struktury)</h3>
       {migration.summary.length === 0 ? (
         <p className="muted">Struktura tabulek je stejná jako {other ? `ve složce „${other.label}“` : 'v posledním uloženém stavu'}.</p>
       ) : (
         <>
-          <ul className="check-issues">
-            {migration.summary.map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ul>
           <SqlOutput sql={migration.sql} problems={migration.problems} dialect={dialect} fileName={`zmeny-${dialect}.sql`} />
         </>
       )}

@@ -97,6 +97,10 @@ export function SettingsView({ model, store }: { model: Model; store: ModelStore
             onChange={(e) => set({ naming: { ...m.naming, maxLength: Number(e.target.value) || 30 } })}
           />
         </label>
+        <label className="span2 inline check" title="Při každém uložení modelu se přepíše složka generated/<dialekt>/ (DDL po tabulkách, plnění po mappinzích), aby SQL v gitu odpovídalo modelu.">
+          <input type="checkbox" checked={!!m.autoSaveSql} onChange={(e) => set({ autoSaveSql: e.target.checked || undefined })} /> při uložení modelu zapsat i vygenerované SQL do{' '}
+          <code>generated/{m.sqlDialect}/</code>
+        </label>
       </div>
       <p className="muted small">
         Formát modelu: verze {m.formatVersion}

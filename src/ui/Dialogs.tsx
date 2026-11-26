@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { planReplace, type ReplacePlan, type ReplaceScope } from '../core/replace.ts';
 import { searchModel, type SearchHit, type SearchKind } from '../core/search.ts';
 import { pendingSqlChanges, renameLabel, type Rename } from '../core/sqlrewrite.ts';
 import type { Model } from '../core/types.ts';
@@ -95,7 +96,7 @@ export function RenamesDialog({ model, renames, onResolve, onClose }: { model: M
 const KIND_LABEL: Record<SearchKind, string> = { view: 'Záložka', table: 'Tabulka', column: 'Sloupec', mapping: 'Mapping', term: 'Glosář', area: 'Oblast' };
 
 /** "Go to anything": tables, columns, mappings, areas, glossary terms and tabs. */
-export function SearchPalette({ model, views, onPick, onClose }: { model: Model; views: { id: string; label: string }[]; onPick: (hit: SearchHit) => void; onClose: () => void }) {
+export function SearchPalette({ model, views, onPick, onReplace, onClose }: { model: Model; views: { id: string; label: string }[]; onPick: (hit: SearchHit) => void; onReplace: () => void; onClose: () => void }) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const hits = useMemo(() => searchModel(model, query, views, 40), [model, query, views]);
@@ -142,7 +143,86 @@ export function SearchPalette({ model, views, onPick, onClose }: { model: Model;
         ))}
         {hits.length === 0 && <p className="muted small pad">Nic nenalezeno.</p>}
       </div>
-      <p className="muted small search-hint">↑↓ výběr · Enter otevřít · Esc zavřít</p>
+      <p className="muted small search-hint">
+        ↑↓ výběr · Enter otevřít · Esc zavřít ·{' '}
+        <button className="link plain" onClick={onReplace}>
+          Najít a nahradit… (Ctrl+H)
+        </button>
+      </p>
+    </Modal>
+  );
+}
+
+const SCOPES: { id: ReplaceScope; label: string; hint: string }[] = [
+  { id: 'names', label: 'Názvy tabulek a sloupců', hint: 'Anglické názvy; kódy se přegenerují z glosáře, pokud nejsou zadané ručně.' },
+  { id: 'descriptions', label: 'Popisy a poznámky', hint: 'Popisy tabulek, sloupců, mappingů a oblastí, poznámky pro tým.' },
+  { id: 'sql', label: 'Source SQL a výrazy', hint: 'Jen kód dotazu; řetězce a komentáře zůstanou.' },
+];
+
+/** Find and replace across the model, with every change listed before it is made. */
+export function ReplaceDialog({ model, onApply, onClose }: { model: Model; onApply: (plan: ReplacePlan) => void; onClose: () => void }) {
+  const [find, setFind] = useState('');
+  const [replace, setReplace] = useState('');
+  const [scopes, setScopes] = useState<ReplaceScope[]>(['descriptions', 'sql']);
+  const [matchCase, setMatchCase] = useState(false);
+  const [wholeWord, setWholeWord] = useState(false);
+  const plan = useMemo(() => planReplace(model, { find, replace, scopes, matchCase, wholeWord }), [model, find, replace, scopes, matchCase, wholeWord]);
+
+  return (
+    <Modal title="Najít a nahradit v modelu" onClose={onClose} wide>
+      <div className="row import-options">
+        <input className="grow-input" autoFocus placeholder="Najít" value={find} onChange={(e) => setFind(e.target.value)} />
+        <input className="grow-input" placeholder="Nahradit za" value={replace} onChange={(e) => setReplace(e.target.value)} />
+      </div>
+      <div className="row import-options">
+        {SCOPES.map((s) => (
+          <label key={s.id} className="inline check" title={s.hint}>
+            <input type="checkbox" checked={scopes.includes(s.id)} onChange={(e) => setScopes(e.target.checked ? [...scopes, s.id] : scopes.filter((x) => x !== s.id))} /> {s.label}
+          </label>
+        ))}
+        <label className="inline check">
+          <input type="checkbox" checked={matchCase} onChange={(e) => setMatchCase(e.target.checked)} /> rozlišovat velikost písmen
+        </label>
+        <label className="inline check">
+          <input type="checkbox" checked={wholeWord} onChange={(e) => setWholeWord(e.target.checked)} /> jen celá slova
+        </label>
+      </div>
+      {find && plan.hits.length === 0 && <p className="muted">Nic nenalezeno.</p>}
+      {plan.hits.length > 0 && (
+        <div className="change-list">
+          <table className="grid compact">
+            <thead>
+              <tr>
+                <th>Kde</th>
+                <th>Změna</th>
+              </tr>
+            </thead>
+            <tbody>
+              {plan.hits.slice(0, 200).map((h, i) => (
+                <tr key={i}>
+                  <td className="small">{h.where}</td>
+                  <td>{h.before.includes('\n') || h.before.length > 120 ? <DiffView before={h.before} after={h.after} /> : <span className="small replace-line"><del>{h.before}</del> → <ins>{h.after}</ins></span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {plan.hits.length > 200 && <p className="muted small">…a dalších {plan.hits.length - 200}.</p>}
+        </div>
+      )}
+      <div className="row modal-actions">
+        <button
+          className="primary"
+          disabled={plan.hits.length === 0}
+          onClick={() => {
+            onApply(plan);
+            onClose();
+          }}
+        >
+          Nahradit na {plan.hits.length} místech
+        </button>
+        <button onClick={onClose}>Zrušit</button>
+        <span className="muted small">Náhradu lze vrátit tlačítkem ↶.</span>
+      </div>
     </Modal>
   );
 }

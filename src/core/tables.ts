@@ -388,3 +388,17 @@ export function moveColumns<T>(columns: T[], indices: number[], before: number):
   const result = [...head, ...moved, ...tail];
   return result.every((c, i) => c === columns[i]) ? columns : result;
 }
+
+/**
+ * A copy of a table under a new name: its own columns and relations, no historization link and
+ * no mapping. The code is generated from the new name, so the copy never collides with the original
+ * unless the name is the same.
+ */
+export function duplicateTable(table: Table, name: string, ctx: ModelContext): Table {
+  const { historizedTable: _h, historizes: _s, codeLocked: _l, ...rest } = table;
+  const copy: Table = { ...rest, uid: newUid(), name, columns: table.columns.map((c) => ({ ...c })), relations: table.relations.map((r) => ({ ...r, columns: r.columns.map((c) => ({ ...c })) })) };
+  const type = requireTableType(ctx.standards, copy.type);
+  const renamed = applyStandardColumns({ ...copy, code: tableCodeFor(name, type, ctx) }, ctx);
+  // Relations are named after the table; a self-made name is kept.
+  return { ...renamed, relations: renamed.relations.map((r) => (r.name === `${table.code}_${r.to}_FK` ? { ...r, name: `${renamed.code}_${r.to}_FK` } : r)) };
+}

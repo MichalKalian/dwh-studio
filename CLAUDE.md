@@ -80,9 +80,11 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   v `tables.ts`), nikdy ne kód sloupce. Parametry běhu jsou zástupné symboly `{{BATCH_ID}}` a `{{LOAD_TS}}`.
   Testy v `sqlgen.test.ts` spouštějí vygenerované SQL v DuckDB (`@duckdb/node-api`, jen dev závislost);
   SQL ostatních dialektů není ověřené spuštěním.
-- **Testování SQL zdarma:** DuckDB-WASM přímo v prohlížeči (záložka Test). Databáze se **nepřibaluje**, načítá se
-  za běhu z jsDelivr (`src/ui/duckdb.ts`, verze je tam připnutá): modul přes `import()`, worker přes blob
-  s `importScripts`, wasm přes URL. Funguje to i ze stránky `file://`. Testovací data jsou CSV v
+- **Testování SQL zdarma:** DuckDB-WASM přímo v prohlížeči (záložka Test). JS API (`@duckdb/duckdb-wasm` s Apache
+  Arrow, dev závislost) je **přibalené** v aplikaci; samotný engine (worker a wasm, 36 MB) se načítá za běhu
+  z jsDelivr nebo z lokální složky (`src/ui/duckdb.ts`, `DUCKDB_WASM_VERSION` musí odpovídat verzi balíčku).
+  Ze stránky `file://` worker nesmí načíst blob URL, proto se mu lokální wasm posílá zprávou a jeho `fetch`
+  se přesměruje. Testovací data jsou CSV v
   `testdata/<KÓD>.csv` (`src/core/testdata.ts`), běh testu řídí `runModelTest` v `src/core/testrun.ts` přes
   rozhraní `SqlEngine` (v testech ho plní DuckDB pro Node). **Pozor:** DuckDB-WASM nemá rozšíření ICU, takže
   třeba `CAST(CURRENT_TIMESTAMP AS DATE)` v prohlížeči selže, i když v Node projde. Změny testu proto ověř
@@ -104,6 +106,7 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   importer.ts            import tabulek z DDL nebo seznamu sloupců, převod fyzických typů na logické
   derive.ts              navazující tabulka s mappingem (flow.test.ts pokrývá lineage, import, derive, mřížku)
   diff.ts, search.ts     rozdíl textů po řádcích, hledání v modelu (tools.test.ts)
+  sqlformat.ts, compare.ts, replace.ts  formátování SQL, porovnání verzí, najít a nahradit (batch3.test.ts)
   docs.ts, outputs.ts    dokumentace modelu (HTML, CSV), vygenerované SQL do složky modelu (outputs.test.ts)
   migration.ts           změnový skript (CREATE/ALTER) mezi dvěma verzemi modelu
   mapsource.ts           mapování cílových sloupců ze sloupců zdrojových tabulek
@@ -132,7 +135,7 @@ rozbije. Používej seznamy objektů. Při změně formátu zvyš `MODEL_FORMAT_
 `migrateManifest` (manifest) nebo `migrateStandards` (standardy).
 
 Bez externích UI knihoven kromě CodeMirroru 6 pro editor SQL (`src/ui/SqlEditor.tsx`): diagram je vlastní SVG,
-styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~1 MB, z toho CodeMirror asi 400 kB).
+styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~1,25 MB, z toho CodeMirror asi 400 kB a DuckDB API s Arrow asi 210 kB).
 
 ## Příkazy
 ```bash
@@ -164,6 +167,8 @@ Před commitem: `npm test` a `npm run build` musí projít.
    v diagramu, dokumentace modelu, uložení vygenerovaného SQL do složky modelu
    ✅ 0.15 – změnový skript (ALTER), mapování ze sloupců zdroje, záloha neuložené práce, import glosáře,
    kontrola SQL při psaní
+   ✅ 0.16 – linie sloupců, smazání ve zdroji, očekávané výsledky testu, formátování SQL, porovnání verzí,
+   kopie a hromadné akce, najít a nahradit, stavy a poznámky, automatické ukládání SQL, DuckDB offline
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

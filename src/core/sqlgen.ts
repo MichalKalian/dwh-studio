@@ -445,6 +445,16 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
 
   const statements: string[] = [];
 
+  // How an UPDATE names its target in the WHERE clause: an alias where the dialect allows one.
+  const t = spec.updateTarget === 'name' ? name : 'T';
+  const updateHead = spec.updateTarget === 'alias' ? `UPDATE ${name} T` : spec.updateTarget === 'from' ? 'UPDATE T' : `UPDATE ${name}`;
+  const updateFrom = spec.updateTarget === 'from' ? `FROM ${name} T\n` : '';
+  /** "No row of the source has the key of this target row." */
+  const missingInSource = `NOT EXISTS (\n    SELECT 1\n    FROM (\n${indent(staged(), 6)}\n    ) S\n    WHERE ${keyMatch(t)}\n  )`;
+  const deletedFlag = byRole('deleted_flag');
+  const deletes = !!mapping.detectDeletes && keyed;
+  if (mapping.detectDeletes && !keyed) warn(`Detekce smazání se u vzoru ${patternLabel} nepoužije.`);
+
   if (pattern === 'full' || pattern === 'incremental') {
     const { cols, values } = insertList(false);
     if (pattern === 'full') statements.push(`TRUNCATE TABLE ${name};`);
@@ -460,7 +470,11 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
       if (role === 'record_hash') sets.push(`${c.code} = S.${c.code}`);
       if (role === 'deleted_flag') sets.push(`${c.code} = ${spec.bool(false)}`);
     }
-    const condition = changed('T');
+    const markDeleted = deletes && !!deletedFlag && !isMapped(deletedFlag);
+    if (deletes && !markDeleted) warn(`Detekce smazání potřebuje v tabulce ${target.code} standardní sloupec s rolí „příznak smazání“ bez vlastního výrazu.`);
+    // A row that was marked as deleted and is back in the source is revived even when nothing else changed.
+    const differs = changed('T');
+    const condition = markDeleted ? [differs, `T.${deletedFlag!.code} = ${spec.bool(true)}`].filter(Boolean).join('\nOR ') : differs;
     const update = condition !== undefined;
     if (spec.merge) {
       const matched = !update
@@ -481,12 +495,22 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
           `WHERE NOT EXISTS (\n  SELECT 1 FROM ${name} T WHERE ${keyMatch('T')}\n);`,
       );
     }
+    if (markDeleted) {
+      const sets = [`${deletedFlag!.code} = ${spec.bool(true)}`];
+      for (const c of target.columns) {
+        if (isMapped(c)) continue;
+        if (roleOf(c) === 'update_ts') sets.push(`${c.code} = ${loadTime(c, params)}`);
+        if (roleOf(c) === 'batch_id') sets.push(`${c.code} = ${params.batchId}`);
+      }
+      statements.push(
+        `-- Záznamy, které ve zdroji už nejsou, se označí jako smazané\n` +
+          `${updateHead}\nSET\n${indent(sets.join(',\n'))}\n${updateFrom}WHERE ${t}.${deletedFlag!.code} = ${spec.bool(false)}\n  AND ${missingInSource};`,
+      );
+    }
   } else if (pattern === 'scd2') {
     const { cols, values } = insertList(true);
-    // The UPDATE target is referenced by an alias where the dialect allows one.
-    const t = spec.updateTarget === 'name' ? name : 'T';
-    const head = spec.updateTarget === 'alias' ? `UPDATE ${name} T` : spec.updateTarget === 'from' ? 'UPDATE T' : `UPDATE ${name}`;
-    const from = spec.updateTarget === 'from' ? `FROM ${name} T\n` : '';
+    const head = updateHead;
+    const from = updateFrom;
     const current = (alias: string) => (currentFlag ? `${alias}.${currentFlag.code} = ${spec.bool(true)}` : `${alias}.${validTo!.code} = ${highDate(dialect, validTo!)}`);
     const condition = changed(t);
     if (condition !== undefined) {
@@ -499,6 +523,13 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
           `${head}\nSET\n${indent(sets.join(',\n'))}\n${from}WHERE ${current(t)}\n  AND EXISTS (\n    SELECT 1\n    FROM (\n${indent(staged(), 6)}\n    ) S\n` +
           `    WHERE ${keyMatch(t)}\n      AND (\n${indent(condition, 8)}\n      )\n  );`,
       );
+    }
+    if (deletes) {
+      const sets = [`${validTo!.code} = ${loadTime(validTo!, params)}`];
+      if (currentFlag) sets.push(`${currentFlag.code} = ${spec.bool(false)}`);
+      const updateTs = byRole('update_ts');
+      if (updateTs && !isMapped(updateTs)) sets.push(`${updateTs.code} = ${loadTime(updateTs, params)}`);
+      statements.push(`-- Uzavření aktuálních verzí záznamů, které ve zdroji už nejsou\n${head}\nSET\n${indent(sets.join(',\n'))}\n${from}WHERE ${current(t)}\n  AND ${missingInSource};`);
     }
     statements.push(
       `-- ${condition !== undefined ? '2) ' : ''}Nové verze: nové klíče a klíče bez aktuální verze\n` +

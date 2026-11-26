@@ -1419,3 +1419,100 @@ td.from-source select {
 .err-text {
   color: var(--err);
 }
+
+/* Segmented switch, engine details */
+.segmented {
+  display: inline-flex;
+}
+.segmented button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+.segmented button:first-child {
+  border-radius: 6px 0 0 6px;
+  margin-left: 0;
+}
+.segmented button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.segmented button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+  position: relative;
+  font-weight: 600;
+}
+details.engine {
+  margin: 8px 0;
+}
+details.engine summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+details.engine ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+
+/* Status of tables and mappings */
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  align-self: center;
+}
+.status-dot.draft {
+  background: var(--warn);
+}
+.status-dot.ready {
+  background: var(--accent);
+}
+.status-dot.approved {
+  background: var(--d-bk);
+}
+.lineage-hint {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+.lineage-ref {
+  display: inline-block;
+  margin-right: 12px;
+}
+
+/* Bulk actions over tables */
+.bulk-tables {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--border);
+}
+button.active-toggle {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.table-row {
+  display: flex;
+  align-items: center;
+}
+.table-row > input[type='checkbox'] {
+  margin: 0 0 0 12px;
+  flex-shrink: 0;
+}
+
+/* Find and replace */
+.grow-input {
+  flex: 1;
+  min-width: 200px;
+}
+.replace-line del {
+  color: var(--err);
+}
+.replace-line ins {
+  color: var(--d-bk);
+  text-decoration: none;
+}

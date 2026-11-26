@@ -112,12 +112,13 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function rememberFolder(handle: FileSystemDirectoryHandle): Promise<void> {
+/** Remembers a folder under a key: `last` = the last opened model, `duckdb` = local DuckDB files. */
+export async function rememberFolder(handle: FileSystemDirectoryHandle, key = 'last'): Promise<void> {
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).put(handle, 'last');
+      tx.objectStore(STORE).put(handle, key);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
@@ -126,11 +127,11 @@ export async function rememberFolder(handle: FileSystemDirectoryHandle): Promise
   }
 }
 
-export async function lastFolder(): Promise<FileSystemDirectoryHandle | undefined> {
+export async function lastFolder(key = 'last'): Promise<FileSystemDirectoryHandle | undefined> {
   try {
     const db = await openDb();
     return await new Promise((resolve) => {
-      const req = db.transaction(STORE).objectStore(STORE).get('last');
+      const req = db.transaction(STORE).objectStore(STORE).get(key);
       req.onsuccess = () => resolve(req.result as FileSystemDirectoryHandle | undefined);
       req.onerror = () => resolve(undefined);
     });

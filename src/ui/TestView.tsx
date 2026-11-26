@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { qualifiedName } from '../core/sqlgen.ts';
-import { sampleCsv, testDataSql } from '../core/testdata.ts';
+import { csvToGrid, defaultGridHeader, expectationSql, gridToCsv, sampleCsv, testDataSql } from '../core/testdata.ts';
 import { runModelTest, type QueryResult, type TestStep } from '../core/testrun.ts';
 import type { Model } from '../core/types.ts';
-import { DUCKDB_SOURCE, duckDb, isDuckDbStarted } from './duckdb.ts';
+import { isFolderAccessSupported, lastFolder, rememberFolder } from '../storage/folderStorage.ts';
+import { DUCKDB_FILE_URLS, DUCKDB_SOURCE, DUCKDB_WASM_VERSION, duckDb, isDuckDbStarted, localDuckDbFolder, useLocalDuckDb } from './duckdb.ts';
 import { useFlag } from './prefs.ts';
 import { SqlEditor } from './SqlEditor.tsx';
 import { TestDataGrid } from './TestDataGrid.tsx';
@@ -24,7 +25,7 @@ export interface TestSession {
 export const EMPTY_TEST_SESSION: TestSession = { batch: 0, steps: [], sql: '', loadTime: 0 };
 
 const MAX_ROWS = 500;
-const KIND_LABEL: Record<TestStep['kind'], string> = { ddl: 'DDL', data: 'Testovací data', mapping: 'Mapping' };
+const KIND_LABEL: Record<TestStep['kind'], string> = { ddl: 'DDL', data: 'Testovací data', mapping: 'Mapping', check: 'Očekávaný výsledek' };
 
 function sqlTimestamp(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
@@ -99,10 +100,60 @@ export function TestView({ model, store, session, onSession }: Props) {
     runSql(sql);
   };
 
+  /** Which rows of the selected table are edited: the test data loaded before the run, or the expected result after it. */
+  const [editing, setEditing] = useState<'data' | 'expected'>('data');
+  const expecting = editing === 'expected';
   const table = model.tables.find((t) => t.code === dataTable);
-  const csv = model.testData.find((d) => d.table === dataTable)?.csv ?? '';
-  const csvCheck = table && csv.trim() ? testDataSql(table, model, csv) : undefined;
-  const csvRows = csvCheck?.sql ? csvCheck.sql.split('\n').length - 2 : 0;
+  const csv = (expecting ? model.expected : model.testData).find((d) => d.table === dataTable)?.csv ?? '';
+  const setCsv = (code: string, text: string) => (expecting ? store.actions.setExpected(code, text) : store.actions.setTestData(code, text));
+  const expectation = table && expecting && csv.trim() ? expectationSql(table, model, csv) : undefined;
+  const csvCheck = expecting ? (expectation ? { sql: '', problems: expectation.problems } : undefined) : table && csv.trim() ? testDataSql(table, model, csv) : undefined;
+  const csvRows = csv.trim() ? csvToGrid(csv).rows.length : 0;
+
+  /** Fills the expected result with what the table holds now (the columns already listed, or the business ones). */
+  const takeFromDatabase = () => {
+    if (!table) return;
+    setError(undefined);
+    void (async () => {
+      try {
+        const engine = await connect();
+        const current = csvToGrid(csv).header;
+        const header = current.length ? current : defaultGridHeader(table, model);
+        const data = await engine.query(`SELECT ${header.join(', ')} FROM ${qualifiedName(table, model)} ORDER BY ALL`);
+        store.actions.setExpected(table.code, gridToCsv({ header, rows: data.rows.map((r) => r.map((v) => v ?? '')) }));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      } finally {
+        setBusy(undefined);
+      }
+    })();
+  };
+
+  // DuckDB from a local folder: reuse the folder chosen last time when the browser still allows reading it.
+  const [engineFolder, setEngineFolder] = useState(localDuckDbFolder());
+  useEffect(() => {
+    if (isDuckDbStarted() || localDuckDbFolder()) return;
+    void (async () => {
+      const handle = await lastFolder('duckdb');
+      if (handle && (await handle.queryPermission?.({ mode: 'read' })) === 'granted' && !(await useLocalDuckDb(handle))) setEngineFolder(handle.name);
+    })();
+  }, []);
+  const pickEngineFolder = () => {
+    setError(undefined);
+    void (async () => {
+      try {
+        const handle = await window.showDirectoryPicker!({ mode: 'read', id: 'dwh-studio-duckdb' });
+        const problem = await useLocalDuckDb(handle);
+        if (problem) setError(problem);
+        else {
+          await rememberFolder(handle, 'duckdb');
+          setEngineFolder(handle.name);
+        }
+      } catch (e) {
+        if (!(e instanceof DOMException && e.name === 'AbortError')) setError(e instanceof Error ? e.message : String(e));
+      }
+    })();
+  };
   const failed = session.steps.filter((s) => !s.ok).length;
   const foreign = model.manifest.sqlDialect !== 'duckdb' || model.mappings.some((m) => m.dialect && m.dialect !== 'duckdb');
 
@@ -133,6 +184,26 @@ export function TestView({ model, store, session, onSession }: Props) {
         </button>
         {busy ? <span className="small">{busy}</span> : session.batch > 0 && <span className="muted small">Poslední dávka: {session.batch}</span>}
       </div>
+      <details className="engine small">
+        <summary>
+          DuckDB: {engineFolder ? `z lokální složky „${engineFolder}“` : `z internetu (${DUCKDB_SOURCE})`}
+          {isDuckDbStarted() && ' · běží'}
+        </summary>
+        <p className="muted">
+          Když síť server {DUCKDB_SOURCE} blokuje, stáhněte na jiném počítači tyto dva soubory (verze {DUCKDB_WASM_VERSION}), uložte je do jedné
+          složky a vyberte ji. Aplikace si složku zapamatuje.
+        </p>
+        <ul className="muted">
+          {DUCKDB_FILE_URLS.map((u) => (
+            <li key={u}>
+              <code>{u}</code>
+            </li>
+          ))}
+        </ul>
+        <button disabled={!isFolderAccessSupported() || isDuckDbStarted()} onClick={pickEngineFolder} title={isDuckDbStarted() ? 'DuckDB už běží; zdroj lze změnit po znovunačtení stránky' : undefined}>
+          Použít lokální složku…
+        </button>
+      </details>
       {error && <p className="warn-text">{error}</p>}
 
       {session.steps.length > 0 && (
@@ -181,32 +252,47 @@ export function TestView({ model, store, session, onSession }: Props) {
         </>
       )}
 
-      <h3>Testovací data</h3>
+      <h3>Testovací data a očekávané výsledky</h3>
       <div className="row">
         <select value={dataTable} onChange={(e) => setDataTable(e.target.value)}>
           {model.tables.map((t) => (
             <option key={t.uid} value={t.code}>
               {model.testData.some((d) => d.table === t.code) ? '● ' : ''}
+              {model.expected.some((d) => d.table === t.code) ? '✓ ' : ''}
               {t.code} – {t.name}
             </option>
           ))}
         </select>
-        <button
-          disabled={!table}
-          onClick={() => {
-            if (table && (!csv.trim() || confirm('Přepsat stávající data vzorkem?'))) store.actions.setTestData(table.code, sampleCsv(table, model));
-          }}
-        >
-          Vzorek ze sloupců
-        </button>
-        <button disabled={!csv} className="danger" onClick={() => store.actions.setTestData(dataTable, '')}>
-          Smazat data
+        <span className="segmented">
+          <button className={expecting ? '' : 'active'} onClick={() => setEditing('data')} title="Řádky, které se do tabulky načtou před spuštěním mappingů">
+            Testovací data
+          </button>
+          <button className={expecting ? 'active' : ''} onClick={() => setEditing('expected')} title="Řádky, které má tabulka obsahovat po spuštění mappingů; test je porovná se skutečností">
+            Očekávaný výsledek
+          </button>
+        </span>
+        {expecting ? (
+          <button disabled={!table || !!busy || session.batch === 0} onClick={takeFromDatabase} title="Převezme současný obsah tabulky v DuckDB jako očekávaný výsledek; zkontrolujte ho a upravte">
+            Převzít z DuckDB
+          </button>
+        ) : (
+          <button
+            disabled={!table}
+            onClick={() => {
+              if (table && (!csv.trim() || confirm('Přepsat stávající data vzorkem?'))) store.actions.setTestData(table.code, sampleCsv(table, model));
+            }}
+          >
+            Vzorek ze sloupců
+          </button>
+        )}
+        <button disabled={!csv} className="danger" onClick={() => setCsv(dataTable, '')}>
+          Smazat
         </button>
         <label className="inline check small" title="Zobrazit a upravovat data jako text CSV místo mřížky">
           <input type="checkbox" checked={rawCsv} onChange={(e) => setRawCsv(e.target.checked)} /> jako CSV
         </label>
         <span className="muted small">
-          {csv.trim() ? `${csvRows} řádků · ukládá se do testdata/${dataTable}.csv` : 'Tabulka nemá testovací data.'}
+          {csv.trim() ? `${csvRows} řádků · ukládá se do testdata/${dataTable}${expecting ? '.expected' : ''}.csv` : expecting ? 'Tabulka nemá očekávaný výsledek.' : 'Tabulka nemá testovací data.'}
         </span>
       </div>
       {rawCsv || !table ? (
@@ -217,10 +303,10 @@ export function TestView({ model, store, session, onSession }: Props) {
           disabled={!table}
           placeholder={'CSV: první řádek kódy sloupců, další řádky hodnoty. Oddělovač čárka nebo středník, prázdná hodnota = NULL.'}
           value={csv}
-          onChange={(e) => store.actions.setTestData(dataTable, e.target.value)}
+          onChange={(e) => setCsv(dataTable, e.target.value)}
         />
       ) : (
-        <TestDataGrid key={table.uid} table={table} model={model} csv={csv} onChange={(text) => store.actions.setTestData(table.code, text)} />
+        <TestDataGrid key={`${table.uid}-${editing}`} table={table} model={model} csv={csv} onChange={(text) => setCsv(table.code, text)} />
       )}
       {csvCheck && csvCheck.problems.length > 0 && (
         <ul className="issues">
@@ -230,6 +316,12 @@ export function TestView({ model, store, session, onSession }: Props) {
             </li>
           ))}
         </ul>
+      )}
+      {expecting && (
+        <p className="muted small">
+          Uveďte jen sloupce, které chcete porovnávat (generované klíče a časová razítka obvykle ne). Po spuštění testu se v průběhu objeví krok
+          „Očekávaný výsledek“ s chybějícími a přebývajícími řádky.
+        </p>
       )}
       <p className="muted small">
         Do mřížky lze vložit buňky zkopírované z Excelu (Ctrl+V), i s řádkem záhlaví. Stačí uvést sloupce, které chcete vyplnit. Časová razítka, ID dávky, platnost a zdrojový systém se doplní samy, surrogate klíč vygeneruje

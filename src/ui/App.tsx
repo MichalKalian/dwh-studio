@@ -6,7 +6,7 @@ import { MemoryStorage } from '../storage/memoryStorage.ts';
 import { countIssues } from '../core/validate.ts';
 import { AreasView } from './AreasView.tsx';
 import { ChecksView } from './ChecksView.tsx';
-import { ChangesDialog, RenamesDialog, SearchPalette } from './Dialogs.tsx';
+import { ChangesDialog, RenamesDialog, ReplaceDialog, SearchPalette } from './Dialogs.tsx';
 import { DiagramView } from './DiagramView.tsx';
 import { DocsView } from './DocsView.tsx';
 import { MigrationView } from './MigrationView.tsx';
@@ -29,7 +29,7 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'tables', label: 'Tabulky' },
   { id: 'mappings', label: 'Mappingy' },
   { id: 'sql', label: 'Generované SQL' },
-  { id: 'migration', label: 'Změnový skript' },
+  { id: 'migration', label: 'Porovnání verzí' },
   { id: 'test', label: 'Test v DuckDB' },
   { id: 'docs', label: 'Dokumentace' },
   { id: 'checks', label: 'Kontrola' },
@@ -84,7 +84,7 @@ export function App() {
   const [lastView, setLastView] = useState<Partial<Record<string, View>>>({});
   const tab = TABS.find((t) => t.views.includes(view)) ?? TABS[0];
   const [testSession, setTestSession] = useState(EMPTY_TEST_SESSION);
-  const [dialog, setDialog] = useState<'changes' | 'search' | 'renames'>();
+  const [dialog, setDialog] = useState<'changes' | 'search' | 'renames' | 'replace'>();
   /** Glossary filter set by the search; changing it remounts the glossary view. */
   const [glossaryQuery, setGlossaryQuery] = useState('');
   const [error, setError] = useState<string>();
@@ -110,6 +110,9 @@ export function App() {
       } else if (key === 'k') {
         e.preventDefault();
         setDialog((d) => (d === 'search' ? undefined : 'search'));
+      } else if (key === 'h') {
+        e.preventDefault();
+        setDialog('replace');
       } else if (key === 'z' || key === 'y') {
         // Editors with their own undo (SQL) and fields that are not part of the model yet keep the browser's undo.
         if ((e.target as Element | null)?.closest?.('.cm-editor, .form-panel, .new-table, .sidebar-tools, .quick-term, .add-row, .diagram-toolbar, .modal')) return;
@@ -272,7 +275,8 @@ export function App() {
             <ChangesDialog model={model} snapshot={session.snapshot} canSave={!isDemo} onSave={() => store.save().catch(report)} onClose={() => setDialog(undefined)} />
           )}
           {dialog === 'renames' && <RenamesDialog model={model} renames={renames} onResolve={store.resolveRenames} onClose={() => setDialog(undefined)} />}
-          {dialog === 'search' && <SearchPalette model={model} views={VIEWS} onPick={openHit} onClose={() => setDialog(undefined)} />}
+          {dialog === 'search' && <SearchPalette model={model} views={VIEWS} onPick={openHit} onReplace={() => setDialog('replace')} onClose={() => setDialog((d) => (d === 'search' ? undefined : d))} />}
+          {dialog === 'replace' && <ReplaceDialog model={model} onApply={(plan) => store.actions.updateTables(plan.tables, plan.mappings, plan.areas)} onClose={() => setDialog(undefined)} />}
           {tab.views.length > 1 && (
             <nav className="subtabs">
               {tab.views.map((v) => (

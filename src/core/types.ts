@@ -4,7 +4,7 @@
  */
 
 /** Current version of the on-disk model format. Bump when the YAML layout changes and add a migration. */
-export const MODEL_FORMAT_VERSION = 7;
+export const MODEL_FORMAT_VERSION = 8;
 
 export type SqlDialect = 'oracle' | 'mssql' | 'databricks' | 'snowflake' | 'postgres' | 'duckdb';
 
@@ -40,7 +40,18 @@ export interface ModelManifest {
   layerScheme: string;
   /** Ids of model checks the user switched off. */
   disabledChecks: string[];
+  /** Write the generated SQL into `generated/<dialect>/` every time the model is saved. */
+  autoSaveSql?: boolean;
 }
+
+/** How far the work on a table or a mapping is. */
+export type WorkStatus = 'draft' | 'ready' | 'approved';
+
+export const WORK_STATUSES: { id: WorkStatus; label: string }[] = [
+  { id: 'draft', label: 'Návrh' },
+  { id: 'ready', label: 'Hotovo' },
+  { id: 'approved', label: 'Schváleno' },
+];
 
 /**
  * What a standard column means for generated SQL: identity keys in DDL and the values
@@ -194,6 +205,9 @@ export interface Table {
   areas: string[];
   descriptionEn?: string;
   descriptionCz?: string;
+  status?: WorkStatus;
+  /** Working note for the team; not a part of the documentation of the table. */
+  note?: string;
   columns: Column[];
   relations: Relation[];
   /** For a domain table: code of its generated historized table. */
@@ -255,6 +269,13 @@ export interface Mapping {
   /** Overrides the model's SQL dialect for this mapping. */
   dialect?: SqlDialect;
   description?: string;
+  status?: WorkStatus;
+  note?: string;
+  /**
+   * The Source SQL returns the complete set of rows: target rows whose key is missing in it are
+   * marked as deleted (merge) or their current version is closed (SCD2).
+   */
+  detectDeletes?: boolean;
   sources: MappingSource[];
   /** Only columns with an expression are stored. */
   columns: MappingColumn[];
@@ -279,6 +300,8 @@ export interface Model {
   diagrams: Diagram[];
   mappings: Mapping[];
   testData: TestData[];
+  /** `testdata/<CODE>.expected.csv`: rows a table is expected to hold after the test run. */
+  expected: TestData[];
 }
 
 export interface Warning {

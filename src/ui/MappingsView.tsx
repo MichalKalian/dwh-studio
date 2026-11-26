@@ -13,6 +13,8 @@ import {
   sourceSqlSkeleton,
 } from '../core/mappings.ts';
 import { groupByLayer } from '../core/layers.ts';
+import { mappingColumnLineage } from '../core/lineage.ts';
+import { formatSql } from '../core/sqlformat.ts';
 import { loadSql, qualifiedName } from '../core/sqlgen.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS, type LoadPattern, type Mapping, type Model, type SqlDialect } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
@@ -21,6 +23,7 @@ import { useFlag } from './prefs.ts';
 import { SqlEditor } from './SqlEditor.tsx';
 import { modelSqlSchema } from './sqlSchema.ts';
 import { SqlOutput } from './SqlOutput.tsx';
+import { StatusDot, StatusFields, StatusFilter, matchesStatus } from './StatusFields.tsx';
 import type { ModelStore } from './useModelStore.ts';
 
 interface Props {
@@ -37,13 +40,14 @@ const dialectLabel = (id: string) => SQL_DIALECTS.find((d) => d.id === id)?.labe
 
 export function MappingsView({ model, store, issues, selected, onSelect, onOpenTable }: Props) {
   const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('');
   const [newTarget, setNewTarget] = useState('');
 
   const layers = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const filtered = model.mappings.filter((m) => !q || m.id.toLowerCase().includes(q) || m.target.toLowerCase().includes(q));
+    const filtered = model.mappings.filter((m) => matchesStatus(m.status, status) && (!q || m.id.toLowerCase().includes(q) || m.target.toLowerCase().includes(q)));
     return groupByLayer(filtered, (m) => model.tables.find((t) => t.code === m.target), model);
-  }, [model, query]);
+  }, [model, query, status]);
 
   const issueCount = (id: string) => issues.filter((i) => i.mapping === id && i.level !== 'info').length;
   const mapping = model.mappings.find((m) => m.uid === selected);
@@ -62,6 +66,7 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
       <aside className="sidebar">
         <div className="sidebar-tools">
           <input placeholder="Hledat mapping…" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <StatusFilter value={status} onChange={setStatus} />
           <select value={newTarget} onChange={(e) => setNewTarget(e.target.value)}>
             <option value="">Cílová tabulka nového mappingu…</option>
             {model.tables.map((t) => (
@@ -86,6 +91,7 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
               {items.map((m) => (
                 <button key={m.uid} className={`table-item ${m.uid === selected ? 'active' : ''}`} onClick={() => onSelect(m.uid)}>
                   <span className="code">{m.id}</span>
+                  <StatusDot status={m.status} />
                   {issueCount(m.id) > 0 && <span className="badge warn">{issueCount(m.id)}</span>}
                 </button>
               ))}
@@ -155,6 +161,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
   }, [checking, model, mapping]);
 
   const sourceCols = useMemo(() => sourceColumns(mapping, model), [mapping, model]);
+  const columnSources = useMemo(() => mappingColumnLineage(mapping, model), [mapping, model]);
   /** Maps target columns from source columns and says which ones the Source SQL could not take. */
   const mapSources = (pairs: Parameters<typeof mapFromSource>[1]) => {
     if (pairs.length === 0) {
@@ -255,6 +262,12 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
             ))}
           </select>
           {pattern && <span className="muted small">{pattern.description}</span>}
+          {(mapping.pattern === 'merge' || mapping.pattern === 'scd2') && (
+            <span className="inline check small" title="Zapněte, když Source SQL vrací vždy všechny platné záznamy. Záznam, který v něm chybí, se pak označí jako smazaný (merge) nebo se uzavře jeho aktuální verze (SCD2). U přírůstkového zdroje nechte vypnuté.">
+              <input type="checkbox" checked={!!mapping.detectDeletes} onChange={(e) => commit({ ...mapping, detectDeletes: e.target.checked || undefined })} /> zdroj je úplný: chybějící záznamy
+              označit jako smazané
+            </span>
+          )}
         </label>
         <label>
           SQL dialekt
@@ -294,6 +307,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
           Popis
           <textarea rows={2} value={mapping.description ?? ''} onChange={(e) => commit({ ...mapping, description: e.target.value || undefined })} />
         </label>
+        <StatusFields status={mapping.status} note={mapping.note} onChange={(patch) => commit({ ...mapping, ...patch })} />
       </div>
 
       <h3>Zdroje</h3>
@@ -347,7 +361,16 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
         </button>
       </form>
 
-      <h3>Source SQL</h3>
+      <div className="row spread">
+        <h3>Source SQL</h3>
+        <button
+          disabled={!mapping.sourceSql.trim() || formatSql(mapping.sourceSql) === mapping.sourceSql}
+          onClick={() => commit({ ...mapping, sourceSql: formatSql(mapping.sourceSql) })}
+          title="Klíčová slova velkými písmeny, každá klauzule a každý sloupec na vlastním řádku. Mění jen mezery a velikost písmen klíčových slov."
+        >
+          Formátovat SQL
+        </button>
+      </div>
       <SqlEditor
         value={mapping.sourceSql}
         onChange={(sourceSql) => commit({ ...mapping, sourceSql })}
@@ -424,6 +447,11 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
                   {c.pk && <span className="badge">PK</span>}
                   {c.bk && <span className="badge">BK</span>}
                   {c.origin === 'standard' && <span className="badge">standard</span>}
+                  {columnSources.get(c.code) && (
+                    <div className="muted small lineage-hint" title="Sloupce zdrojových tabulek, ze kterých se hodnota počítá (podle Source SQL a výrazu)">
+                      ← {columnSources.get(c.code)!.map((r) => `${r.table}.${r.column}`).join(', ')}
+                    </div>
+                  )}
                 </td>
                 <td className="small">
                   {c.type}

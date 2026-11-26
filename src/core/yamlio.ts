@@ -16,6 +16,7 @@ import type { Area, Diagram, Glossary, Mapping, Model, ModelManifest, Standards,
  *   tables/<CODE>.yaml             one file per table (columns + relations)
  *   diagrams/<id>.yaml             positions of tables in a diagram (`all` or an area id)
  *   testdata/<CODE>.csv            test rows of a table (plain CSV, header = column codes)
+ *   testdata/<CODE>.expected.csv   rows the table is expected to hold after the test run
  *   mappings/<id>.yaml             how a target table is loaded (pattern, sources, Source SQL, column expressions)
  */
 
@@ -27,6 +28,8 @@ export const TABLES_DIR = 'tables';
 export const DIAGRAMS_DIR = 'diagrams';
 export const MAPPINGS_DIR = 'mappings';
 export const TESTDATA_DIR = 'testdata';
+/** Extension of the files with expected results, next to the test data of the same table. */
+const EXPECTED_SUFFIX = 'expected.csv';
 
 /** Minimal file access the model needs; implemented for local folders and in-memory demo models. */
 export interface ModelStorage {
@@ -81,6 +84,7 @@ export function serializeModel(model: Model, appVersion?: string): FileMap {
     naming: m.naming,
     layerScheme: m.layerScheme,
     disabledChecks: [...m.disabledChecks].sort(),
+    autoSaveSql: m.autoSaveSql || undefined,
   };
   files[MANIFEST_FILE] = toYaml(manifest);
   files[TABLE_TYPES_FILE] = toYaml(model.standards);
@@ -102,6 +106,9 @@ export function serializeModel(model: Model, appVersion?: string): FileMap {
       pattern: mp.pattern,
       dialect: mp.dialect,
       description: mp.description,
+      status: mp.status,
+      note: mp.note,
+      detectDeletes: mp.detectDeletes || undefined,
       sources: mp.sources,
       columns: mp.columns.filter((c) => c.expression.trim()),
       sourceSql: mp.sourceSql,
@@ -110,6 +117,9 @@ export function serializeModel(model: Model, appVersion?: string): FileMap {
   }
   for (const d of model.testData) {
     if (d.csv.trim()) files[`${TESTDATA_DIR}/${fileNameFor(d.table, 'csv')}`] = d.csv;
+  }
+  for (const d of model.expected) {
+    if (d.csv.trim()) files[`${TESTDATA_DIR}/${fileNameFor(d.table, EXPECTED_SUFFIX)}`] = d.csv;
   }
   return files;
 }
@@ -145,6 +155,8 @@ export function migrateManifest(raw: Partial<ModelManifest>): ModelManifest {
   // v1 → v2: the mappings/ directory was added; nothing to convert.
   // v2 → v3: roles of standard columns were added to the standards, see migrateStandards.
   // v3 → v4: the testdata/ directory was added; nothing to convert.
+  // v7 → v8: optional additions only (status and note of tables and mappings, delete detection,
+  // expected test results, saving generated SQL with the model); nothing to convert.
   // v6 → v7: diagram nodes may carry `area` (shortcuts of a table in its other areas); nothing to convert.
   // v5 → v6: a layer is a database schema; table types lost their own `schema` (migrateStandards).
   // v4 → v5: descriptions in EN/CZ (normalizeTable, migrateStandards), layer schemes, mapping naming
@@ -163,6 +175,7 @@ export function migrateManifest(raw: Partial<ModelManifest>): ModelManifest {
     },
     layerScheme: raw.layerScheme || DEFAULT_LAYER_SCHEME,
     disabledChecks: Array.isArray(raw.disabledChecks) ? raw.disabledChecks : [],
+    ...(raw.autoSaveSql ? { autoSaveSql: true } : {}),
   };
 }
 
@@ -241,13 +254,17 @@ export async function loadModel(storage: ModelStorage): Promise<{ model: Model; 
   renamed.sort((a, b) => a.id.localeCompare(b.id));
 
   const testData: TestData[] = [];
+  const expected: TestData[] = [];
   for (const f of await storage.list(TESTDATA_DIR, /\.csv$/i)) {
     const text = await readInto(`${TESTDATA_DIR}/${f}`);
-    if (text?.trim()) testData.push({ table: f.replace(/\.csv$/i, ''), csv: text });
+    if (!text?.trim()) continue;
+    if (/\.expected\.csv$/i.test(f)) expected.push({ table: f.replace(/\.expected\.csv$/i, ''), csv: text });
+    else testData.push({ table: f.replace(/\.csv$/i, ''), csv: text });
   }
   testData.sort((a, b) => a.table.localeCompare(b.table));
+  expected.sort((a, b) => a.table.localeCompare(b.table));
 
-  return { model: { manifest, standards, glossary, areas, tables, diagrams, mappings: renamed, testData }, files };
+  return { model: { manifest, standards, glossary, areas, tables, diagrams, mappings: renamed, testData, expected }, files };
 }
 
 /**

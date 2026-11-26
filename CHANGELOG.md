@@ -3,6 +3,20 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.16.0 – 2026-11-26
+
+- Linie sloupců: u tabulky nová sekce „Linie sloupců“ ukazuje, ze kterých zdrojových sloupců se sloupec počítá a kam dál teče. V mappingu je zdroj vidět u každého cílového sloupce.
+- Smazání ve zdroji: mapping lze označit jako úplný zdroj. Merge pak chybějící záznamy označí příznakem smazání (a vrácené znovu oživí), SCD2 uzavře jejich aktuální verzi.
+- Očekávané výsledky testu: k tabulce lze zadat očekávaný obsah po spuštění mappingů (i převzetím z DuckDB). Test ho porovná se skutečností a vypíše chybějící a přebývající řádky.
+- Formátování Source SQL jedním tlačítkem.
+- Porovnání verzí: přehled změn po objektech (tabulky, mappingy, oblasti, glosář, nastavení) proti poslednímu uloženému stavu nebo jiné složce, spolu se změnovým skriptem.
+- Kopie tabulky a hromadné akce nad tabulkami (oblast, stav, typ, smazání).
+- Najít a nahradit v celém modelu (Ctrl+H) s náhledem změn: názvy, popisy, Source SQL a výrazy.
+- Stav rozpracovanosti (návrh, hotovo, schváleno) a poznámka u tabulek a mappingů, s filtrem v seznamech.
+- Vygenerované SQL lze ukládat automaticky při každém uložení modelu.
+- DuckDB lze spustit z lokální složky bez přístupu k internetu. Knihovna pro práci s DuckDB je nově součástí aplikace.
+- Formát modelu má verzi 8.
+
 ## 0.15.0 – 2026-11-26
 
 - Změnový skript (Výstupy): CREATE a ALTER příkazy, které databázi převedou ze starší verze modelu na současnou. Porovnává se s posledním uloženým stavem nebo s jinou složkou s modelem (například s větví main). Přejmenování se potvrzují, mazání je ve výchozím stavu jen jako komentář.

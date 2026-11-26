@@ -1,7 +1,7 @@
 import { isDatabaseGenerated, loadSql, modelDdl, orderMappings, qualifiedName } from './sqlgen.ts';
 import { allSchemas, schemaOf } from './layers.ts';
 import { columnRoles } from './tables.ts';
-import { testDataSql } from './testdata.ts';
+import { expectationSql, testDataSql } from './testdata.ts';
 import type { Model, Table } from './types.ts';
 
 /** Test run of the model in DuckDB: create the tables, load the test data, run the mappings. */
@@ -19,7 +19,7 @@ export interface SqlEngine {
 }
 
 export interface TestStep {
-  kind: 'ddl' | 'data' | 'mapping';
+  kind: 'ddl' | 'data' | 'mapping' | 'check';
   /** Table code, mapping id or a title. */
   name: string;
   ok: boolean;
@@ -120,6 +120,33 @@ export async function runModelTest(engine: SqlEngine, model: Model, options: Tes
       add({ kind: 'mapping', name: mapping.id, ok: true, rows: await countRows(engine, target, model), sql: generated.sql });
     } catch (e) {
       add({ kind: 'mapping', name: mapping.id, ok: false, message: errorText(e), sql: generated.sql });
+    }
+  }
+
+  // Expected results: compare what the mappings produced with what the model says they should.
+  for (const expectation of model.expected) {
+    const table = model.tables.find((t) => t.code === expectation.table);
+    if (!table) {
+      add({ kind: 'check', name: expectation.table, ok: false, message: 'Tabulka v modelu neexistuje.' });
+      continue;
+    }
+    const sql = expectationSql(table, model, expectation.csv);
+    if (!sql) continue;
+    if (sql.problems.length) {
+      add({ kind: 'check', name: table.code, ok: false, message: sql.problems.map((p) => p.message).join(' ') });
+      continue;
+    }
+    try {
+      const missing = await engine.query(sql.missing);
+      const unexpected = await engine.query(sql.unexpected);
+      const show = (rows: (string | null)[][]) => rows.slice(0, 3).map((r) => `(${r.map((v) => v ?? 'NULL').join(', ')})`).join(', ') + (rows.length > 3 ? ` a další ${rows.length - 3}` : '');
+      const parts = [
+        missing.rows.length ? `Chybí ${missing.rows.length} očekávaných řádků: ${show(missing.rows)}.` : '',
+        unexpected.rows.length ? `Navíc ${unexpected.rows.length} řádků: ${show(unexpected.rows)}.` : '',
+      ].filter(Boolean);
+      add({ kind: 'check', name: table.code, ok: parts.length === 0, message: parts.length ? `Sloupce ${sql.columns.join(', ')}. ${parts.join(' ')}` : undefined, rows: await countRows(engine, table, model), sql: sql.unexpected });
+    } catch (e) {
+      add({ kind: 'check', name: table.code, ok: false, message: errorText(e), sql: sql.missing });
     }
   }
   return steps;

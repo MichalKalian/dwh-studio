@@ -258,3 +258,44 @@ export function followTestData(testData: TestData[], before: Table[], after: Tab
     })
     .sort((a, b) => a.table.localeCompare(b.table));
 }
+
+// ---------------------------------------------------------------------------------------------
+// Expected results
+
+export interface ExpectationSql {
+  /** Query returning expected rows that the table does not hold. */
+  missing: string;
+  /** Query returning rows of the table that were not expected. */
+  unexpected: string;
+  /** Column codes compared, in the order of the queries' columns. */
+  columns: string[];
+  problems: Problem[];
+}
+
+/**
+ * Queries comparing the content of a table with the expected rows (a CSV with the columns to
+ * compare; columns it leaves out, such as generated keys and timestamps, are not compared).
+ * The comparison is done by the database, with the expected values cast to the column types,
+ * so that `1`, `1.00` and dates are compared as values and not as texts.
+ */
+export function expectationSql(table: Table, model: Model, csv: string, dialect: SqlDialect = 'duckdb'): ExpectationSql | undefined {
+  const { header, rows } = parseCsv(csv);
+  if (header.length === 0) return undefined;
+  const problems: Problem[] = [];
+  const byCode = new Map(table.columns.map((c) => [c.code.toUpperCase(), c]));
+  const columns = header.map((h) => byCode.get(h.toUpperCase()));
+  const unknown = header.filter((_, i) => !columns[i]);
+  if (unknown.length) problems.push({ level: 'error', message: `Sloupce ${unknown.join(', ')} v tabulce ${table.code} nejsou.` });
+  const ragged = rows.find((r) => r.cells.length !== header.length);
+  if (ragged) problems.push({ level: 'error', message: `Řádek ${ragged.line} má ${ragged.cells.length} hodnot, hlavička má ${header.length} sloupců.` });
+  if (problems.length) return { missing: '', unexpected: '', columns: [], problems };
+
+  const codes = columns.map((c) => c!.code);
+  const literal = (c: Column, raw: string) => (raw.trim() === '' ? `CAST(NULL AS ${columnType(dialect, c)})` : `CAST('${raw.trim().replace(/'/g, "''")}' AS ${columnType(dialect, c)})`);
+  const actual = `SELECT ${codes.join(', ')} FROM ${qualifiedName(table, model)}`;
+  // An empty expectation means "the table is expected to be empty".
+  const expected = rows.length
+    ? `SELECT * FROM (VALUES\n${rows.map((r) => `  (${r.cells.map((cell, i) => literal(columns[i]!, cell)).join(', ')})`).join(',\n')}\n) AS E(${codes.join(', ')})`
+    : `SELECT ${codes.join(', ')} FROM ${qualifiedName(table, model)} WHERE 1 = 0`;
+  return { missing: `${expected}\nEXCEPT ALL\n${actual}`, unexpected: `${actual}\nEXCEPT ALL\n${expected}`, columns: codes, problems };
+}
