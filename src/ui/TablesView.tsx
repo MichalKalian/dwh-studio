@@ -9,6 +9,7 @@ import { StatusDot, StatusFilter, matchesStatus } from './StatusFields.tsx';
 import { TableEditor } from './TableEditor.tsx';
 import { UnknownWords } from './UnknownWords.tsx';
 import type { ModelStore } from './useModelStore.ts';
+import { ViewBar } from './ViewBar.tsx';
 
 interface Props {
   model: Model;
@@ -38,6 +39,7 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
     return groupByLayer(filtered, (t) => t, model);
   }, [model, query, area, status]);
 
+  const shown = layers.reduce((n, l) => n + l.items.length, 0);
   // Recommendations (missing descriptions…) are not counted here; they would mark every table.
   const issueCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -52,32 +54,32 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
   return (
     <div className="split">
       {importing && <ImportDialog model={model} store={store} defaultArea={area} onClose={() => setImporting(false)} onCreated={onSelect} />}
-      <aside className="sidebar">
-        <div className="sidebar-tools">
-          <input placeholder="Hledat tabulku…" value={query} onChange={(e) => setQuery(e.target.value)} />
-          <select value={area} onChange={(e) => setArea(e.target.value)}>
-            <option value="">Všechny oblasti</option>
-            {model.areas.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-          <div className="row tight">
-            <StatusFilter value={status} onChange={setStatus} />
-            <button className={picked ? 'active-toggle' : ''} onClick={() => setPicked(picked ? undefined : new Set())} title="Vybrat více tabulek a upravit je najednou">
-              Hromadně
-            </button>
-          </div>
-          <div className="row tight">
-            <button className="primary grow" onClick={() => setCreating(true)}>
-              + Nová tabulka
-            </button>
-            <button onClick={() => setImporting(true)} title="Vytvořit tabulky z CREATE TABLE nebo ze seznamu sloupců (např. z Excelu)">
-              Import…
-            </button>
-          </div>
-        </div>
+      <ViewBar>
+        <input placeholder="Hledat tabulku…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <select value={area} onChange={(e) => setArea(e.target.value)} title="Filtr podle oblasti">
+          <option value="">Všechny oblasti</option>
+          {model.areas.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+        <StatusFilter value={status} onChange={setStatus} />
+        <span className="hint">{shown === model.tables.length ? `${shown} tabulek` : `${shown} z ${model.tables.length} tabulek`}</span>
+      </ViewBar>
+      <ViewBar align="right">
+        <button className={picked ? 'active-toggle' : ''} onClick={() => setPicked(picked ? undefined : new Set())} title="Vybrat více tabulek a upravit je najednou">
+          Hromadně
+        </button>
+        <button onClick={() => setImporting(true)} title="Vytvořit tabulky z CREATE TABLE nebo ze seznamu sloupců (např. z Excelu)">
+          Import…
+        </button>
+        <button className={creating ? 'primary active-toggle' : 'primary'} onClick={() => setCreating(!creating)}>
+          + Nová tabulka
+        </button>
+      </ViewBar>
+      {(creating || picked) && (
+        <ViewBar className="wide">
         {creating && (
           <NewTableForm
             model={model}
@@ -96,7 +98,7 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
             }}
           />
         )}
-        {picked && (
+        {!creating && picked && (
           <BulkBar
             model={model}
             tables={model.tables.filter((t) => picked.has(t.uid!))}
@@ -108,6 +110,9 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
             }}
           />
         )}
+        </ViewBar>
+      )}
+      <aside className="sidebar">
         <nav className="table-list">
           {layers.length === 0 && <p className="muted small pad">Žádné tabulky.</p>}
           {layers.map(({ layer, items }) => (

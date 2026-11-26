@@ -3,6 +3,14 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.26.0 – 2026-11-26
+
+- Jednotné ovládání: každý pohled se ovládá z jedné lišty pod záložkami. Vlevo v ní jsou podzáložky, hledání a filtry, vpravo akce (nová tabulka, import, uložit SQL, stáhnout dokumentaci…). Panel vlevo u Tabulek a Mappingů už jen vypisuje objekty k výběru.
+- Tabulky a Mappingy: hledání, filtr oblasti a stavu, Hromadně, Import a Nová tabulka / Nový mapping se přesunuly z levého panelu do lišty. Formulář nové tabulky a hromadné akce se otevírají jako druhý řádek lišty. Lišta ukazuje, kolik objektů filtr zobrazuje.
+- Výstupy (Generované SQL, Porovnání verzí, Test, Dokumentace): volby a tlačítka jsou v liště vedle podzáložek místo samostatných panelů na stránce.
+- Kontrola, Oblasti, Glosář a Standardy: filtry a tlačítka „+ Nová oblast“, „+ Nové členění vrstev“, „+ Nový typ tabulky“, Import a Přegenerovat kódy jsou v liště.
+- Lišta zůstává při posouvání stránky nahoře, takže ovládání je pořád po ruce.
+
 ## 0.25.0 – 2026-11-26
 
 - Velký demo model: na úvodní obrazovce je vedle dema i „Velký demo model (104 tabulek)“. Je to ukázkový model čtyřikrát (banka, pojišťovna, hypotéky, úvěry) se 60 mappingy a 24 oblastmi, aby šlo vyzkoušet, jak se aplikace chová s modelem skutečné velikosti. Celý proběhne i na záložce Test.

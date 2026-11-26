@@ -7,6 +7,7 @@ import { LOAD_PATTERNS, SQL_DIALECTS, type Model, type SqlDialect } from '../cor
 import type { ModelStorage } from '../core/yamlio.ts';
 import { usePref } from './prefs.ts';
 import { SqlOutput } from './SqlOutput.tsx';
+import { ViewBar } from './ViewBar.tsx';
 
 /** Generated SQL of the whole model: DDL of all tables and the load script of all mappings. */
 export function SqlView({ model, storage }: { model: Model; storage?: ModelStorage }) {
@@ -47,7 +48,7 @@ export function SqlView({ model, storage }: { model: Model; storage?: ModelStora
         DDL vzniká z logických datových typů, plnicí SQL z mappingů podle jejich vzoru plnění. Obojí se generuje pro zvolený dialekt; ručně psané
         Source SQL a výrazy sloupců se nepřekládají.
       </p>
-      <div className="panel row">
+      <ViewBar>
         <label className="inline">
           Dialekt
           <select value={dialect} onChange={(e) => setDialect(e.target.value as SqlDialect)}>
@@ -81,13 +82,19 @@ export function SqlView({ model, storage }: { model: Model; storage?: ModelStora
           Čas načtení
           <input className="param" placeholder={PARAM_PLACEHOLDERS.loadTs} value={loadTs} onChange={(e) => setLoadTs(e.target.value)} />
         </label>
-      </div>
-
-      <div className="panel row">
-        <button disabled={!storage || saving} onClick={saveToFolder} title="Jeden soubor na tabulku (DDL) a na mapping (plnění), se zástupnými symboly parametrů">
+      </ViewBar>
+      <ViewBar align="right">
+        <button
+          className="primary"
+          disabled={!storage || saving}
+          onClick={saveToFolder}
+          title={storage ? 'Jeden soubor na tabulku (DDL) a na mapping (plnění), se zástupnými symboly parametrů' : 'Demo model se neukládá; v modelu otevřeném ze složky se SQL zapíše vedle něj.'}
+        >
           Uložit SQL do složky modelu
         </button>
-        <span className="muted small">
+      </ViewBar>
+
+      <p className="muted small">
           {storage ? (
             <>
               Zapíše se do <code>{generatedRoot(dialect)}</code>: <code>ddl</code>, <code>load</code>, kontroly kvality dat v <code>tests</code> a plán plnění
@@ -97,9 +104,8 @@ export function SqlView({ model, storage }: { model: Model; storage?: ModelStora
           ) : (
             'Demo model se neukládá; v modelu otevřeném ze složky se SQL zapíše vedle něj.'
           )}
-        </span>
-        {saved && <span className="small">{saved}</span>}
-      </div>
+        {saved && <strong> {saved}</strong>}
+      </p>
 
       <h3>DDL ({model.tables.length} tabulek)</h3>
       <SqlOutput sql={model.tables.length ? ddl.sql : ''} problems={ddl.problems} dialect={dialect} fileName={`ddl-${dialect}.sql`} empty="Model nemá žádné tabulky." />

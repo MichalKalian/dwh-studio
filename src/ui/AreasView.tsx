@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AREA_COLORS } from '../core/palette.ts';
 import type { Area, Model } from '../core/types.ts';
 import type { ModelStore } from './useModelStore.ts';
+import { ViewBar } from './ViewBar.tsx';
 
 const COLORS = AREA_COLORS;
 
@@ -31,15 +32,17 @@ export function AreasView({ model, store, onOpenTable }: { model: Model; store: 
 
   return (
     <div className="page">
-      <div className="page-head">
-        <h2>Oblasti</h2>
-        <button
-          className="primary"
-          onClick={() => setEditing({ area: { id: '', name: '', color: COLORS[model.areas.length % COLORS.length] } })}
-        >
+      <ViewBar>
+        <span className="hint">
+          {model.areas.length} oblastí · {model.tables.filter((t) => t.areas.length === 0).length} tabulek bez oblasti
+        </span>
+      </ViewBar>
+      <ViewBar align="right">
+        <button className="primary" disabled={!!editing} onClick={() => setEditing({ area: { id: '', name: '', color: COLORS[model.areas.length % COLORS.length] } })}>
           + Nová oblast
         </button>
-      </div>
+      </ViewBar>
+      <h2>Oblasti</h2>
       <p className="muted">Oblast seskupuje tabulky (např. Zákazník, Účty, Pojistné smlouvy). Jedna tabulka může patřit do více oblastí.</p>
 
       {editing && (

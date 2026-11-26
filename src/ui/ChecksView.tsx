@@ -4,6 +4,7 @@ import { CHECKS, countIssues, type Issue, type IssueLevel } from '../core/valida
 import { useFlag } from './prefs.ts';
 import { UnknownWords } from './UnknownWords.tsx';
 import type { ModelStore } from './useModelStore.ts';
+import { ViewBar } from './ViewBar.tsx';
 
 export const LEVEL_LABEL: Record<IssueLevel, string> = { error: 'Chyba', warning: 'Varování', info: 'Doporučení' };
 const LEVEL_PLURAL: Record<IssueLevel, string> = { error: 'Chyby', warning: 'Varování', info: 'Doporučení' };
@@ -103,7 +104,7 @@ export function ChecksView({ model, store, issues, onOpenTable, onOpenMapping }:
         Chyby znamenají rozbitý model, varování pravděpodobnou chybu a doporučení to, co modelu chybí k úplnosti (popisy, klíče, mappingy).
         Varování a doporučení lze vypnout; nastavení se ukládá s modelem.
       </p>
-      <div className="panel row findings-bar">
+      <ViewBar className="findings-bar">
         {LEVELS.map((l) => (
           <button
             key={l}
@@ -115,7 +116,6 @@ export function ChecksView({ model, store, issues, onOpenTable, onOpenMapping }:
             <b>{counts[l]}</b> {LEVEL_PLURAL[l]}
           </button>
         ))}
-        <span className="spacer" />
         <span className="segmented">
           <button className={byObject ? '' : 'active'} onClick={() => setByObject(false)}>
             Podle kontroly
@@ -124,10 +124,12 @@ export function ChecksView({ model, store, issues, onOpenTable, onOpenMapping }:
             Podle tabulky
           </button>
         </span>
+      </ViewBar>
+      <ViewBar align="right">
         <button disabled={findings.length === 0} onClick={() => setOpen(allOpen ? new Set() : new Set(findings.map((f) => f.key)))}>
           {allOpen ? 'Sbalit vše' : 'Rozbalit vše'}
         </button>
-      </div>
+      </ViewBar>
 
       {findings.length === 0 ? (
         <p className="muted">{issues.length === 0 ? '✓ Kontroly nic nenašly.' : 'Ve zvolených úrovních nic není.'}</p>

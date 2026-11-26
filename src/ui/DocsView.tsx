@@ -4,6 +4,7 @@ import { columnsCsv, modelDocHtml, scopeLabel, scopeModel, tablesCsv, type DocSc
 import { modelLayers, tableLayer } from '../core/layers.ts';
 import type { Model } from '../core/types.ts';
 import { downloadFile } from './SqlOutput.tsx';
+import { ViewBar } from './ViewBar.tsx';
 
 const fileName = (text: string) => text.replace(/[^\p{L}\p{N}_-]+/gu, '_').replace(/^_|_$/g, '');
 
@@ -45,7 +46,7 @@ export function DocsView({ model }: { model: Model }) {
         Datový slovník pro lidi, kteří s nástrojem nepracují: diagram, tabulky po vrstvách se sloupci, popisy, vazbami a plněním. HTML je jeden
         soubor, který lze poslat, vytisknout nebo uložit jako PDF. Jako návrh je označený k připomínkám a obsahuje stavy a poznámky.
       </p>
-      <div className="panel row">
+      <ViewBar className="docs">
         <label className="inline">
           Rozsah{' '}
           <select value={scope.kind === 'all' ? 'all' : scopeKey} onChange={(e) => setScopeKey(e.target.value)} title="Celý model, jedna vrstva nebo jedna oblast">
@@ -86,8 +87,11 @@ export function DocsView({ model }: { model: Model }) {
         <label className="inline check">
           <input type="checkbox" checked={glossary} onChange={(e) => setGlossary(e.target.checked)} /> včetně glosáře
         </label>
-      </div>
-      <div className="panel row">
+        <span className="hint">
+          {scoped.tables.length} tabulek · {scoped.mappings.length} mappingů
+        </span>
+      </ViewBar>
+      <ViewBar align="right">
         <button className="primary" onClick={() => downloadFile(`${base}-${draft ? 'navrh' : 'dokumentace'}.html`, html, 'text/html')}>
           Stáhnout HTML
         </button>
@@ -100,10 +104,7 @@ export function DocsView({ model }: { model: Model }) {
         <button onClick={() => downloadFile(`${base}-tabulky.csv`, tablesCsv(scoped), 'text/csv')} title="Jeden řádek na tabulku ve zvoleném rozsahu, s mappingy a zdroji">
           Tabulky (CSV)
         </button>
-        <span className="muted small">
-          {scoped.tables.length} tabulek · {scoped.mappings.length} mappingů
-        </span>
-      </div>
+      </ViewBar>
       {/* Scripts are allowed for the links inside the document; without allow-same-origin the frame still cannot reach the application. */}
       <iframe className="doc-preview" title="Náhled dokumentace" srcDoc={html} sandbox="allow-scripts" />
     </div>

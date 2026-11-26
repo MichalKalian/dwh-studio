@@ -10,6 +10,7 @@ import { SqlEditor } from './SqlEditor.tsx';
 import { TestDataGrid } from './TestDataGrid.tsx';
 import { modelSqlSchema } from './sqlSchema.ts';
 import type { ModelStore } from './useModelStore.ts';
+import { ViewBar } from './ViewBar.tsx';
 
 /** State of the test database that has to survive switching to another tab. */
 export interface TestSession {
@@ -178,7 +179,10 @@ export function TestView({ model, store, session, onSession }: Props) {
         </p>
       )}
 
-      <div className="panel row">
+      <ViewBar>
+        {busy ? <span className="small">{busy}</span> : <span className="hint">{session.batch > 0 ? `Poslední dávka: ${session.batch}` : 'Test zatím neběžel'}</span>}
+      </ViewBar>
+      <ViewBar align="right">
         <button className="primary" disabled={!!busy || model.tables.length === 0} onClick={() => runBatch(1)}>
           ▶ Spustit test od začátku
         </button>
@@ -189,8 +193,7 @@ export function TestView({ model, store, session, onSession }: Props) {
         >
           Další dávka ({session.batch + 1})
         </button>
-        {busy ? <span className="small">{busy}</span> : session.batch > 0 && <span className="muted small">Poslední dávka: {session.batch}</span>}
-      </div>
+      </ViewBar>
       <details className="engine small">
         <summary>
           DuckDB: {engineFolder ? `z lokální složky „${engineFolder}“` : `z internetu (${DUCKDB_SOURCE})`}

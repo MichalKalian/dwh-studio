@@ -58,6 +58,11 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
 - **Popisy:** tabulky, sloupce a šablony sloupců mají `description_en` a `description_cz`, nikdy jedno `description`.
 - **Kontroly:** každé pravidlo je v katalogu `CHECKS` ve `validate.ts` (id, úroveň error/warning/info, skupina).
   Nové pravidlo přidej tam; varování a doporučení jde vypnout (`disabled_checks` v manifestu), chyby ne.
+- **Ovládání (přání Michala: jednotně, ne někdy nahoře a někdy vlevo):** nahoře se ovládá, vlevo se jen vybírá objekt.
+  Každý pohled dává své ovládací prvky do lišty pod záložkami přes `ViewBar` (`src/ui/ViewBar.tsx`, portál do `.bar-slot`
+  v `App.tsx`, kde jsou i podzáložky): filtry, hledání a volby vlevo, akce `align="right"`, formulář otevřený z lišty jako
+  `className="wide"` (druhý řádek). Do levého panelu (`.sidebar`) ani do panelů na stránce nové ovládání nepřidávej.
+  Akce nad jedním otevřeným objektem (Duplikovat, Smazat) jsou v záhlaví jeho editoru vpravo nahoře.
 - **Navigace:** horní záložky jsou skupiny (`TABS` v `App.tsx`), pohledy se podzáložkami jsou ve Výstupech
   (SQL, Test, Dokumentace) a Nastavení (model, glosář, standardy). Přechody dělej přes `go()`, aby fungovalo
   tlačítko Zpět. Nový pohled přidej do `VIEWS` i do `TABS`.
@@ -222,6 +227,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.23 – tlumená paleta barev v aplikaci i dokumentaci (formát 10)
    ✅ 0.24 – výkon: zjišťování změn bez serializace celého modelu (`yamlCache` v `yamlio.ts`), memoizovaný diagram, souběžné čtení složky
    ✅ 0.25 – velký demo model (104 tabulek) pro zkoušení výkonu a ovládání
+   ✅ 0.26 – jednotné ovládání: lišta pohledu pod záložkami (`ViewBar`), levý panel jen jako seznam
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

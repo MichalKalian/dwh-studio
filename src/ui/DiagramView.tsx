@@ -32,6 +32,7 @@ import type { Area, DiagramNode, Model, Table } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
 import { useFlag, withLightTheme } from './prefs.ts';
 import type { ModelStore } from './useModelStore.ts';
+import { ViewBar } from './ViewBar.tsx';
 
 const FALLBACK_COLOR = '#475569';
 
@@ -387,7 +388,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
 
   return (
     <div className="diagram">
-      <div className="diagram-toolbar">
+      <ViewBar className="diagram-toolbar">
         <select value={diagramId} onChange={(e) => setDiagramId(e.target.value)} title="Diagram">
           <option value={ALL_DIAGRAM}>Celý model</option>
           <option value={AREAS_DIAGRAM}>Celý model podle oblastí</option>
@@ -455,7 +456,8 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
           </datalist>
         </form>
         {multi.size > 1 && <span className="small muted">vybráno {multi.size}</span>}
-        <div className="spacer" />
+      </ViewBar>
+      <ViewBar align="right" className="diagram-toolbar">
         <button onClick={() => zoomBy(1 / 1.2)} title="Oddálit">
           −
         </button>
@@ -464,11 +466,13 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
           +
         </button>
         <button onClick={fit}>Přizpůsobit</button>
-        <button onClick={autoLayout}>Automaticky rozložit</button>
+        <button onClick={autoLayout} title="Automaticky rozložit zobrazené tabulky">
+          Rozložit
+        </button>
         <button onClick={exportSvg} title="Stáhnout diagram jako obrázek SVG">
           Export SVG
         </button>
-      </div>
+      </ViewBar>
       <div className="diagram-canvas" ref={container} onWheel={onWheel}>
         {tables.length === 0 && <div className="empty">{lineage ? 'Model nemá žádné mappingy, datovou linii není z čeho sestavit.' : 'V tomto diagramu nejsou žádné tabulky.'}</div>}
         <svg

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { draftIsCurrent } from '../core/draft.ts';
 import type { SearchHit } from '../core/search.ts';
 import { pendingSqlChanges, renameLabel } from '../core/sqlrewrite.ts';
@@ -18,6 +18,7 @@ import { SqlView } from './SqlView.tsx';
 import { EMPTY_TEST_SESSION, TestView } from './TestView.tsx';
 import { TablesView } from './TablesView.tsx';
 import { UpdateBanner } from './UpdateBanner.tsx';
+import { BarSlot } from './ViewBar.tsx';
 import { useModelStore } from './useModelStore.ts';
 import { Welcome } from './Welcome.tsx';
 
@@ -96,6 +97,23 @@ export function App() {
 
   const report = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
 
+  /** Where the views put their controls (see `ViewBar`). */
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
+  // The top bar and the view bar stay on screen; what sticks under them needs to know their height.
+  const topbar = useRef<HTMLElement>(null);
+  const viewBar = useRef<HTMLDivElement>(null);
+  const opened = !!session;
+  useLayoutEffect(() => {
+    const measure = () => {
+      document.documentElement.style.setProperty('--top-h', `${topbar.current?.offsetHeight ?? 0}px`);
+      document.documentElement.style.setProperty('--bar-h', `${viewBar.current?.offsetHeight ?? 0}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const el of [topbar.current, viewBar.current]) if (el) observer.observe(el);
+    return () => observer.disconnect();
+  }, [opened]);
+
   // The browser tab names the model and shows that it has unsaved changes.
   const modelName = model?.manifest.name;
   useEffect(() => {
@@ -123,7 +141,7 @@ export function App() {
         setDialog('replace');
       } else if (key === 'z' || key === 'y') {
         // Editors with their own undo (SQL) and fields that are not part of the model yet keep the browser's undo.
-        if ((e.target as Element | null)?.closest?.('.cm-editor, .form-panel, .new-table, .sidebar-tools, .quick-term, .add-row, .diagram-toolbar, .modal')) return;
+        if ((e.target as Element | null)?.closest?.('.cm-editor, .form-panel, .view-bar, .quick-term, .add-row, .modal')) return;
         e.preventDefault();
         if (key === 'y' || e.shiftKey) store.redo();
         else store.undo();
@@ -199,7 +217,7 @@ export function App() {
         </>
       ) : (
         <>
-          <header className="topbar">
+          <header className="topbar" ref={topbar}>
             <span className="nav-buttons">
               <button disabled={!nav.back.length} onClick={goBack} title="Zpět na předchozí pohled (Alt+←)">
                 ←
@@ -322,22 +340,27 @@ export function App() {
           {dialog === 'renames' && <RenamesDialog model={model} renames={renames} onResolve={store.resolveRenames} onClose={() => setDialog(undefined)} />}
           {dialog === 'search' && <SearchPalette model={model} views={VIEWS} onPick={openHit} onReplace={() => setDialog('replace')} onClose={() => setDialog((d) => (d === 'search' ? undefined : d))} />}
           {dialog === 'replace' && <ReplaceDialog model={model} onApply={(plan) => store.actions.updateTables(plan.tables, plan.mappings, plan.areas)} onClose={() => setDialog(undefined)} />}
-          {tab.views.length > 1 && (
-            <nav className="subtabs">
-              {tab.views.map((v) => (
-                <button
-                  key={v}
-                  className={v === view ? 'active' : ''}
-                  onClick={() => {
-                    setLastView((l) => ({ ...l, [tab.label]: v }));
-                    setView(v);
-                  }}
-                >
-                  {VIEWS.find((x) => x.id === v)?.label}
-                </button>
-              ))}
-            </nav>
-          )}
+          {/* The bar of the view: its sub-tabs and, behind them, the controls the view puts there. */}
+          <div className="view-bar" ref={viewBar}>
+            {tab.views.length > 1 && (
+              <nav className="subtabs">
+                {tab.views.map((v) => (
+                  <button
+                    key={v}
+                    className={v === view ? 'active' : ''}
+                    onClick={() => {
+                      setLastView((l) => ({ ...l, [tab.label]: v }));
+                      setView(v);
+                    }}
+                  >
+                    {VIEWS.find((x) => x.id === v)?.label}
+                  </button>
+                ))}
+              </nav>
+            )}
+            <div className="bar-slot" ref={setBarSlot} />
+          </div>
+          <BarSlot.Provider value={barSlot}>
           <main className="main">
             {view === 'diagram' && (
               <DiagramView
@@ -406,6 +429,7 @@ export function App() {
             {view === 'standards' && <StandardsView model={model} store={store} />}
             {view === 'settings' && <SettingsView model={model} store={store} />}
           </main>
+          </BarSlot.Provider>
         </>
       )}
     </div>

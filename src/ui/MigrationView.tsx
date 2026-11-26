@@ -6,6 +6,7 @@ import { SQL_DIALECTS, type Model, type SqlDialect } from '../core/types.ts';
 import { loadModel } from '../core/yamlio.ts';
 import { FolderStorage, isFolderAccessSupported } from '../storage/folderStorage.ts';
 import { SqlOutput } from './SqlOutput.tsx';
+import { ViewBar } from './ViewBar.tsx';
 
 interface Props {
   model: Model;
@@ -51,7 +52,7 @@ export function MigrationView({ model, saved }: Props) {
         Co se v modelu změnilo proti jiné verzi a co je potřeba spustit v databázi postavené podle jiné verze modelu, aby odpovídala té současné: CREATE pro nové tabulky a ALTER pro
         změněné. Porovnává se struktura tabulek; plnění ani data skript neřeší.
       </p>
-      <div className="panel row">
+      <ViewBar>
         <label className="inline">
           Porovnat s
           <select value={other ? 'other' : 'saved'} onChange={(e) => e.target.value === 'saved' && setOther(undefined)}>
@@ -79,7 +80,7 @@ export function MigrationView({ model, saved }: Props) {
         <label className="inline check" title="Vypnuto: DROP TABLE a DROP COLUMN se zapíšou jen jako komentář, aby skript nesmazal data omylem.">
           <input type="checkbox" checked={drops} onChange={(e) => setDrops(e.target.checked)} /> včetně mazání (DROP)
         </label>
-      </div>
+      </ViewBar>
       {error && <p className="warn-text">{error}</p>}
 
       {suggested.length > 0 && (

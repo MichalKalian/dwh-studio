@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { activeScheme, assignBaseLayer, baseLayers, schemeIdFor, schemeProblems } from '../core/layers.ts';
 import type { LayerScheme, Model, SchemeLayer } from '../core/types.ts';
 import type { ModelStore } from './useModelStore.ts';
+import { ViewBar } from './ViewBar.tsx';
 
 interface Draft {
   scheme: LayerScheme;
@@ -52,12 +53,12 @@ export function LayerSchemesEditor({ model, store }: { model: Model; store: Mode
 
   return (
     <>
-      <div className="row spread">
-        <h3>Členění vrstev</h3>
-        <button onClick={startNew} disabled={!!draft} title="Založí nové členění jako kopii aktivního">
-          + Nové členění
+      <ViewBar align="right">
+        <button onClick={startNew} disabled={!!draft} title="Založí nové členění vrstev jako kopii aktivního">
+          + Nové členění vrstev
         </button>
-      </div>
+      </ViewBar>
+      <h3>Členění vrstev</h3>
       <p className="muted small">
         Vrstva je schéma v databázi. Členění určuje, do kterého schématu patří tabulky jednotlivých typů; kód vrstvy je název schématu. Podle
         aktivního členění se generuje DDL i plnění.

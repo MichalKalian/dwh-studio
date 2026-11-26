@@ -84,6 +84,37 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(app.errors).toEqual([]);
   });
 
+  it('controls every view from the bar under the tabs; the panel on the left only lists objects', async () => {
+    await demo();
+    const bar = () => app.page.$$eval('.view-bar .view-tools', (tools) => tools.map((t) => (t.classList.contains('right') ? 'right' : 'left')));
+    expect(await bar()).toEqual(['left', 'right']);
+    for (const tab of ['Tabulky', 'Mappingy']) {
+      await app.click(tab);
+      expect(await bar(), tab).toEqual(['left', 'right']);
+      expect((await app.page.$$('.sidebar input, .sidebar select, .sidebar button:not(.table-item)')).length, tab).toBe(0);
+    }
+    // Filters in the bar narrow the list; a new table is created from the bar and opens.
+    await app.click('Tabulky');
+    await app.setValue('.view-bar input', 'cust');
+    expect((await app.texts('.view-bar .hint'))[0]).toMatch(/^\d+ z 26 tabulek$/);
+    await app.setValue('.view-bar input', '');
+    await app.click('+ Nová tabulka');
+    await app.setValue('.view-bar .new-table input', 'Customer Card');
+    await app.click('Vytvořit');
+    expect(await app.texts('.editor-head code')).toEqual([expect.stringContaining('CUST_CARD')]);
+    expect(await app.page.$('.view-bar .new-table')).toBeNull();
+    // Views with sub-tabs keep them in the same bar, followed by their own controls.
+    for (const [tab, view] of [['Výstupy', 'Generované SQL'], ['Výstupy', 'Dokumentace'], ['Nastavení', 'Glosář'], ['Nastavení', 'Standardy']]) {
+      await app.click(tab);
+      await app.click(view);
+      expect((await app.page.$$('.view-bar .subtabs button')).length, view).toBeGreaterThan(1);
+      expect((await bar()).length, view).toBeGreaterThan(0);
+      expect((await app.page.$$('.page .panel.row')).length, view).toBe(0);
+    }
+    await app.click('Oblasti');
+    expect(await app.texts('.view-bar .right button')).toEqual(['+ Nová oblast']);
+  });
+
   it('edits a table, undoes and redoes, and shows what would be saved', async () => {
     await demo();
     await app.openTable('PROD');
@@ -309,7 +340,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     await demo();
     await app.useLocalEngine();
     await app.click('Mappingy');
-    await app.select('.sidebar-tools select:nth-of-type(2)', 'PROD');
+    await app.select('.new-mapping select', 'PROD');
     await app.click('+ Nový mapping');
     await app.setValue('.add-row input', 'STG_PROD');
     await app.setValue('.add-row input.alias', 'S');
@@ -355,7 +386,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     await app.page.evaluate(() => ((window as unknown as { __nextFolder: string }).__nextFolder = 'main'));
     await app.click('Jiná složka');
     await sleep(600);
-    expect(await app.page.$eval('.panel select', (e) => (e as HTMLSelectElement).selectedOptions[0].textContent)).toBe('složkou „main“');
+    expect(await app.page.$eval('.view-bar select', (e) => (e as HTMLSelectElement).selectedOptions[0].textContent)).toBe('složkou „main“');
     await app.page.evaluate(() => delete (window as unknown as { __nextFolder?: string }).__nextFolder);
 
     await app.click('Dokumentace');
@@ -364,7 +395,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     // The diagram is always part of the document; a layer and the draft mark can be chosen.
     expect(doc.split('<svg ').length - 1).toBe(1);
     await app.select('.docs select', 'layer:CORE');
-    await app.page.$$eval('.docs label.check input', (boxes) => (boxes[0] as HTMLInputElement).click());
+    await app.page.$$eval('.view-bar label.check input', (boxes) => (boxes[0] as HTMLInputElement).click());
     await sleep(250);
     const draft = await app.page.$eval('iframe.doc-preview', (f) => (f as HTMLIFrameElement).srcdoc);
     expect(draft.split('<section class="table"').length - 1).toBe(6);

@@ -4,6 +4,7 @@ import { cleanTableType, newTableType, tablesOfType, typeDeletionBlock, typeIdFo
 import { COLUMN_ROLES, type ColumnRole, type ColumnTemplate, type Model, type TableType } from '../core/types.ts';
 import { LOGICAL_TYPES } from './TableEditor.tsx';
 import type { ModelStore } from './useModelStore.ts';
+import { ViewBar } from './ViewBar.tsx';
 
 interface Draft {
   type: TableType;
@@ -31,12 +32,12 @@ export function TableTypesEditor({ model, store }: { model: Model; store: ModelS
 
   return (
     <>
-      <div className="row spread">
-        <h3>Typy tabulek</h3>
+      <ViewBar align="right">
         <button disabled={!!draft} onClick={() => setDraft({ isNew: true, type: newTableType(model) })}>
-          + Nový typ
+          + Nový typ tabulky
         </button>
-      </div>
+      </ViewBar>
+      <h3>Typy tabulek</h3>
       <p className="muted small">
         Typ určuje vrstvu tabulky, prefix a sufix jejího kódu a povinné (standardní) sloupce. Zástupné symboly v názvu a kódu sloupce:{' '}
         <code>{'{base_code}'}</code> kód tabulky bez prefixu a sufixu, <code>{'{code}'}</code> celý kód, <code>{'{name}'}</code> název tabulky,{' '}

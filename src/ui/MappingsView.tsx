@@ -24,6 +24,7 @@ import { SqlEditor } from './SqlEditor.tsx';
 import { modelSqlSchema } from './sqlSchema.ts';
 import { SqlOutput } from './SqlOutput.tsx';
 import { StatusDot, StatusFields, StatusFilter, matchesStatus } from './StatusFields.tsx';
+import { ViewBar } from './ViewBar.tsx';
 import type { ModelStore } from './useModelStore.ts';
 
 interface Props {
@@ -55,6 +56,8 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
     return counts;
   }, [issues]);
   const issueCount = (id: string) => issueCounts.get(id) ?? 0;
+  const shown = layers.reduce((n, l) => n + l.items.length, 0);
+  const targets = useMemo(() => new Set(model.mappings.map((m) => m.target)), [model.mappings]);
   const mapping = model.mappings.find((m) => m.uid === selected);
 
   const create = () => {
@@ -68,23 +71,26 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
 
   return (
     <div className="split">
+      <ViewBar>
+        <input placeholder="Hledat mapping…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <StatusFilter value={status} onChange={setStatus} />
+        <span className="hint">{shown === model.mappings.length ? `${shown} mappingů` : `${shown} z ${model.mappings.length} mappingů`}</span>
+      </ViewBar>
+      <ViewBar align="right" className="new-mapping">
+        <select value={newTarget} onChange={(e) => setNewTarget(e.target.value)} title="Tabulka, kterou nový mapping plní">
+          <option value="">Cílová tabulka nového mappingu…</option>
+          {model.tables.map((t) => (
+            <option key={t.uid} value={t.code}>
+              {t.code} – {t.name}
+              {targets.has(t.code) ? ' (má mapping)' : ''}
+            </option>
+          ))}
+        </select>
+        <button className="primary" disabled={!newTarget} onClick={create} title={newTarget ? undefined : 'Nejdřív vyberte cílovou tabulku'}>
+          + Nový mapping
+        </button>
+      </ViewBar>
       <aside className="sidebar">
-        <div className="sidebar-tools">
-          <input placeholder="Hledat mapping…" value={query} onChange={(e) => setQuery(e.target.value)} />
-          <StatusFilter value={status} onChange={setStatus} />
-          <select value={newTarget} onChange={(e) => setNewTarget(e.target.value)}>
-            <option value="">Cílová tabulka nového mappingu…</option>
-            {model.tables.map((t) => (
-              <option key={t.uid} value={t.code}>
-                {t.code} – {t.name}
-                {model.mappings.some((m) => m.target === t.code) ? ' (má mapping)' : ''}
-              </option>
-            ))}
-          </select>
-          <button className="primary" disabled={!newTarget} onClick={create}>
-            + Nový mapping
-          </button>
-        </div>
         <nav className="table-list">
           {layers.length === 0 && <p className="muted small pad">Žádné mappingy.</p>}
           {layers.map(({ layer, items }) => (

@@ -3,6 +3,7 @@ import { GlossaryIndex } from '../core/codegen.ts';
 import type { GlossaryTerm, Model } from '../core/types.ts';
 import { GlossaryImport } from './GlossaryImport.tsx';
 import type { ModelStore } from './useModelStore.ts';
+import { ViewBar } from './ViewBar.tsx';
 
 const DOMAIN_LABEL: Record<string, string> = {
   general: 'Obecné',
@@ -41,12 +42,21 @@ export function GlossaryView({ model, store, initialQuery = '' }: { model: Model
 
   return (
     <div className="page">
-      <div className="page-head">
-        <h2>Glosář</h2>
-        <div className="row">
-          <button onClick={() => setImporting(true)} title="Načíst pojmy z CSV nebo z buněk zkopírovaných z Excelu">
-            Import…
-          </button>
+      <ViewBar>
+        <input placeholder="Hledat pojem nebo zkratku…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <select value={domain} onChange={(e) => setDomain(e.target.value)} title="Filtr podle domény">
+          <option value="">Všechny domény</option>
+          {domains.map((d) => (
+            <option key={d} value={d}>
+              {DOMAIN_LABEL[d] ?? d}
+            </option>
+          ))}
+        </select>
+        <span className="hint">
+          {filtered.length} z {terms.length} pojmů
+        </span>
+      </ViewBar>
+      <ViewBar align="right">
         <button
           title="Přegeneruje kódy tabulek a sloupců, které nejsou zadané ručně"
           onClick={() => {
@@ -57,8 +67,11 @@ export function GlossaryView({ model, store, initialQuery = '' }: { model: Model
         >
           Přegenerovat kódy v modelu
         </button>
-        </div>
-      </div>
+        <button onClick={() => setImporting(true)} title="Načíst pojmy z CSV nebo z buněk zkopírovaných z Excelu">
+          Import…
+        </button>
+      </ViewBar>
+      <h2>Glosář</h2>
       {importing && <GlossaryImport model={model} store={store} onClose={() => setImporting(false)} />}
 
       <div className="panel">
@@ -95,21 +108,6 @@ export function GlossaryView({ model, store, initialQuery = '' }: { model: Model
         {enExists && <span className="warn-text small">Pojem už v glosáři je.</span>}
         {!enExists && abbrExists && <span className="warn-text small">Zkratku už používá „{abbrExists.en}“.</span>}
       </form>
-
-      <div className="row">
-        <input placeholder="Hledat pojem nebo zkratku…" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <select value={domain} onChange={(e) => setDomain(e.target.value)}>
-          <option value="">Všechny domény</option>
-          {domains.map((d) => (
-            <option key={d} value={d}>
-              {DOMAIN_LABEL[d] ?? d}
-            </option>
-          ))}
-        </select>
-        <span className="muted small">
-          {filtered.length} z {terms.length}
-        </span>
-      </div>
 
       <table className="grid">
         <thead>
