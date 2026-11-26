@@ -3,3 +3,7 @@ dist/
 *.log
 .DS_Store
 .vite/
+
+# Claude Code – local settings
+.claude/settings.local.json
+CLAUDE.local.md

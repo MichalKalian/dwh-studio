@@ -1,0 +1,84 @@
+# DWH Studio – instrukce pro Claude
+
+## Cíl projektu
+Webový modelovací nástroj pro datové sklady podobný PowerDesigneru. Model se ukládá jako YAML do git
+repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI jsou česky, kód a komentáře anglicky.
+
+## Závazná rozhodnutí
+- **Žádná instalace pro uživatele.** Aplikace je statická SPA sestavená do jednoho souboru `dwh-studio.html`
+  (vite-plugin-singlefile), který se otevře dvojklikem v Edge nebo Chrome. Žádný server, Node ani npm
+  u uživatelů. Node/npm je jen pro vývoj. `dwh-studio.html` je commitnutý v kořeni repa, `npm run build`
+  ho přegeneruje a CI hlídá, že je aktuální. **Po každé změně kódu spusť `npm run build` a commitni i
+  `dwh-studio.html`.**
+- **Model je oddělený od aplikace.** Je to obyčejná složka s `dwh-model.yaml` v kořeni, v tomto nebo jiném
+  repu a v libovolné větvi. Aplikace k ní přistupuje přes File System Access API (Edge/Chrome). Větve
+  uživatel přepíná v gitu (VS Code) a v aplikaci klikne na „Znovu načíst“.
+- **Upozornění na novou verzi:** aplikace volá GitHub Releases API (`MichalKalian/dwh-studio`) a po
+  aktualizaci ukáže sekci z `CHANGELOG.md` v okně „Co je nového“. Při každé verzi zvyš `version` v
+  `package.json` a doplň sekci do `CHANGELOG.md`. Release vznikne pushnutím tagu `v<verze>`
+  (`.github/workflows/release.yml`).
+- **Standardy podle best practice** (vlastní standardy uživatel nemá). Vrstvy jsou STG, REF, CORE, HIST a MART,
+  typy tabulek stage, domain, historized (SCD2), reference, dimension a fact. Povinné sloupce (`<KÓD>_KEY`,
+  auditní sloupce) jsou definované v `src/defaults/table-types.yaml`. K doménové tabulce lze vygenerovat
+  historizovanou `<KÓD>_H`, která se automaticky synchronizuje.
+- **Glosář:** kód tabulky/sloupce se generuje z anglického názvu (longest-match, víceslovné pojmy mají přednost,
+  spojeno `_`). Výchozí glosář pro bankovnictví, pojišťovnictví a energetiku je v `src/defaults/glossary.yaml`
+  (446 pojmů, unikátní EN i zkratky, hlídá test).
+- **Oblasti:** tabulka může patřit do více oblastí. Diagram existuje pro celý model i pro každou oblast.
+- **Mappingy (zatím neimplementováno):** mapping má Source SQL a vzor plnění (full load, incremental, merge/SCD1,
+  SCD2). SQL dialekt (oracle, mssql, databricks, snowflake, postgres, duckdb) se nastavuje globálně v
+  `dwh-model.yaml` (`sql_dialect`) a mapping ho může přepsat. Ručně psané Source SQL se mezi dialekty
+  nepřekládá. Generované SQL/DDL vzniká z logických typů a šablon pro každý dialekt.
+- **Testování SQL zdarma:** DuckDB-WASM přímo v prohlížeči. Později volitelně Databricks Free Edition nebo
+  PostgreSQL (z prohlížeče je to omezené kvůli CORS).
+- **Git:** commituj a pushuj **rovnou do `main`, bez PR a bez feature větví** (výslovné přání uživatele).
+  Commit message piš česky.
+
+## Architektura a struktura repa
+```
+dwh-studio.html          hotová aplikace (generovaná, commitnutá)
+index.html               vstup pro Vite (jen pro vývoj; samostatně ukáže návod)
+src/core/                logika bez UI, pokrytá testy (core.test.ts)
+  types.ts               doménové typy, MODEL_FORMAT_VERSION
+  codegen.ts             GlossaryIndex – generování kódů z glosáře
+  tables.ts              tvorba tabulek, povinné sloupce, historizace, přejmenování referencí
+  diagram.ts             rozložení diagramu, rozměry boxů
+  yamlio.ts              model ⇄ YAML (jeden soubor na objekt, snake_case klíče), migrace formátu
+  validate.ts            kontrola modelu
+  version.ts             porovnání verzí, kontrola GitHub Releases
+  example.ts, newModel.ts  ukázkový a nový model
+src/defaults/            výchozí table-types.yaml a glossary.yaml
+src/storage/             FolderStorage (File System Access API), MemoryStorage (demo)
+src/ui/                  React komponenty; stav v useModelStore.ts (tabulky identifikuje runtime `uid`)
+example-model/           ukázkový model (generuje `npm run example-model`)
+scripts/                 create-example-model.ts, copy-build.ts (spouští Node 24 přímo z .ts)
+```
+Formát modelu: `dwh-model.yaml`, `standards/table-types.yaml`, `glossary/glossary.yaml`, `areas/<id>.yaml`,
+`tables/<KÓD>.yaml` a `diagrams/<id>.yaml`. YAML klíče jsou snake_case a převádějí se automaticky
+(`toYaml`/`fromYaml`). **Pozor:** kódy (např. `CUST_H`) nikdy nepoužívej jako klíče YAML map, převod je
+rozbije. Používej seznamy objektů. Při změně formátu zvyš `MODEL_FORMAT_VERSION` a přidej migraci do
+`migrateManifest`.
+
+Bez externích UI knihoven: diagram je vlastní SVG, styly jsou v `src/ui/styles.css`. Udržuj soubor malý
+(dnes ~400 kB).
+
+## Příkazy
+```bash
+npm install
+npm run dev            # vývojový server (http://localhost:5173)
+npm test               # vitest – unit testy jádra
+npm run build          # typecheck + build + kopie do dwh-studio.html
+npm run example-model  # přegeneruje example-model/
+```
+Před commitem: `npm test` a `npm run build` musí projít.
+
+## Roadmapa
+1. ✅ 0.1 – kostra, standardy, glosář, editor tabulek, oblasti, vazby, validace, kontrola verzí
+2. ✅ 0.2 – diagram datového modelu (barvy podle typu, PK/FK/BK, crow's foot, oblasti, export SVG)
+3. Mappingy: `mappings/<CÍL>.yaml` (cílová tabulka, vzor plnění, zdroje, Source SQL, výraz pro každý cílový
+   sloupec, `dialect` volitelně). Editor se zvýrazněním SQL (CodeMirror) a výběrem dialektu.
+4. Generování DDL a plnicího SQL (MERGE, SCD2) pro každý dialekt z logických typů.
+5. DuckDB-WASM: spuštění DDL a mappingů nad testovacími daty v prohlížeči.
+6. Distribuce: první GitHub Release (tag `v0.2.0`), aby fungovalo upozornění na novou verzi.
+   U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
+7. Později: import glosáře z CSV/Excelu, editace standardů v UI, napojení na vzdálené repo přes API.
