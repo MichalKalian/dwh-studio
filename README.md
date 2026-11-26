@@ -22,15 +22,17 @@ Připravujeme: diagram (ERD), mapování plnění podle vzorů se Source SQL a v
 
 ## Spuštění
 
-Aplikace je jeden HTML soubor a nepotřebuje žádnou instalaci, stačí **Microsoft Edge** nebo **Google Chrome**
-(práci s lokální složkou umí jen prohlížeče postavené na Chromiu).
+Aplikace je jeden HTML soubor **`dwh-studio.html`** v kořeni repozitáře a nepotřebuje žádnou instalaci
+(ani npm, ani Node.js). Stačí **Microsoft Edge** nebo **Google Chrome**, protože práci s lokální složkou
+umí jen prohlížeče postavené na Chromiu.
 
-1. Stáhněte `dwh-studio.html` z poslední verze v sekci [Releases](../../releases).
-2. Otevřete soubor dvojklikem v Edge nebo Chrome.
-3. Klikněte na **Otevřít složku s modelem…** a vyberte složku s modelem v klonu git repozitáře.
+1. Otevřete `dwh-studio.html` dvojklikem, případně ho přetáhněte do okna Edge nebo Chrome.
+   Soubor `index.html` neotvírejte, je to jen zdrojový soubor pro vývojáře.
+2. Klikněte na **Otevřít složku s modelem…** a vyberte složku s modelem v klonu git repozitáře.
    Prázdná složka se inicializuje jako nový model.
 
-Bez instalace si aplikaci můžete vyzkoušet tlačítkem **Vyzkoušet demo model**.
+Bez modelu si aplikaci můžete vyzkoušet tlačítkem **Vyzkoušet demo model**. Soubor `dwh-studio.html` lze také
+samostatně stáhnout z [Releases](../../releases) a zkopírovat kamkoli, třeba do repozitáře s modelem.
 
 ### Práce s větvemi
 
@@ -63,7 +65,7 @@ Pro vývoj je potřeba Node.js 24+. Uživatelé aplikace Node nepotřebují.
 npm install
 npm run dev            # vývojový server
 npm test               # unit testy jádra
-npm run build          # dist/index.html – celá aplikace v jednom souboru
+npm run build          # sestaví aplikaci do dwh-studio.html (commitujte ho spolu se změnami)
 npm run example-model  # znovu vygeneruje example-model/
 ```
 

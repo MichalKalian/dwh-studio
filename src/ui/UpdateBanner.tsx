@@ -3,6 +3,24 @@ import { checkForUpdate, compareVersions, type ReleaseInfo } from '../core/versi
 import changelog from '../../CHANGELOG.md?raw';
 
 const SEEN_KEY = 'dwh-studio.lastSeenVersion';
+
+/** localStorage may be unavailable (privacy settings, sandboxed or data: pages) – never let that break the app. */
+const store = {
+  get(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      /* ignore */
+    }
+  },
+};
 const DISMISS_KEY = 'dwh-studio.dismissedUpdate';
 
 /** Section of CHANGELOG.md for the given version ("## 0.1.0 …" up to the next "## "). */
@@ -38,14 +56,14 @@ export function UpdateBanner() {
 
   useEffect(() => {
     void checkForUpdate(__APP_VERSION__).then((r) => {
-      if (r && localStorage.getItem(DISMISS_KEY) !== r.version) setRelease(r);
+      if (r && store.get(DISMISS_KEY) !== r.version) setRelease(r);
     });
-    const seen = localStorage.getItem(SEEN_KEY);
+    const seen = store.get(SEEN_KEY);
     if (seen && compareVersions(__APP_VERSION__, seen) > 0) {
       const notes = changelogFor(__APP_VERSION__);
       if (notes) setWhatsNew(notes);
     }
-    localStorage.setItem(SEEN_KEY, __APP_VERSION__);
+    store.set(SEEN_KEY, __APP_VERSION__);
   }, []);
 
   return (
@@ -64,7 +82,7 @@ export function UpdateBanner() {
           </a>
           <button
             onClick={() => {
-              localStorage.setItem(DISMISS_KEY, release.version);
+              store.set(DISMISS_KEY, release.version);
               setRelease(undefined);
             }}
           >
