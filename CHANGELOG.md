@@ -3,6 +3,11 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.25.0 – 2026-11-26
+
+- Velký demo model: na úvodní obrazovce je vedle dema i „Velký demo model (104 tabulek)“. Je to ukázkový model čtyřikrát (banka, pojišťovna, hypotéky, úvěry) se 60 mappingy a 24 oblastmi, aby šlo vyzkoušet, jak se aplikace chová s modelem skutečné velikosti. Celý proběhne i na záložce Test.
+- Oprava: po přejmenování tabulky se přejmenovaný cizí klíč propsal do tabulek, které na ni odkazují, ale ne do jejich historizovaných tabulek (např. `CNTRY_KEY` v `CUST_H`). Ty se srovnaly až při další úpravě zdrojové tabulky.
+
 ## 0.24.0 – 2026-11-26
 
 - Svižnější psaní ve velkých modelech: po každé úpravě se zjišťuje, které soubory se změnily, a dosud se kvůli tomu celý model znovu převáděl do YAML. Teď se převádí jen to, co se opravdu změnilo (u modelu s 260 tabulkami z desítek milisekund na zlomek milisekundy na každý stisk klávesy).

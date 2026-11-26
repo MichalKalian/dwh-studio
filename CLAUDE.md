@@ -158,8 +158,10 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   validate.ts            kontrola modelu: katalog pravidel CHECKS
   version.ts             porovnání verzí, kontrola GitHub Releases
   engine.ts              verze a otisky souborů DuckDB-WASM
+  edit.ts                úprava tabulky v modelu a vše, co ji následuje (`applyTableUpdate`; volá ji store i velký příklad)
   example.ts, newModel.ts  ukázkový a nový model; `createExampleModel` = plný model pro demo a example-model/
-                         (26 tabulek, 15 mappingů), `createCoreExample` = malé jádro, o které se opírají testy
+                         (26 tabulek, 15 mappingů), `createCoreExample` = malé jádro, o které se opírají testy,
+                         `createLargeExample` = plný model čtyřikrát (104 tabulek) pro zkoušení velkého modelu
 src/defaults/            výchozí table-types.yaml a glossary.yaml
 src/storage/             FolderStorage (File System Access API), MemoryStorage (demo)
 src/ui/                  React komponenty; stav v useModelStore.ts (tabulky identifikuje uložené `uid`, mappingy runtime `uid`)
@@ -219,6 +221,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.22 – nová dokumentace: vždy s diagramem, rozsah (model, vrstva, oblast), režim návrhu
    ✅ 0.23 – tlumená paleta barev v aplikaci i dokumentaci (formát 10)
    ✅ 0.24 – výkon: zjišťování změn bez serializace celého modelu (`yamlCache` v `yamlio.ts`), memoizovaný diagram, souběžné čtení složky
+   ✅ 0.25 – velký demo model (104 tabulek) pro zkoušení výkonu a ovládání
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

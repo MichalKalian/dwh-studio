@@ -64,6 +64,26 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect((await app.page.$$('g.d-flow')).length).toBeGreaterThan(30);
   });
 
+  it('opens the large demo model and stays usable: diagram by areas, lists, an edit', async () => {
+    app = await openApp(browser);
+    await app.click('Velký demo model (104 tabulek)');
+    await sleep(800);
+    expect((await app.page.$$('rect.d-box')).length).toBe(104);
+    expect(await app.texts('.topbar .badge')).toEqual([expect.stringMatching(/^\d+ doporučení$/)]);
+    await app.select('.diagram-toolbar select', '_areas');
+    expect((await app.page.$$('g.d-area')).length).toBe(24);
+    await app.click('Tabulky');
+    expect((await app.page.$$('.table-item')).length).toBe(104);
+    await app.openTable('INSUR_CUST');
+    await app.setValue('.props textarea', 'Zákazníci pojišťovny – upraveno.', 1);
+    await app.click('Změny');
+    expect(await app.texts('.change-head code')).toEqual(['tables/INSUR_CUST.yaml']);
+    await app.page.keyboard.press('Escape');
+    await app.click('Mappingy');
+    expect((await app.page.$$('.table-item')).length).toBe(60);
+    expect(app.errors).toEqual([]);
+  });
+
   it('edits a table, undoes and redoes, and shows what would be saved', async () => {
     await demo();
     await app.openTable('PROD');

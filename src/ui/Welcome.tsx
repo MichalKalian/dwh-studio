@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { createExampleModel } from '../core/example.ts';
+import { createExampleModel, createLargeExample } from '../core/example.ts';
 import { createNewModel } from '../core/newModel.ts';
 import { hasModel } from '../core/yamlio.ts';
 import { DEFAULT_TEXTS } from '../defaults/index.ts';
@@ -85,7 +85,15 @@ export function Welcome({ store, onError }: { store: ModelStore; onError: (e: un
           </p>
         )}
         <hr />
-        <button onClick={run(() => store.create(new MemoryStorage(), createExampleModel(DEFAULT_TEXTS)))}>Vyzkoušet demo model (neukládá se)</button>
+        <div className="row">
+          <button onClick={run(() => store.create(new MemoryStorage(), createExampleModel(DEFAULT_TEXTS)))}>Vyzkoušet demo model (neukládá se)</button>
+          <button
+            title="Ukázkový model čtyřikrát (banka, pojišťovna, hypotéky, úvěry): 104 tabulek, 60 mappingů, 24 oblastí. K vyzkoušení práce s velkým modelem; neukládá se."
+            onClick={run(() => store.create(new MemoryStorage(), createLargeExample(DEFAULT_TEXTS)))}
+          >
+            Velký demo model (104 tabulek)
+          </button>
+        </div>
         <p className="version">verze {__APP_VERSION__}</p>
       </div>
     </div>

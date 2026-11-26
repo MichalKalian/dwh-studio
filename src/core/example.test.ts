@@ -1,10 +1,12 @@
 import { DuckDBInstance } from '@duckdb/node-api';
 import { describe, expect, it } from 'vitest';
 import { modelDocHtml } from './docs.ts';
-import { createCoreExample, createExampleModel } from './example.ts';
+import { createCoreExample, createExampleModel, createLargeExample } from './example.ts';
 import { lineageEdges, lineageLevels, lineageTables, tableColumnLineage } from './lineage.ts';
 import { generatedSqlFiles } from './outputs.ts';
 import { loadSql, modelDdl, orderMappings } from './sqlgen.ts';
+import { applyTableUpdate } from './edit.ts';
+import { createContext, updateTableHeader } from './tables.ts';
 import { setTestData } from './testdata.ts';
 import { defaultModel } from './testing.ts';
 import { runModelTest, type SqlEngine } from './testrun.ts';
@@ -57,6 +59,16 @@ describe('full example model', () => {
     }
     expect(Object.keys(generatedSqlFiles(model, 'snowflake')).length).toBe(63);
     expect(modelDocHtml(model).match(/<section class="table"/g)).toHaveLength(26);
+  });
+
+  it('hands a renamed foreign key over to the history of the referencing table', () => {
+    const country = model.tables.find((t) => t.code === 'REF_CNTRY')!;
+    const next = applyTableUpdate(model, updateTableHeader(country, { name: 'Insurance Country' }, createContext(model)));
+    for (const code of ['CUST', 'CUST_H']) {
+      const columns = next.tables.find((t) => t.code === code)!.columns.map((c) => c.code);
+      expect(columns, code).toContain('INSUR_CNTRY_KEY');
+      expect(columns, code).not.toContain('CNTRY_KEY');
+    }
   });
 
   it('orders the loads along the lineage', () => {
@@ -157,5 +169,37 @@ describe('full example model', () => {
     };
     const loaded = (await loadModel(storage)).model;
     expect(serializeModel(loaded)).toEqual(files);
+  });
+});
+
+describe('large example model', () => {
+  const model = createLargeExample(defaults());
+
+  it('is the full example four times, each copy renamed as a whole', () => {
+    expect([model.tables.length, model.mappings.length, model.areas.length]).toEqual([104, 60, 24]);
+    expect(new Set(model.tables.map((t) => t.code)).size).toBe(104);
+    expect(new Set(model.tables.map((t) => t.uid)).size).toBe(104);
+    expect(new Set(model.mappings.map((m) => m.uid)).size).toBe(60);
+    for (const code of ['CUST', 'INSUR_CUST', 'INSUR_CUST_H', 'STG_MTG_ACC', 'D_LOAN_ACC', 'F_LOAN_TXN', 'REF_MTG_CCY']) expect(model.tables.some((t) => t.code === code), code).toBe(true);
+    expect(countIssues(validateModel(model))).toMatchObject({ error: 0, warning: 0 });
+    // Keys, relations and Source SQL of a copy point into the copy, never back to the bank.
+    const acc = model.tables.find((t) => t.code === 'MTG_ACC')!;
+    expect(acc.relations.map((r) => r.to).sort()).toEqual(['MTG_BRNCH', 'MTG_CUST', 'MTG_PROD', 'REF_MTG_ACC_TP', 'REF_MTG_CCY']);
+    expect(acc.columns.find((c) => c.pk)!.code).toBe('MTG_ACC_KEY');
+    for (const m of model.mappings.filter((x) => x.target.includes('MTG_'))) {
+      expect(m.sources.every((s) => s.table.includes('MTG_')), m.id).toBe(true);
+      expect(m.sourceSql, m.id).not.toMatch(/\.(STG_|REF_|D_|F_)?(CUST|ACC|PROD|BRNCH|TXN|CARD|CCY|CNTRY)\b/);
+    }
+  });
+
+  it('runs end to end in DuckDB with the same results in every copy', async () => {
+    const db = await duckdb();
+    const steps = await runModelTest(db, model, { batch: 1, loadTs: "TIMESTAMP '2026-01-01 10:00:00'" });
+    expect(steps.filter((s) => !s.ok).map((s) => `${s.name}: ${s.message}`)).toEqual([]);
+    const rows = Object.fromEntries(steps.filter((s) => s.kind === 'mapping').map((s) => [s.name, s.rows]));
+    expect(Object.keys(rows).length).toBe(60);
+    expect([rows.CORE_ACC_MERGE, rows.CORE_INSUR_ACC_MERGE, rows.CORE_MTG_ACC_MERGE, rows.CORE_LOAN_ACC_MERGE]).toEqual([6, 6, 6, 6]);
+    expect([rows.MART_F_TXN_INC, rows.MART_F_INSUR_TXN_INC, rows.MART_F_MTG_TXN_INC, rows.MART_F_LOAN_TXN_INC]).toEqual([10, 10, 10, 10]);
+    expect(steps.filter((s) => s.kind === 'check').length).toBe(8);
   });
 });

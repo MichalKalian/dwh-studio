@@ -1,6 +1,8 @@
+import { applyTableUpdate } from './edit.ts';
 import { SOURCE_ALIAS, createMapping, detectSources } from './mappings.ts';
 import { createNewModel, type DefaultTexts } from './newModel.ts';
-import { applyStandardColumns, createContext, createTable, ensureIds, generateHistorized, newUserColumn, stableId } from './tables.ts';
+import { applyRenames, detectRenames } from './sqlrewrite.ts';
+import { applyStandardColumns, createContext, createTable, ensureIds, generateHistorized, newUserColumn, stableId, updateTableHeader } from './tables.ts';
 import type { Mapping, Model, Column, Table } from './types.ts';
 
 /** Descriptions of the example tables in both languages (by table name; tables of the same entity share them). */
@@ -613,3 +615,64 @@ WHERE A.DEL_FLG = FALSE
 
 /** The small example the unit tests build on. */
 export const createCoreExample = (defaults: DefaultTexts): Model => createExampleModel(defaults, 'core');
+
+/** Business lines of the large example: the bank itself and three more companies of the group. */
+const LINES: { id: string; word: string; label: string }[] = [
+  { id: 'insur', word: 'Insurance', label: 'Pojišťovna' },
+  { id: 'mtg', word: 'Mortgage', label: 'Hypotéky' },
+  { id: 'loan', word: 'Loan', label: 'Úvěry' },
+];
+
+/**
+ * A large example to see how the app behaves with a model of a real size: the full example four
+ * times, once for the bank and once for each of three more companies of the group (104 tables,
+ * 60 mappings, 24 areas). The copies are made the way a user would make them, by renaming every
+ * table (`Customer` → `Insurance Customer`), so codes, keys, relations, mappings, Source SQL and
+ * test data follow by the rules of the app and the whole model still runs on the Test tab.
+ */
+export function createLargeExample(defaults: DefaultTexts): Model {
+  const base = createExampleModel(defaults);
+  const ctx = createContext(base);
+  const result: Model = { ...base, manifest: { ...base.manifest, name: 'Velký ukázkový model – finanční skupina', description: 'Ukázkový model čtyřikrát: banka, pojišťovna, hypotéky a úvěry. Slouží k vyzkoušení práce s velkým modelem.' } };
+  result.areas = base.areas.map((a) => ({ ...a, name: `Banka – ${a.name}` }));
+  for (const line of LINES) {
+    let copy = base;
+    for (const { uid } of base.tables) {
+      const t = copy.tables.find((x) => x.uid === uid)!;
+      // A historized table follows the table it historizes.
+      if (!t.historizes) copy = applyTableUpdate(copy, updateTableHeader(t, { name: `${line.word} ${t.name}` }, ctx));
+    }
+    const renames = detectRenames(base.tables, copy.tables);
+    copy = applyRenames(copy, renames);
+    // A renamed key that the Source SQL selects under its own name is a renamed output column
+    // of the query, so the expressions reading it from SRC follow.
+    const keys = new Map(renames.flatMap((r) => (r.kind === 'column' ? [[r.from, r.to] as const] : [])));
+    const word = (code: string) => new RegExp(`(?<![\\w$])${code}(?![\\w$])`);
+    copy = {
+      ...copy,
+      mappings: copy.mappings.map((m) => ({
+        ...m,
+        columns: m.columns.map((c) => ({
+          ...c,
+          expression: c.expression.replace(new RegExp(`\\b${SOURCE_ALIAS}\\.(\\w+)`, 'g'), (hit, column: string) => {
+            const to = keys.get(column);
+            return to && !word(column).test(m.sourceSql) && word(to).test(m.sourceSql) ? `${SOURCE_ALIAS}.${to}` : hit;
+          }),
+        })),
+      })),
+    };
+    const area = (id: string) => `${line.id}_${id}`;
+    result.areas = [...result.areas, ...base.areas.map((a) => ({ ...a, id: area(a.id), name: `${line.label} – ${a.name}` }))];
+    const tables = copy.tables.map((t) => ({ ...t, uid: stableId('t', t.code), areas: t.areas.map(area), columns: t.columns.map(({ id: _id, ...c }) => c) }));
+    result.tables = [...result.tables, ...ensureIds(tables, base.standards)];
+    result.mappings = [...result.mappings, ...copy.mappings.map((m) => ({ ...m, uid: stableId('m', m.id) }))];
+    result.testData = [...result.testData, ...copy.testData];
+    result.expected = [...result.expected, ...copy.expected];
+  }
+  result.areas.sort((a, b) => a.name.localeCompare(b.name));
+  result.tables.sort((a, b) => a.code.localeCompare(b.code));
+  result.mappings.sort((a, b) => a.id.localeCompare(b.id));
+  result.testData.sort((a, b) => a.table.localeCompare(b.table));
+  result.expected.sort((a, b) => a.table.localeCompare(b.table));
+  return result;
+}
