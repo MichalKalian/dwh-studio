@@ -1,4 +1,5 @@
 import { schemaOf, tableLayer } from './layers.ts';
+import { rewriteSqlCode } from './sqlrewrite.ts';
 import { newUid } from './tables.ts';
 import type { LoadPattern, Mapping, MappingColumn, MappingSource, Model, SqlDialect, Table } from './types.ts';
 
@@ -179,8 +180,8 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&
 /**
  * After the schema of tables changed (another layer scheme, another table type), rewrites
  * schema-qualified references to those tables in the Source SQL: `CORE.CUST` → `L1.CUST`.
- * Only exact `schema.table` pairs of model tables are touched; a table whose code changed
- * at the same time is left alone.
+ * Only exact `schema.table` pairs of model tables are touched (not inside string literals or
+ * comments); a table whose code changed at the same time is left alone.
  */
 export function followSchemaChanges(mappings: Mapping[], before: Pick<Model, 'manifest' | 'standards' | 'tables'>, after: Pick<Model, 'manifest' | 'standards' | 'tables'>): Mapping[] {
   const moved: { code: string; from: string; to: string }[] = [];
@@ -195,7 +196,7 @@ export function followSchemaChanges(mappings: Mapping[], before: Pick<Model, 'ma
   const pairs = new Map(moved.map((m) => [`${m.from}.${m.code}`.toUpperCase(), `${m.to}.${m.code}`]));
   const pattern = new RegExp(`(?<![\\w.$])(${moved.map((m) => `${escapeRegExp(m.from)}\\s*\\.\\s*${escapeRegExp(m.code)}`).join('|')})(?![\\w$])`, 'gi');
   return mappings.map((m) => {
-    const sourceSql = m.sourceSql.replace(pattern, (hit) => pairs.get(hit.replace(/\s/g, '').toUpperCase()) ?? hit);
+    const sourceSql = rewriteSqlCode(m.sourceSql, (code) => code.replace(pattern, (hit) => pairs.get(hit.replace(/\s/g, '').toUpperCase()) ?? hit));
     return sourceSql === m.sourceSql ? m : { ...m, sourceSql };
   });
 }

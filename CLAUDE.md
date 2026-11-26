@@ -44,6 +44,8 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
 - **Popisy:** tabulky, sloupce a šablony sloupců mají `description_en` a `description_cz`, nikdy jedno `description`.
 - **Kontroly:** každé pravidlo je v katalogu `CHECKS` ve `validate.ts` (id, úroveň error/warning/info, skupina).
   Nové pravidlo přidej tam; varování a doporučení jde vypnout (`disabled_checks` v manifestu), chyby ne.
+- **Historie změn:** každá změna modelu jde přes `mutate` v `useModelStore.ts`, který ukládá předchozí stav pro
+  Zpět/Znovu (rychle po sobě jdoucí změny slučuje do jednoho kroku) a sbírá přejmenování. Model neměň jinak.
 - **Předvolby prohlížeče** (tmavý režim, skrytí standardních sloupců) jsou v localStorage (`src/ui/prefs.ts`),
   ne v modelu. Barvy piš jen přes CSS proměnné ve `styles.css`, jinak se rozbije tmavý režim; diagram je
   barví třídami `d-*` a export do SVG je převádí na atributy.
@@ -53,8 +55,10 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   Výrazy se na výsledek Source SQL odkazují aliasem `SRC`, standardní sloupce bez výrazu doplní vzor plnění. SQL dialekt (oracle, mssql, databricks, snowflake, postgres, duckdb) se
   nastavuje globálně v `dwh-model.yaml` (`sql_dialect`) a mapping ho může přepsat. Ručně psané Source SQL se
   mezi dialekty nepřekládá. Generované SQL/DDL vznikne z logických typů a šablon pro každý dialekt.
-  Přejmenování tabulky nebo sloupce se do mappingů propisuje (`followTableChanges`), text Source SQL se při něm
-  nemění (mění se jen při změně schématu tabulky).
+  Přejmenování tabulky nebo sloupce se do mappingů propisuje hned (`followTableChanges`: cíl, zdroje, cílové
+  sloupce). Text Source SQL se při přejmenování **nepřepisuje automaticky**: kód se mění po znacích a mezistavy
+  by SQL poškodily. Přejmenování se sbírají v `session.renames` (`src/core/sqlrewrite.ts`) a přepíšou se až po
+  potvrzení v dialogu s náhledem. Automaticky se přepisuje jen schéma při změně členění vrstev.
 - **Generované SQL** (`src/core/sqlgen.ts`): DDL z logických typů a plnicí SQL z mappingů. Rozdíly dialektů
   jsou v tabulce `SPECS` (typy, identity, MERGE vs. UPDATE+INSERT, IS DISTINCT FROM, hash, alias v UPDATE).
   Význam standardních sloupců určuje `role` v šablonách ve `standards/table-types.yaml` (`columnRoles`
@@ -80,6 +84,8 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   codegen.ts             GlossaryIndex – generování kódů z glosáře
   tables.ts              tvorba tabulek, povinné sloupce, historizace, přejmenování referencí
   rebuild.ts             přegenerování modelu po změně standardů nebo glosáře, pravidla typů tabulek (rebuild.test.ts)
+  sqlrewrite.ts          přepis Source SQL po přejmenování tabulek a sloupců
+  diff.ts, search.ts     rozdíl textů po řádcích, hledání v modelu (tools.test.ts)
   diagram.ts             rozložení diagramu, rozměry boxů
   layers.ts              členění vrstev (STG/CORE/MART, L0/L1/L2, medallion)
   mappings.ts            mappingy: tvorba, výrazy sloupců, zdroje ze SQL, přejmenování
@@ -129,6 +135,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.9 – diagram celého modelu seskupený podle oblastí s rámci oblastí
    ✅ 0.10 – volba zakreslit tabulku v každé její oblasti (zástupci)
    ✅ 0.11 – editace typů tabulek v aplikaci (záložka Standardy)
+   ✅ 0.12 – Zpět/Znovu, přehled neuložených změn, hledání (Ctrl+K), přepis Source SQL po přejmenování
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: import glosáře z CSV/Excelu, napojení na vzdálené repo přes API.

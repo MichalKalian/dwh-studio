@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+import { diffHunks, diffLines, diffStats } from './diff.ts';
+import { createExampleModel } from './example.ts';
+import { saveTableType } from './rebuild.ts';
+import { normalizeText, searchModel } from './search.ts';
+import { applyRenames, detectRenames, mergeRenames, pendingSqlChanges, renameLabel, rewriteSourceSql, scanSql, type Rename } from './sqlrewrite.ts';
+import { createContext, findTableType, updateTableHeader } from './tables.ts';
+import { defaultModel } from './testing.ts';
+import type { Model } from './types.ts';
+import { fileChanges, serializeModel } from './yamlio.ts';
+
+function exampleModel(): Model {
+  const files = serializeModel(defaultModel());
+  return createExampleModel({ tableTypes: files['standards/table-types.yaml'], glossary: files['glossary/glossary.yaml'] });
+}
+
+describe('line diff', () => {
+  const show = (before: string, after: string) => diffLines(before, after).map((l) => `${l.type === 'add' ? '+' : l.type === 'del' ? '-' : ' '}${l.text}`);
+
+  it('finds added, removed and changed lines', () => {
+    expect(show('a\nb\nc\n', 'a\nx\nc\nd\n')).toEqual([' a', '-b', '+x', ' c', '+d']);
+    expect(show('', 'a\nb')).toEqual(['+a', '+b']);
+    expect(show('a\nb\n', '')).toEqual(['-a', '-b']);
+    expect(show('same\n', 'same\n')).toEqual([' same']);
+    expect(show('a\nb\nc\nd', 'b\nd\ne')).toEqual(['-a', ' b', '-c', ' d', '+e']);
+    expect(diffStats(diffLines('a\nb\nc', 'a\nx\ny\nc'))).toEqual({ added: 2, removed: 1 });
+  });
+
+  it('cuts the diff into hunks with context', () => {
+    const before = Array.from({ length: 30 }, (_, i) => `line ${i}`);
+    const after = before.map((l, i) => (i === 5 ? 'changed 5' : i === 25 ? 'changed 25' : l));
+    const hunks = diffHunks(diffLines(before.join('\n'), after.join('\n')), 2);
+    expect(hunks).toHaveLength(2);
+    expect(hunks[0].map((l) => l.text)).toEqual(['line 3', 'line 4', 'line 5', 'changed 5', 'line 6', 'line 7']);
+    expect(diffHunks(diffLines('a', 'a'))).toEqual([]);
+  });
+
+  it('lists what saving would change', () => {
+    const model = exampleModel();
+    const saved = serializeModel(model, model.manifest.savedWith);
+    expect(fileChanges(model, saved)).toEqual([]);
+    const cust = model.tables.find((t) => t.code === 'CUST')!;
+    const changed = {
+      ...model,
+      tables: model.tables.filter((t) => t.code !== 'PROD').map((t) => (t === cust ? { ...t, descriptionCz: 'Klienti.' } : t)),
+      testData: [...model.testData, { table: 'CUST', csv: 'CUST_NUM\n1\n' }],
+    };
+    const changes = fileChanges(changed, saved);
+    expect(changes.map((c) => `${c.status} ${c.path}`)).toEqual(['modified tables/CUST.yaml', 'deleted tables/PROD.yaml', 'added testdata/CUST.csv']);
+    expect(diffStats(diffLines(changes[0].before, changes[0].after))).toEqual({ added: 1, removed: 1 });
+  });
+});
+
+describe('search', () => {
+  const model = exampleModel();
+  const views = [{ id: 'diagram', label: 'Diagram' }, { id: 'glossary', label: 'Glosář' }];
+  const titles = (q: string, limit = 5) => searchModel(model, q, views, limit).map((h) => `${h.kind}:${h.title}`);
+
+  it('ranks exact codes first and finds by name, without diacritics', () => {
+    expect(titles('cust')[0]).toBe('table:CUST');
+    expect(titles('cust', 4).sort()).toEqual(['table:CUST', 'table:CUST_H', 'table:D_CUST', 'table:STG_CUST']);
+    expect(titles('customer', 50)).toContain('term:Customer');
+    expect(titles('account balance')[0]).toBe('table:F_ACC_BAL');
+    expect(titles('zakaznik')).toContain('area:Zákazník');
+    expect(titles('glosar')).toEqual(['view:Glosář']);
+    expect(normalizeText('Číselníky')).toBe('ciselniky');
+  });
+
+  it('finds columns, mappings and glossary terms and tells where to go', () => {
+    expect(searchModel(model, 'iban', views)[0]).toMatchObject({ kind: 'column', title: 'ACC.IBAN', table: 'ACC' });
+    expect(searchModel(model, 'merge', views)[0]).toMatchObject({ kind: 'mapping', title: 'CORE_CUST_MERGE', target: 'CORE_CUST_MERGE' });
+    expect(searchModel(model, 'premium', views).some((h) => h.kind === 'term')).toBe(true);
+    // Every word has to match; audit columns are not listed for each table.
+    expect(titles('cust iban')).toEqual([]);
+    expect(searchModel(model, 'ins_ts', views, 100).filter((h) => h.kind === 'column')).toEqual([]);
+    expect(searchModel(model, 'zzz', views)).toEqual([]);
+    expect(titles(' ')).toEqual(['view:Diagram', 'view:Glosář']);
+  });
+});
+
+describe('rewriting Source SQL after renames', () => {
+  const model = exampleModel();
+  const std = { standards: model.standards };
+  const table = (from: string, to: string): Rename => ({ kind: 'table', from, to });
+  const column = (t: string, from: string, to: string): Rename => ({ kind: 'column', table: t, from, to });
+
+  it('splits SQL into code and protected parts', () => {
+    expect(scanSql(`SELECT 'it''s' AS "My Col", x -- note 'q'\n/* c */ FROM t`).map((p) => `${p.code ? 'C' : 'P'}:${p.text}`)).toEqual([
+      'C:SELECT ',
+      "P:'it''s'",
+      'C: AS ',
+      'P:"My Col"',
+      'C:, x ',
+      "P:-- note 'q'",
+      'C:\n',
+      'P:/* c */',
+      'C: FROM t',
+    ]);
+  });
+
+  it('renames a table as a table, not as a column, a literal or a part of a longer name', () => {
+    const sql = "SELECT CUST.EMAIL, X.CUST, 'CUST' AS T, CUST_NUM -- CUST\nFROM CORE.CUST\nJOIN cust C2 ON 1 = 1 JOIN STG.STG_CUST S ON 1 = 1";
+    expect(rewriteSourceSql(sql, [table('CUST', 'CLNT')], std)).toBe(
+      "SELECT CLNT.EMAIL, X.CUST, 'CUST' AS T, CUST_NUM -- CUST\nFROM CORE.CLNT\nJOIN CLNT C2 ON 1 = 1 JOIN STG.STG_CUST S ON 1 = 1",
+    );
+  });
+
+  it('renames a column only where it is qualified by the table or its alias', () => {
+    const sql = 'SELECT S.EMAIL, C.EMAIL, EMAIL, STG_CUST.EMAIL, LOWER(S . EMAIL) AS EMAIL, S.EMAIL_2\nFROM STG.STG_CUST AS S\nLEFT JOIN CORE.CUST C ON C.CUST_NUM = S.CUST_NUM';
+    expect(rewriteSourceSql(sql, [column('STG_CUST', 'EMAIL', 'EMAIL_ADDR')], std)).toBe(
+      'SELECT S.EMAIL_ADDR, C.EMAIL, EMAIL, STG_CUST.EMAIL_ADDR, LOWER(S . EMAIL_ADDR) AS EMAIL, S.EMAIL_2\nFROM STG.STG_CUST AS S\nLEFT JOIN CORE.CUST C ON C.CUST_NUM = S.CUST_NUM',
+    );
+    // A table renamed together with its column: the alias is found under the new name.
+    expect(rewriteSourceSql('SELECT S.EMAIL FROM STG.STG_CUST S', [table('STG_CUST', 'STG_CLNT'), column('STG_CLNT', 'EMAIL', 'MAIL')], std)).toBe(
+      'SELECT S.MAIL FROM STG.STG_CLNT S',
+    );
+    expect(rewriteSourceSql('SELECT 1', [], std)).toBe('SELECT 1');
+  });
+
+  it('detects renames and folds the steps of typing into one', () => {
+    const ctx = createContext(model);
+    const cust = model.tables.find((t) => t.code === 'CUST')!;
+    const stage = model.tables.find((t) => t.code === 'STG_CUST')!;
+    const renamed = updateTableHeader(cust, { name: 'Client' }, ctx);
+    const stage2 = { ...stage, columns: stage.columns.map((c) => (c.code === 'EMAIL' ? { ...c, code: 'EMAIL_ADDR' } : c)) };
+    const after = model.tables.map((t) => (t === cust ? renamed : t === stage ? stage2 : t));
+    const found = detectRenames(model.tables, after);
+    expect(found.map(renameLabel)).toEqual(['CUST → CLNT', 'CLNT.CUST_KEY → CLNT_KEY', 'STG_CUST.EMAIL → EMAIL_ADDR']);
+    expect(detectRenames(model.tables, model.tables)).toEqual([]);
+
+    let pending: Rename[] = [];
+    for (const step of [table('CUST', 'CUS'), column('CUS', 'A', 'B'), table('CUS', 'CL'), table('CL', 'CLNT'), column('CLNT', 'B', 'C')]) pending = mergeRenames(pending, [step]);
+    expect(pending.map(renameLabel)).toEqual(['CUST → CLNT', 'CLNT.A → C']);
+    // Back to the original names: nothing is pending.
+    expect(mergeRenames(pending, [table('CLNT', 'CUST'), column('CUST', 'C', 'A')])).toEqual([]);
+    expect(mergeRenames(pending, [])).toBe(pending);
+  });
+
+  it('previews and applies the changes to the mappings', () => {
+    const renames = [table('CUST', 'CLNT'), column('STG_CUST', 'EMAIL', 'EMAIL_ADDR')];
+    const changes = pendingSqlChanges(model, renames);
+    expect(changes.map((c) => c.mapping.id)).toEqual(['CORE_CUST_MERGE', 'HIST_CUST_H_SCD2', 'MART_D_CUST_SCD2']);
+    expect(changes[0].after).toContain('LOWER(S.EMAIL_ADDR) AS EMAIL,');
+    expect(changes[1].after).toContain('FROM CORE.CLNT C');
+    const applied = applyRenames(model, renames);
+    expect(applied.mappings.map((m) => m.sourceSql)).toEqual(changes.map((c) => c.after));
+    expect(pendingSqlChanges(applied, renames)).toEqual([]);
+    expect(applyRenames(model, [table('NOPE', 'X')])).toBe(model);
+  });
+
+  it('covers the renames a changed table type causes', () => {
+    const domain = findTableType(model.standards, 'domain')!;
+    const changed = { ...domain, mandatoryColumns: domain.mandatoryColumns.map((c) => (c.role === 'surrogate_key' ? { ...c, code: '{base_code}_ID' } : c.code === 'DEL_FLG' ? { ...c, code: 'DELETED_FLG' } : c)) };
+    const next = saveTableType(model, changed);
+    const renames = detectRenames(model.tables, next.tables);
+    expect(renames.map(renameLabel)).toEqual(expect.arrayContaining(['CUST.CUST_KEY → CUST_ID', 'CUST.DEL_FLG → DELETED_FLG', 'ACC.CUST_KEY → CUST_ID']));
+    const fixed = applyRenames(next, renames);
+    const hist = fixed.mappings.find((m) => m.target === 'CUST_H')!.sourceSql;
+    expect(hist).toContain('  C.CUST_ID,\n');
+    expect(hist).toContain('WHERE C.DELETED_FLG = FALSE');
+  });
+});

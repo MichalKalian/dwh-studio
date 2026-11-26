@@ -280,3 +280,25 @@ export function changedFiles(model: Model, previous: FileMap): string[] {
   const removed = Object.keys(previous).filter((p) => !(p in next));
   return [...changed, ...removed];
 }
+
+export interface FileChange {
+  path: string;
+  status: 'added' | 'modified' | 'deleted';
+  before: string;
+  after: string;
+}
+
+/** What saving would do to the files of the model: new, changed and removed files with their texts. */
+export function fileChanges(model: Model, previous: FileMap): FileChange[] {
+  const next = serializeModel(model, model.manifest.savedWith);
+  const changes: FileChange[] = [];
+  for (const [path, after] of Object.entries(next)) {
+    const before = previous[path];
+    if (before === undefined) changes.push({ path, status: 'added', before: '', after });
+    else if (before !== after) changes.push({ path, status: 'modified', before, after });
+  }
+  for (const [path, before] of Object.entries(previous)) {
+    if (!(path in next)) changes.push({ path, status: 'deleted', before, after: '' });
+  }
+  return changes.sort((a, b) => a.path.localeCompare(b.path));
+}

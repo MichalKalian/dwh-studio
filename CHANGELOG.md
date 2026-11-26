@@ -3,6 +3,14 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.12.0 – 2026-11-26
+
+- Zpět a Znovu: tlačítka ↶ ↷ v horní liště a zkratky Ctrl+Z a Ctrl+Shift+Z. Psaní do jednoho pole se vrací jako jeden krok, historie má až 100 kroků.
+- Přehled neuložených změn: tlačítko „Změny“ ukáže nové, změněné a smazané soubory modelu a u každého rozdíl po řádcích. Uložit lze přímo z přehledu.
+- Hledání v modelu (Ctrl+K): tabulky, sloupce, mappingy, oblasti, pojmy glosáře a záložky v jednom poli, bez ohledu na diakritiku.
+- Přepis Source SQL po přejmenování: po přejmenování tabulky nebo sloupce aplikace nabídne náhled změn v ručně psaném SQL a po potvrzení je přepíše. Přepisují se odkazy na tabulku a sloupce zapsané s tabulkou nebo jejím aliasem.
+- Přepis schémat v Source SQL už nezasahuje do řetězců a komentářů.
+
 ## 0.11.0 – 2026-11-26
 
 - Typy tabulek lze upravovat přímo v aplikaci na záložce Standardy: název, vrstva, barva, prefix a sufix kódu, historizace a povinné sloupce včetně role a popisů. Nový typ lze založit prázdný nebo jako kopii.

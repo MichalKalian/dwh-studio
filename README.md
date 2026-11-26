@@ -3,7 +3,7 @@
 Webový modelovací nástroj pro datové sklady (podobný PowerDesigneru). Model se ukládá jako YAML soubory
 v git repozitáři, takže každá větev může mít vlastní verzi modelu a změny se slučují přes pull requesty.
 
-## Funkce (verze 0.11)
+## Funkce (verze 0.12)
 
 - **Diagram datového modelu**: tabulky barevně podle typu, sloupce s PK/FK/BK, vazby s kardinalitou
   (crow's foot) a historizace. Diagram pro celý model i pro každou oblast, přetahování, zoom, automatické
@@ -43,6 +43,10 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
   kódy, slova mimo glosář, neplatné vazby, chybějící popisy, klíče, mappingy a další. Varování a doporučení
   lze vypnout, nastavení se ukládá s modelem.
 - **Tmavý režim** a možnost skrýt standardní sloupce v editoru, diagramu i mappingu.
+- **Zpět a Znovu** (Ctrl+Z, Ctrl+Shift+Z), **hledání v celém modelu** (Ctrl+K) a **přehled neuložených změn**
+  s rozdílem po řádcích před uložením.
+- **Přepis Source SQL po přejmenování**: po přejmenování tabulky nebo sloupce aplikace ukáže, co by se
+  v ručně psaném SQL změnilo, a po potvrzení ho přepíše.
 - **Upozornění na novou verzi** aplikace a okno „Co je nového“ po aktualizaci.
 
 

@@ -290,9 +290,9 @@ describe('layers are database schemas', () => {
       sourceSql: "SELECT S.*, 'CORE.CUST' AS NOTE FROM stg . STG_CUST S JOIN REF.REF_CNTRY C ON 1 = 1 JOIN CORE.CUSTOMERS X ON 1 = 1 JOIN A.CORE.CUST Y ON 1 = 1 JOIN CORE.CUST Z ON 1 = 1",
     };
     const [moved] = followSchemaChanges([odd], base, scheme('medallion'));
-    // Known limit: text inside a string literal is rewritten too; unknown tables and longer names are not.
+    // String literals, unknown tables and longer names are left alone.
     expect(moved.sourceSql).toBe(
-      "SELECT S.*, 'SILVER.CUST' AS NOTE FROM BRONZE.STG_CUST S JOIN SILVER.REF_CNTRY C ON 1 = 1 JOIN CORE.CUSTOMERS X ON 1 = 1 JOIN A.CORE.CUST Y ON 1 = 1 JOIN SILVER.CUST Z ON 1 = 1",
+      "SELECT S.*, 'CORE.CUST' AS NOTE FROM BRONZE.STG_CUST S JOIN SILVER.REF_CNTRY C ON 1 = 1 JOIN CORE.CUSTOMERS X ON 1 = 1 JOIN A.CORE.CUST Y ON 1 = 1 JOIN SILVER.CUST Z ON 1 = 1",
     );
     expect(followSchemaChanges(base.mappings, base, base)).toBe(base.mappings);
     // Back again gives the original text of the example.

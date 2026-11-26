@@ -1040,3 +1040,167 @@ button.mini {
 .page:has(.type-editor) {
   max-width: 1500px;
 }
+
+/* Dialogs */
+.modal.wide {
+  max-width: 1000px;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+}
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.modal-close {
+  border: 0;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  padding: 0 4px;
+}
+.modal-actions {
+  margin-top: 14px;
+}
+.change-list {
+  overflow: auto;
+  min-height: 0;
+}
+.change {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 6px 0;
+  overflow: hidden;
+}
+.change-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  padding: 6px 10px;
+  background: var(--surface-2);
+}
+.change-head.static {
+  cursor: default;
+}
+.diff-count {
+  margin-left: auto;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+.diff-count .add,
+.diff .add .sign {
+  color: var(--d-bk);
+}
+.diff-count .del,
+.diff .del .sign {
+  color: var(--err);
+}
+.diff pre {
+  margin: 0;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: 12px;
+  overflow-x: auto;
+}
+.diff pre > div {
+  padding: 0 10px;
+  white-space: pre;
+  min-width: max-content;
+}
+.diff .add {
+  background: color-mix(in srgb, var(--d-bk) 16%, transparent);
+}
+.diff .del {
+  background: var(--err-soft);
+}
+.diff .sign {
+  display: inline-block;
+  width: 16px;
+  user-select: none;
+}
+
+/* Search palette */
+.search-input {
+  width: 100%;
+  font-size: 16px;
+  padding: 8px 10px;
+}
+.search-results {
+  margin-top: 10px;
+  max-height: 52vh;
+  overflow: auto;
+}
+.search-hit {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  text-align: left;
+  padding: 6px 8px;
+  background: none;
+}
+.search-hit.active,
+.search-hit.active:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.search-hit .kind {
+  width: 62px;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+.search-hit .title {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.search-hit .detail {
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search-hint {
+  margin: 8px 0 0;
+}
+.search-button {
+  color: var(--muted);
+}
+kbd {
+  font: inherit;
+  font-size: 11px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-left: 4px;
+}
+.undo-buttons {
+  display: inline-flex;
+  gap: 2px;
+}
+.undo-buttons button {
+  padding: 5px 8px;
+}
+.rename-banner {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-bottom: 1px solid var(--border);
+}
+.rename-banner button:not(.primary) {
+  color: var(--text);
+}

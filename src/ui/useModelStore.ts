@@ -1,18 +1,35 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { createContext as createModelContext, renameKeyReferences, generateHistorized, renameTableReferences } from '../core/tables.ts';
 import type { Area, DiagramNode, GlossaryTerm, LayerScheme, Mapping, Model, ModelManifest, Table, TableType } from '../core/types.ts';
 import { followSchemaChanges, followTableChanges, renameMappings } from '../core/mappings.ts';
 import { deleteTableType, regenerateModel, saveTableType } from '../core/rebuild.ts';
+import { applyRenames, detectRenames, mergeRenames, type Rename } from '../core/sqlrewrite.ts';
 import { followTestData, setTestData } from '../core/testdata.ts';
 import { releaseFromAreaDiagram, renameDiagramArea, renameDiagramTable, setDiagramNodes } from '../core/diagram.ts';
 import { changedFiles, loadModel, saveModel, type FileMap, type ModelStorage } from '../core/yamlio.ts';
 import { validateModel } from '../core/validate.ts';
 
+/** A state of the model that undo can return to. */
+interface HistoryEntry {
+  model: Model;
+  renames: Rename[];
+}
+
 export interface Session {
   storage: ModelStorage;
   model: Model;
   snapshot: FileMap;
+  /** Renamed tables and columns whose references in hand-written Source SQL were not rewritten yet. */
+  renames: Rename[];
+  past: HistoryEntry[];
+  future: HistoryEntry[];
 }
+
+const HISTORY_LIMIT = 100;
+/** Changes that follow each other faster than this (typing) are undone as one step. */
+const COALESCE_MS = 700;
+
+const newSession = (storage: ModelStorage, model: Model, snapshot: FileMap): Session => ({ storage, model, snapshot, renames: [], past: [], future: [] });
 
 /** Keeps the historized companion of `source` in sync after the source changed. */
 function syncHistorized(tables: Table[], source: Table, model: Model): Table[] {
@@ -58,7 +75,7 @@ export function useModelStore() {
     setBusy(true);
     try {
       const { model, files } = await loadModel(storage);
-      setSession({ storage, model, snapshot: files });
+      setSession(newSession(storage, model, files));
     } finally {
       setBusy(false);
     }
@@ -70,7 +87,7 @@ export function useModelStore() {
     try {
       model.manifest.savedWith = __APP_VERSION__;
       const snapshot = await saveModel(storage, model, {}, __APP_VERSION__);
-      setSession({ storage, model, snapshot });
+      setSession(newSession(storage, model, snapshot));
     } finally {
       setBusy(false);
     }
@@ -93,8 +110,52 @@ export function useModelStore() {
     if (session) await open(session.storage);
   }, [session, open]);
 
+  const lastChange = useRef(0);
+  /**
+   * Applies a change to the model. The previous state goes to the undo history (quick successive
+   * changes, i.e. typing, share one step) and renames of tables and columns are noted so that
+   * the Source SQL of mappings can be rewritten later.
+   */
   const mutate = useCallback((fn: (m: Model) => Model) => {
-    setSession((s) => (s ? { ...s, model: fn(s.model) } : s));
+    const now = Date.now();
+    const coalesce = now - lastChange.current < COALESCE_MS;
+    lastChange.current = now;
+    setSession((s) => {
+      if (!s) return s;
+      const model = fn(s.model);
+      if (model === s.model) return s;
+      const renames = mergeRenames(s.renames, detectRenames(s.model.tables, model.tables));
+      const past = coalesce && s.past.length > 0 ? s.past : [...s.past, { model: s.model, renames: s.renames }].slice(-HISTORY_LIMIT);
+      return { ...s, model, renames, past, future: [] };
+    });
+  }, []);
+
+  const undo = useCallback(() => {
+    lastChange.current = 0;
+    setSession((s) => {
+      const entry = s?.past.at(-1);
+      if (!s || !entry) return s;
+      return { ...s, ...entry, past: s.past.slice(0, -1), future: [...s.future, { model: s.model, renames: s.renames }] };
+    });
+  }, []);
+
+  const redo = useCallback(() => {
+    lastChange.current = 0;
+    setSession((s) => {
+      const entry = s?.future.at(-1);
+      if (!s || !entry) return s;
+      return { ...s, ...entry, future: s.future.slice(0, -1), past: [...s.past, { model: s.model, renames: s.renames }] };
+    });
+  }, []);
+
+  /** Rewrites the Source SQL of mappings for the pending renames (one undo step), or just forgets them. */
+  const resolveRenames = useCallback((apply: boolean) => {
+    lastChange.current = 0;
+    setSession((s) => {
+      if (!s || s.renames.length === 0) return s;
+      const model = apply ? applyRenames(s.model, s.renames) : s.model;
+      return { ...s, model, renames: [], past: [...s.past, { model: s.model, renames: s.renames }].slice(-HISTORY_LIMIT), future: [] };
+    });
   }, []);
 
   const model = session?.model;
@@ -282,7 +343,7 @@ export function useModelStore() {
     [mutate],
   );
 
-  return { session, model, busy, dirtyFiles, issues, open, create, close, save, reload, actions };
+  return { session, model, busy, dirtyFiles, issues, open, create, close, save, reload, undo, redo, resolveRenames, actions };
 }
 
 export type ModelStore = ReturnType<typeof useModelStore>;

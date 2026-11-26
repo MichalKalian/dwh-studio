@@ -10,9 +10,9 @@ const DOMAIN_LABEL: Record<string, string> = {
   energy: 'Energetika',
 };
 
-export function GlossaryView({ model, store }: { model: Model; store: ModelStore }) {
+export function GlossaryView({ model, store, initialQuery = '' }: { model: Model; store: ModelStore; initialQuery?: string }) {
   const terms = model.glossary.terms;
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [domain, setDomain] = useState('');
   const [tryName, setTryName] = useState('Customer Account Opening Date');
   const [draft, setDraft] = useState<GlossaryTerm>({ en: '', abbr: '', domain: 'general' });
