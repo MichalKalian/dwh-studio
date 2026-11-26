@@ -2,8 +2,8 @@ name: Account Balance
 code: F_ACC_BAL
 type: fact
 areas:
-  - account
   - reporting
+  - account
 columns:
   - name: Insert Timestamp
     code: INS_TS

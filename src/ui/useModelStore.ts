@@ -3,7 +3,7 @@ import { createContext as createModelContext, renameKeyReferences, generateHisto
 import type { Area, DiagramNode, GlossaryTerm, LayerScheme, Mapping, Model, ModelManifest, Table } from '../core/types.ts';
 import { followSchemaChanges, followTableChanges, renameMappings } from '../core/mappings.ts';
 import { followTestData, setTestData } from '../core/testdata.ts';
-import { renameDiagramTable, setDiagramNodes } from '../core/diagram.ts';
+import { releaseFromAreaDiagram, renameDiagramTable, setDiagramNodes } from '../core/diagram.ts';
 import { changedFiles, loadModel, saveModel, type FileMap, type ModelStorage } from '../core/yamlio.ts';
 import { validateModel } from '../core/validate.ts';
 
@@ -178,6 +178,7 @@ export function useModelStore() {
             const after = tables.find((t) => t.uid === before.uid);
             if (after && before.uid !== next.uid && after.code !== before.code) diagrams = renameDiagramTable(diagrams, before.code, after.code);
           }
+          diagrams = releaseFromAreaDiagram(diagrams, old, tables.find((t) => t.uid === next.uid)!, m);
           // Mappings follow renamed tables and columns (incl. the historized companion).
           const followed = followSchemaChanges(followTableChanges(m.mappings, m.tables, tables), m, { ...m, tables });
           const mappings = sortMappings(renameMappings(followed, { ...m, tables }));

@@ -3,6 +3,13 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.9.0 – 2026-11-26
+
+- Nový diagram „Celý model podle oblastí“: tabulky jsou seskupené podle oblasti a každá oblast je zakreslená jako barevný rámec s názvem a počtem tabulek.
+- Celou oblast lze přesunout tažením za její název. Rozmístění se ukládá zvlášť (`diagrams/_areas.yaml`), původní diagram celého modelu zůstává.
+- Tabulka ve více oblastech je zakreslená ve své hlavní oblasti, ostatní jsou u ní vyznačené barevnou tečkou. Hlavní oblast se volí v editoru tabulky.
+- Rámce oblastí jsou i v exportu do SVG a fungují s filtrem vrstev.
+
 ## 0.8.0 – 2026-11-26
 
 - Členění vrstev lze upravovat přímo v aplikaci na záložce Standardy: nové členění, přejmenování, přidání, odebrání a pořadí vrstev, název schématu a přiřazení typů tabulek do schémat.

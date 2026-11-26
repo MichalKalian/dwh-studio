@@ -600,3 +600,83 @@ describe('editing layer schemes', () => {
     expect(loaded.tables.map((t) => schemaOf(t, loaded))).toEqual(['DWH', 'RAW']);
   });
 });
+
+describe('diagram by areas', () => {
+  const base = defaultModel();
+  const ctx = createContext(base);
+  const areas = [
+    { id: 'customer', name: 'Zákazník', color: '#2563eb' },
+    { id: 'account', name: 'Účty', color: '#16a34a' },
+  ];
+  const cust = createTable('Customer', 'domain', ctx, ['customer', 'account']);
+  const stage = createTable('Customer', 'stage', ctx, ['customer']);
+  const acc = createTable('Account', 'domain', ctx, ['account', 'customer']);
+  const ref = createTable('Country', 'reference', ctx, ['gone']);
+  const loose = createTable('Product', 'domain', ctx);
+  const model = { ...base, areas, tables: [cust, stage, acc, ref, loose] };
+
+  it('groups tables by their main area', async () => {
+    const { areaGroups, mainArea, diagramTables, AREAS_DIAGRAM } = await import('./diagram.ts');
+    expect(mainArea(cust, model)?.id).toBe('customer');
+    expect(mainArea(acc, model)?.id).toBe('account');
+    // An area that no longer exists does not count.
+    expect(mainArea(ref, model)).toBeUndefined();
+    expect(mainArea({ ...ref, areas: ['gone', 'account'] }, model)?.id).toBe('account');
+    expect(areaGroups(model, model.tables).map((g) => `${g.area?.name ?? '-'}: ${g.tables.map((t) => t.code).join(' ')}`)).toEqual([
+      'Zákazník: CUST STG_CUST',
+      'Účty: ACC',
+      '-: REF_CNTRY PROD',
+    ]);
+    expect(diagramTables(model, AREAS_DIAGRAM, false).tables).toHaveLength(5);
+  });
+
+  it('lays areas out as blocks that do not overlap', async () => {
+    const { areaGroups, groupFrame, layoutByAreas } = await import('./diagram.ts');
+    const pos = layoutByAreas(model, model.tables, undefined, 'all');
+    expect(pos.size).toBe(5);
+    const frames = areaGroups(model, model.tables).map((g) => groupFrame(g, pos, 'all')!);
+    expect(frames[0]).toMatchObject({ x: 0, y: 0 });
+    for (let i = 1; i < frames.length; i++) expect(frames[i].x).toBeGreaterThanOrEqual(frames[i - 1].x + frames[i - 1].width + 50);
+    // Inside an area tables are still ordered by layer: staging to the left of core.
+    expect(pos.get('STG_CUST')!.x).toBeLessThan(pos.get('CUST')!.x);
+    // The frame leaves room for the title above the tables.
+    expect(pos.get('STG_CUST')!.y - frames[0].y).toBeGreaterThanOrEqual(50);
+    // Many areas wrap into rows.
+    const many = Array.from({ length: 12 }, (_, i) => ({ id: `a${i}`, name: `A${i}` }));
+    const tables = many.map((a, i) => ({ ...createTable('Customer', 'domain', ctx, [a.id]), code: `T${i}`, uid: `u${i}` }));
+    const wide = layoutByAreas({ ...base, areas: many, tables }, tables, undefined, 'none');
+    expect(new Set([...wide.values()].map((n) => n.y)).size).toBeGreaterThan(1);
+    expect(Math.max(...[...wide.values()].map((n) => n.x))).toBeLessThan(3200);
+  });
+
+  it('keeps stored positions and adds new tables to their area', async () => {
+    const { areaGroups, groupFrame, layoutByAreas } = await import('./diagram.ts');
+    const stored = [
+      { table: 'CUST', x: 1000, y: 500 },
+      { table: 'ACC', x: 2000, y: 500 },
+    ];
+    const pos = layoutByAreas(model, model.tables, stored, 'keys');
+    expect(pos.get('CUST')).toEqual(stored[0]);
+    // A new table of an area that is already placed goes under its tables…
+    expect(pos.get('STG_CUST')!.x).toBe(1000);
+    expect(pos.get('STG_CUST')!.y).toBeGreaterThan(500);
+    // …a whole new group to the right of everything stored.
+    expect(pos.get('PROD')!.x).toBeGreaterThan(2000 + 250);
+    expect(pos.get('REF_CNTRY')!.x).toBeGreaterThan(2000 + 250);
+    const frames = areaGroups(model, model.tables).map((g) => groupFrame(g, pos, 'keys')!);
+    // The new group is level with the top of the stored tables.
+    expect(Math.min(pos.get('PROD')!.y, pos.get('REF_CNTRY')!.y)).toBe(500);
+    expect(frames[2].y).toBe(frames[1].y);
+    expect(groupFrame({ id: 'x', tables: [] }, pos, 'keys')).toBeUndefined();
+
+    // A table that moves to another main area leaves its stored place in this diagram only.
+    const { releaseFromAreaDiagram, AREAS_DIAGRAM } = await import('./diagram.ts');
+    const diagrams = [
+      { id: AREAS_DIAGRAM, nodes: stored },
+      { id: 'all', nodes: stored },
+    ];
+    const movedCust = { ...cust, areas: ['account', 'customer'] };
+    expect(releaseFromAreaDiagram(diagrams, cust, movedCust, model)).toEqual([{ id: AREAS_DIAGRAM, nodes: [stored[1]] }, diagrams[1]]);
+    expect(releaseFromAreaDiagram(diagrams, cust, { ...cust, areas: ['customer'] }, model)).toBe(diagrams);
+  });
+});

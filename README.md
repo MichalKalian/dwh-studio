@@ -3,7 +3,7 @@
 Webový modelovací nástroj pro datové sklady (podobný PowerDesigneru). Model se ukládá jako YAML soubory
 v git repozitáři, takže každá větev může mít vlastní verzi modelu a změny se slučují přes pull requesty.
 
-## Funkce (verze 0.8)
+## Funkce (verze 0.9)
 
 - **Diagram datového modelu**: tabulky barevně podle typu, sloupce s PK/FK/BK, vazby s kardinalitou
   (crow's foot) a historizace. Diagram pro celý model i pro každou oblast, přetahování, zoom, automatické
@@ -16,7 +16,8 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
   Výchozí glosář obsahuje 446 pojmů pro bankovnictví, pojišťovnictví a energetiku.
 - **Historizace**: k doménové tabulce lze jedním klikem vytvořit historizovanou tabulku (`CUST` → `CUST_H`).
   Sloupce se při změně doménové tabulky synchronizují automaticky.
-- **Oblasti**: tabulka může patřit do více oblastí.
+- **Oblasti**: tabulka může patřit do více oblastí. Diagram „Celý model podle oblastí“ tabulky seskupí podle
+  hlavní oblasti a oblasti zakreslí jako barevné rámce, které lze přesouvat jako celek.
 - **Popisy anglicky a česky**: tabulky i sloupce mají zvlášť anglický a český popis.
 - **Vrstvy**: vrstva je schéma v databázi, tedy fyzická stránka modelu (oblasti jsou naproti tomu jen logické
   celky). Členění vrstev se volí v Nastavení: STG/REF/CORE/HIST/MART, L0/L1/L2 nebo Bronze/Silver/Gold,
@@ -81,7 +82,7 @@ standards/table-types.yaml     typy tabulek, jejich povinné sloupce a členěn�
 glossary/glossary.yaml         glosář: anglický pojem → zkratka
 areas/<id>.yaml                jeden soubor na oblast
 tables/<KÓD>.yaml              jeden soubor na tabulku (sloupce a vazby)
-diagrams/<id>.yaml             rozmístění tabulek v diagramu (all = celý model, jinak ID oblasti)
+diagrams/<id>.yaml             rozmístění tabulek v diagramu (all = celý model, _areas = podle oblastí, jinak ID oblasti)
 mappings/<id>.yaml             mapping: cílová tabulka, vzor plnění, zdroje, výrazy sloupců, Source SQL
 testdata/<KÓD>.csv             testovací data tabulky (hlavička = kódy sloupců)
 ```

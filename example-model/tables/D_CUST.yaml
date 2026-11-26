@@ -2,8 +2,8 @@ name: Customer
 code: D_CUST
 type: dimension
 areas:
-  - customer
   - reporting
+  - customer
 columns:
   - name: Customer Key
     code: CUST_KEY

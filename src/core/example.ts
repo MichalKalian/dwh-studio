@@ -113,14 +113,14 @@ export function createExampleModel(defaults: DefaultTexts): Model {
   stage = { ...stage, columns: [...stage.columns.filter((c) => c.origin !== 'standard'), ...stage.columns.filter((c) => c.origin === 'standard')] };
 
   // Data mart
-  let customerDim = createTable('Customer', 'dimension', ctx, ['customer', 'reporting']);
+  let customerDim = createTable('Customer', 'dimension', ctx, ['reporting', 'customer']);
   customerDim = withColumns(customerDim, [
     col('Customer Number', 'string(20)', { bk: true, nullable: false }),
     col('Full Name', 'string(200)'),
     col('Country Name', 'string(200)'),
     col('Customer Segment Name', 'string(200)'),
   ]);
-  let balanceFact = createTable('Account Balance', 'fact', ctx, ['account', 'reporting']);
+  let balanceFact = createTable('Account Balance', 'fact', ctx, ['reporting', 'account']);
   balanceFact = fk(balanceFact, customerDim);
   balanceFact = withColumns(balanceFact, [
     col('Snapshot Date', 'date', { nullable: false }),

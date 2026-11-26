@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from 'react';
 import {
   ALL_DIAGRAM,
+  AREAS_DIAGRAM,
   BOX_WIDTH,
   HEADER_HEIGHT,
   ROW_HEIGHT,
+  areaGroups,
   boxHeight,
   diagramTables,
   foreignKeyColumns,
+  groupFrame,
+  layoutByAreas,
   layoutDiagram,
+  mainArea,
   visibleColumns,
   type BoxDisplay,
   type ColumnDisplay,
 } from '../core/diagram.ts';
 import { modelLayers, tableLayer } from '../core/layers.ts';
 import { findTableType } from '../core/tables.ts';
-import type { DiagramNode, Model, Table } from '../core/types.ts';
+import type { Area, DiagramNode, Model, Table } from '../core/types.ts';
 import { useFlag, withLightTheme } from './prefs.ts';
 import type { ModelStore } from './useModelStore.ts';
 
@@ -34,7 +39,8 @@ interface Props {
 
 type Drag =
   | { kind: 'pan'; startX: number; startY: number; view: View }
-  | { kind: 'node'; code: string; startX: number; startY: number; node: DiagramNode; moved: boolean };
+  | { kind: 'node'; code: string; startX: number; startY: number; node: DiagramNode; moved: boolean }
+  | { kind: 'group'; codes: string[]; startX: number; startY: number; moved: boolean };
 
 export function DiagramView({ model, store, onOpenTable }: Props) {
   const [diagramId, setDiagramId] = useState<string>(ALL_DIAGRAM);
@@ -47,6 +53,9 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
   const [view, setView] = useState<View>({ x: 40, y: 40, k: 1 });
   const [selected, setSelected] = useState<string>();
   const [dragPos, setDragPos] = useState<DiagramNode>();
+  /** A whole area being dragged by its title: its tables and the offset so far. */
+  const [groupDrag, setGroupDrag] = useState<{ codes: string[]; dx: number; dy: number }>();
+  const byAreas = diagramId === AREAS_DIAGRAM;
   const drag = useRef<Drag>(undefined);
   const container = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -57,10 +66,15 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
   }, [model, diagramId, includeRelated, layer]);
   const stored = model.diagrams.find((d) => d.id === diagramId)?.nodes;
   const positions = useMemo(() => {
-    const p = layoutDiagram(model, tables, stored, display);
+    const p = byAreas ? layoutByAreas(model, tables, stored, display) : layoutDiagram(model, tables, stored, display);
     if (dragPos) p.set(dragPos.table, dragPos);
+    for (const code of groupDrag?.codes ?? []) {
+      const n = p.get(code);
+      if (n) p.set(code, { table: code, x: n.x + groupDrag!.dx, y: n.y + groupDrag!.dy });
+    }
     return p;
-  }, [model, tables, stored, display, dragPos]);
+  }, [model, tables, stored, display, dragPos, groupDrag, byAreas]);
+  const groups = useMemo(() => (byAreas ? areaGroups(model, tables) : []), [byAreas, model, tables]);
   const byCode = useMemo(() => new Map(tables.map((t) => [t.code, t])), [tables]);
 
   const fit = useCallback(() => {
@@ -124,6 +138,15 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
     }
   };
 
+  /** Dragging an area by its title moves all its tables. */
+  const onGroupPointerDown = (e: RPointerEvent, codes: string[]) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    setSelected(undefined);
+    drag.current = { kind: 'group', codes, startX: e.clientX, startY: e.clientY, moved: false };
+  };
+
   const onPointerMove = (e: RPointerEvent) => {
     const d = drag.current;
     if (!d) return;
@@ -131,6 +154,9 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
     const dy = e.clientY - d.startY;
     if (d.kind === 'pan') {
       setView({ ...d.view, x: d.view.x + dx, y: d.view.y + dy });
+    } else if (d.kind === 'group') {
+      if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true;
+      setGroupDrag({ codes: d.codes, dx: dx / view.k, dy: dy / view.k });
     } else {
       if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true;
       setDragPos({ table: d.code, x: d.node.x + dx / view.k, y: d.node.y + dy / view.k });
@@ -141,7 +167,10 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
     const d = drag.current;
     drag.current = undefined;
     if (d?.kind === 'node' && d.moved && dragPos) persist(dragPos);
+    // `positions` already contain the offset of the dragged area.
+    if (d?.kind === 'group' && d.moved && groupDrag) persist();
     setDragPos(undefined);
+    setGroupDrag(undefined);
   };
 
   const onWheel = (e: RWheelEvent) => {
@@ -162,7 +191,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
 
   const autoLayout = () => {
     if (stored?.length && !confirm('Zahodit ruční rozmístění zobrazených tabulek a rozložit je automaticky?')) return;
-    const fresh = layoutDiagram(model, tables, [], display);
+    const fresh = byAreas ? layoutByAreas(model, tables, [], display) : layoutDiagram(model, tables, [], display);
     store.actions.setDiagramNodes(diagramId, [...fresh.values(), ...hiddenNodes()]);
     lastFit.current = '';
   };
@@ -176,9 +205,11 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
       const originals = svg.querySelectorAll<SVGElement>('*');
       clone.querySelectorAll<SVGElement>('*').forEach((el, i) => {
         const style = getComputedStyle(originals[i]);
-        el.setAttribute('fill', style.fill);
-        el.setAttribute('stroke', style.stroke);
+        for (const property of ['fill', 'stroke', 'fill-opacity', 'stroke-opacity', 'stroke-width', 'stroke-dasharray']) {
+          el.setAttribute(property, style.getPropertyValue(property));
+        }
         el.removeAttribute('class');
+        el.removeAttribute('style');
       });
     });
     clone.querySelector('g')?.removeAttribute('transform');
@@ -208,6 +239,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
       <div className="diagram-toolbar">
         <select value={diagramId} onChange={(e) => setDiagramId(e.target.value)} title="Diagram">
           <option value={ALL_DIAGRAM}>Celý model</option>
+          <option value={AREAS_DIAGRAM}>Celý model podle oblastí</option>
           {model.areas.map((a) => (
             <option key={a.id} value={a.id}>
               Oblast: {a.name}
@@ -234,7 +266,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
             skrýt standardní sloupce
           </label>
         )}
-        {diagramId !== ALL_DIAGRAM && (
+        {diagramId !== ALL_DIAGRAM && !byAreas && (
           <label className="check">
             <input type="checkbox" checked={includeRelated} onChange={(e) => setIncludeRelated(e.target.checked)} />
             navázané tabulky z jiných oblastí
@@ -272,6 +304,35 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
           </defs>
           <rect width="100%" height="100%" fill="url(#grid)" className="grid-bg" />
           <g className="viewport" transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
+            {/* Areas: a frame around the tables of each area, moved as a whole by its title */}
+            {groups.map((g) => {
+              const f = groupFrame(g, positions, display);
+              if (!f) return null;
+              const color = g.area?.color ?? undefined;
+              return (
+                <g key={`area-${g.id}`} className={g.area ? 'd-area' : 'd-area none'} style={color ? { color } : undefined}>
+                  <rect x={f.x} y={f.y} width={f.width} height={f.height} rx={12} className="d-area-frame" pointerEvents="none" />
+                  <rect
+                    x={f.x}
+                    y={f.y}
+                    width={f.width}
+                    height={30}
+                    rx={12}
+                    className="d-area-title"
+                    style={{ cursor: 'move' }}
+                    onPointerDown={(e) => onGroupPointerDown(e, g.tables.map((t) => t.code))}
+                  >
+                    <title>{[g.area?.name ?? 'Bez oblasti', g.area?.description, 'Tažením za název přesunete celou oblast'].filter(Boolean).join('\n')}</title>
+                  </rect>
+                  <text x={f.x + 14} y={f.y + 20} fontSize={14} fontWeight={700} className="d-area-name" pointerEvents="none">
+                    {g.area?.name ?? 'Bez oblasti'}
+                    <tspan fontWeight={400} fontSize={11} dx={8}>
+                      {g.tables.length} {g.tables.length === 1 ? 'tabulka' : g.tables.length < 5 ? 'tabulky' : 'tabulek'}
+                    </tspan>
+                  </text>
+                </g>
+              );
+            })}
             {/* Historization links */}
             {tables
               .filter((t) => t.historizes && byCode.has(t.historizes))
@@ -324,6 +385,7 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
                   layer={tableLayer(t, model).code}
                   display={display}
                   external={external.has(t.code)}
+                  otherAreas={byAreas ? otherAreas(t, model) : undefined}
                   selected={selected === t.code}
                   onPointerDown={(e) => onPointerDown(e, t.code)}
                   onOpen={() => onOpenTable(t.uid)}
@@ -350,6 +412,12 @@ export function DiagramView({ model, store, onOpenTable }: Props) {
       </div>
     </div>
   );
+}
+
+/** Areas of the table other than its main one (the one whose frame it is drawn in). */
+function otherAreas(table: Table, model: Model): Area[] {
+  const main = mainArea(table, model);
+  return model.areas.filter((a) => table.areas.includes(a.id) && a.id !== main?.id);
 }
 
 /** Vertical offset (from the box top) of a column row, or the header middle if the column is hidden. */
@@ -416,6 +484,8 @@ function TableBox(props: {
   layer: string;
   display: BoxDisplay;
   external: boolean;
+  /** Areas the table also belongs to besides the one it is drawn in (diagram by areas). */
+  otherAreas?: Area[];
   selected: boolean;
   onPointerDown: (e: RPointerEvent) => void;
   onOpen: () => void;
@@ -473,6 +543,11 @@ function TableBox(props: {
           </g>
         );
       })}
+      {(props.otherAreas ?? []).map((a, i) => (
+        <circle key={a.id} cx={BOX_WIDTH - 9 - i * 13} cy={-8} r={4.5} fill={a.color ?? '#64748b'} className="d-area-dot">
+          <title>{`Patří také do oblasti ${a.name}`}</title>
+        </circle>
+      ))}
       {hidden > 0 && display.columns !== 'none' && (
         <text x={32} y={HEADER_HEIGHT + 4 + cols.length * ROW_HEIGHT + 13} fontSize={11} className="d-muted">
           … +{hidden} {hidden === 1 ? 'sloupec' : hidden < 5 ? 'sloupce' : 'sloupců'}

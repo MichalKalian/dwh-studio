@@ -6,6 +6,7 @@ import {
   newUserColumn,
   updateTableHeader,
 } from '../core/tables.ts';
+import { mainArea } from '../core/diagram.ts';
 import { createMapping } from '../core/mappings.ts';
 import { qualifiedName, tableDdl } from '../core/sqlgen.ts';
 import type { Cardinality, Column, Model, Relation, Table } from '../core/types.ts';
@@ -34,6 +35,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
   const source = table.historizes ? model.tables.find((t) => t.code === table.historizes) : undefined;
   const [newColumn, setNewColumn] = useState('');
   const [showDdl, setShowDdl] = useState(false);
+  const main = mainArea(table, model);
   const [hideStandard, setHideStandard] = useFlag('hideStandardColumns');
   const ddl = useMemo(() => (showDdl ? tableDdl(table, model, model.manifest.sqlDialect) : undefined), [showDdl, table, model]);
 
@@ -147,12 +149,28 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                   className={`chip ${on ? 'on' : ''}`}
                   style={on ? { background: a.color, borderColor: a.color } : undefined}
                   onClick={() => commit({ ...table, areas: on ? table.areas.filter((x) => x !== a.id) : [...table.areas, a.id] })}
+                  title={a.id === main?.id && table.areas.length > 1 ? 'Hlavní oblast tabulky' : a.description}
                 >
+                  {a.id === main?.id && table.areas.length > 1 ? '★ ' : ''}
                   {a.name}
                 </button>
               );
             })}
             {model.areas.length === 0 && <span className="muted small">Zatím nejsou žádné oblasti.</span>}
+            {main && table.areas.filter((id) => model.areas.some((a) => a.id === id)).length > 1 && (
+              <label className="inline" title="V diagramu podle oblastí je tabulka zakreslená ve své hlavní oblasti; ostatní oblasti jsou u ní vyznačené tečkou.">
+                hlavní
+                <select value={main.id} onChange={(e) => commit({ ...table, areas: [e.target.value, ...table.areas.filter((x) => x !== e.target.value)] })}>
+                  {model.areas
+                    .filter((a) => table.areas.includes(a.id))
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
           </div>
         </div>
       </div>
