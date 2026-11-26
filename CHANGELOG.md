@@ -3,6 +3,10 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.23.2 – 2026-11-26
+
+- Oprava: odkazy uvnitř dokumentace (kliknutí na tabulku v diagramu, obsah vlevo, odkazy mezi tabulkami) fungují i v náhledu v aplikaci a v dokumentaci otevřené v novém okně. Dosud fungovaly jen ve staženém souboru.
+
 ## 0.23.1 – 2026-11-26
 
 - Dokumentaci lze otevřít v novém okně (Výstupy → Dokumentace → Otevřít v novém okně), bez stahování souboru. Otevře se s právě zvoleným rozsahem a volbami; odtud ji lze číst, vytisknout nebo uložit jako PDF.

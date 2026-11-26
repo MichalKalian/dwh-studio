@@ -107,7 +107,9 @@ describe('documentation', () => {
     const html = modelDocHtml(odd, { sql: false, glossary: true });
     expect(html).toContain('<h1>A &lt;b&gt; &amp; &quot;C&quot;</h1>');
     expect(html).toContain('<p>1 &lt; 2 &amp; &lt;script&gt;</p>');
-    expect(html).not.toContain('<script>');
+    // The only script is the fixed one that follows the links inside the document.
+    expect(html.match(/<script>/g)).toHaveLength(1);
+    expect(html).not.toContain('&lt;script&gt;</p><script>');
     expect(html).not.toContain('<pre>');
     expect(html).toContain('<h2 id="glosar">Glosář</h2>');
     // The scheme decides the chapters.

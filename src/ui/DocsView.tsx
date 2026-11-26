@@ -104,7 +104,8 @@ export function DocsView({ model }: { model: Model }) {
           {scoped.tables.length} tabulek · {scoped.mappings.length} mappingů
         </span>
       </div>
-      <iframe className="doc-preview" title="Náhled dokumentace" srcDoc={html} sandbox="" />
+      {/* Scripts are allowed for the links inside the document; without allow-same-origin the frame still cannot reach the application. */}
+      <iframe className="doc-preview" title="Náhled dokumentace" srcDoc={html} sandbox="allow-scripts" />
     </div>
   );
 }

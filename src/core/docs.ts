@@ -103,7 +103,7 @@ export function docDiagram(model: Model, scope: DocScope = { kind: 'all' }, colu
 const STYLE = `
   :root { --text: #1c2430; --muted: #6b7482; --border: #dde1e7; --soft: #f6f7f9; --accent: #2a528a; --draft: #8a5a1c; }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+  html { scroll-behavior: smooth; scroll-padding-top: 16px; } h2, .table { scroll-margin-top: 16px; }
   body { font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--text); margin: 0; background: #fff; }
   .layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); max-width: 1500px; margin: 0 auto; }
   aside { position: sticky; top: 0; align-self: start; height: 100vh; overflow: auto; padding: 22px 16px 22px 22px; border-right: 1px solid var(--border); background: var(--soft); font-size: 13px; }
@@ -150,6 +150,23 @@ const STYLE = `
     body { font-size: 12px; } aside { background: none; } main { padding: 0; } a { color: inherit; } h2 { break-after: avoid; }
     .diagram { overflow: visible; background: none; } .diagram > div { min-width: 0 !important; } tbody tr:nth-child(even) { background: none; }
   }
+`;
+
+/**
+ * Links inside the document. A browser follows `#anchor` by itself only in a saved file: in the
+ * preview frame and in a window opened from the application the address of the page is not the
+ * address the link resolves against, so the click would go nowhere. The script scrolls instead.
+ */
+const SCRIPT = `
+document.addEventListener('click', function (event) {
+  var link = event.target instanceof Element ? event.target.closest('a') : null;
+  var href = link && (link.getAttribute('href') || link.getAttribute('xlink:href'));
+  if (!href || href.charAt(0) !== '#') return;
+  var target = document.getElementById(href.slice(1));
+  if (!target) return;
+  event.preventDefault();
+  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 `;
 
 interface DocContext {
@@ -342,6 +359,7 @@ ${chapters || '<p class="muted">Ve zvoleném rozsahu nejsou žádné tabulky.</p
 ${glossary}
 </main>
 </div>
+<script>${SCRIPT}</script>
 </body>
 </html>
 `;

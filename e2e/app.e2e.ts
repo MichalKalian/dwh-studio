@@ -310,7 +310,23 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     await popup.waitForSelector('section.table');
     expect(await popup.title()).toBe('Ukázkový model – banka – Vrstva CORE – Core – návrh modelu');
     expect(await popup.$$eval('section.table', (s) => s.length)).toBe(6);
+    // A click on a table in the diagram, and on one in the contents, leads to its chapter.
+    // The chapter is scrolled into the window (the last one cannot reach its very top).
+    const nearTop = (page: { evaluate: typeof popup.evaluate }, id: string) => page.evaluate((i) => ((top) => top > -40 && top < window.innerHeight - 40)(document.getElementById(i)!.getBoundingClientRect().top), id);
+    expect(await nearTop(popup, 't-TXN')).toBe(false);
+    await (await popup.$('.diagram a[href="#t-TXN"]'))!.click();
+    await sleep(1200);
+    expect(await nearTop(popup, 't-TXN')).toBe(true);
+    await (await popup.$('aside a[href="#t-ACC"]'))!.click();
+    await sleep(1200);
+    expect(await nearTop(popup, 't-ACC')).toBe(true);
     await popup.close();
+    // The same in the preview inside the application.
+    await app.page.bringToFront();
+    const preview = (await (await app.page.$('iframe.doc-preview'))!.contentFrame())!;
+    await (await preview.$('.diagram a[href="#t-TXN"]'))!.click();
+    await sleep(1200);
+    expect(await nearTop(preview, 't-TXN')).toBe(true);
 
     await app.click('Generované SQL');
     await app.click('Uložit SQL do složky modelu');
