@@ -1,4 +1,5 @@
 import { GlossaryIndex } from './codegen.ts';
+import { activeScheme, schemeProblems } from './layers.ts';
 import { orphanColumns } from './mappings.ts';
 import { loadSql, physicalType } from './sqlgen.ts';
 import { columnRoles, findTableType } from './tables.ts';
@@ -27,6 +28,8 @@ export const CHECKS = [
   { id: 'relation_broken', level: 'error', group: 'Vazby', label: 'Vazba na neexistující tabulku nebo sloupec' },
   { id: 'mapping_broken', level: 'error', group: 'Mappingy', label: 'Mapping s neplatným ID, cílem, sloupcem, vzorem nebo dialektem' },
   { id: 'mapping_sql', level: 'error', group: 'Mappingy', label: 'Plnicí SQL mappingu nelze vygenerovat' },
+
+  { id: 'layer_scheme', level: 'error', group: 'Vrstvy', label: 'Aktivní členění vrstev má chybu (schémata tabulek nejsou jednoznačná)' },
 
   { id: 'code_length', level: 'warning', group: 'Pojmenování', label: 'Kód delší než povolená délka' },
   { id: 'glossary_word', level: 'warning', group: 'Pojmenování', label: 'Slovo v názvu tabulky nebo sloupce není v glosáři' },
@@ -76,6 +79,9 @@ export function validateModel(model: Model): Issue[] {
   const issues: Issue[] = [];
   const add = (rule: CheckId, message: string, where: { table?: string; mapping?: string; words?: string[] } = {}) =>
     issues.push({ level: LEVEL[rule], rule, message, ...where });
+
+  const scheme = activeScheme(model);
+  for (const problem of scheme ? schemeProblems(scheme, model.standards) : []) add('layer_scheme', `Členění vrstev „${scheme!.name}“: ${problem}`);
 
   const index = new GlossaryIndex(model.glossary);
   const naming = model.manifest.naming;

@@ -199,7 +199,7 @@ export function App() {
               />
             )}
             {view === 'glossary' && <GlossaryView model={model} store={store} />}
-            {view === 'standards' && <StandardsView model={model} />}
+            {view === 'standards' && <StandardsView model={model} store={store} />}
             {view === 'settings' && <SettingsView model={model} store={store} />}
           </main>
         </>

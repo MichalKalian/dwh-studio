@@ -30,7 +30,8 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   (`layer_schemes` ve standardech, aktivní v `layer_scheme` manifestu) tyto vrstvy řadí do schémat
   STG/…/MART, L0/L1/L2 nebo Bronze/Silver/Gold; kód vrstvy je název schématu (`schemaOf` v
   `src/core/layers.ts`). Při změně členění se odkazy `schéma.tabulka` v Source SQL přepíšou
-  (`followSchemaChanges`).
+  (`followSchemaChanges`). Členění se edituje v `src/ui/LayerSchemesEditor.tsx` jako koncept uložený najednou
+  (ne po klávesách, jinak by se Source SQL přepisovalo přes mezistavy); pravidla jsou v `schemeProblems`.
 - **Popisy:** tabulky, sloupce a šablony sloupců mají `description_en` a `description_cz`, nikdy jedno `description`.
 - **Kontroly:** každé pravidlo je v katalogu `CHECKS` ve `validate.ts` (id, úroveň error/warning/info, skupina).
   Nové pravidlo přidej tam; varování a doporučení jde vypnout (`disabled_checks` v manifestu), chyby ne.
@@ -114,6 +115,8 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.6 – tmavý režim, popisy EN/CZ, rychlé přidání do glosáře, skrytí standardních sloupců, členění
    vrstev, standard pojmenování mappingů, záložka Kontrola s vypínatelnými pravidly
    ✅ 0.7 – vrstva je schéma v databázi (členění vrstev určuje schémata v DDL a plnění)
+   ✅ 0.8 – editace členění vrstev v aplikaci (záložka Standardy)
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
-7. Později: import glosáře z CSV/Excelu, editace standardů v UI, napojení na vzdálené repo přes API.
+7. Později: import glosáře z CSV/Excelu, editace typů tabulek v UI (členění vrstev už editovat jde), napojení
+   na vzdálené repo přes API.

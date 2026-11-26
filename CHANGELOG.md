@@ -3,6 +3,13 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.8.0 – 2026-11-26
+
+- Členění vrstev lze upravovat přímo v aplikaci na záložce Standardy: nové členění, přejmenování, přidání, odebrání a pořadí vrstev, název schématu a přiřazení typů tabulek do schémat.
+- Úpravy se dělají v konceptu a uloží se najednou. Uložením aktivního členění se tabulky přesunou do nových schémat, mappingy se přejmenují a odkazy v Source SQL se přepíšou.
+- Členění lze ze seznamu rovnou použít nebo smazat. Editor nedovolí uložit členění s neplatným nebo duplicitním názvem schématu ani s typem tabulek bez schématu.
+- Kontrola modelu hlásí chybu, pokud je aktivní členění nepoužitelné (například po ruční úpravě YAML).
+
 ## 0.7.0 – 2026-11-26
 
 - Vrstva je schéma v databázi. Členění vrstev (STG/REF/CORE/HIST/MART, L0/L1/L2, Bronze/Silver/Gold) teď určuje schéma každé tabulky v DDL, v plnicím SQL i v testu.

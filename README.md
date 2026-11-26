@@ -3,7 +3,7 @@
 Webový modelovací nástroj pro datové sklady (podobný PowerDesigneru). Model se ukládá jako YAML soubory
 v git repozitáři, takže každá větev může mít vlastní verzi modelu a změny se slučují přes pull requesty.
 
-## Funkce (verze 0.7)
+## Funkce (verze 0.8)
 
 - **Diagram datového modelu**: tabulky barevně podle typu, sloupce s PK/FK/BK, vazby s kardinalitou
   (crow's foot) a historizace. Diagram pro celý model i pro každou oblast, přetahování, zoom, automatické
@@ -20,8 +20,9 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
 - **Popisy anglicky a česky**: tabulky i sloupce mají zvlášť anglický a český popis.
 - **Vrstvy**: vrstva je schéma v databázi, tedy fyzická stránka modelu (oblasti jsou naproti tomu jen logické
   celky). Členění vrstev se volí v Nastavení: STG/REF/CORE/HIST/MART, L0/L1/L2 nebo Bronze/Silver/Gold,
-  další lze doplnit do standardů. Podle něj se tabulky řadí do schémat v DDL i v plnění; při změně se
-  odkazy `schéma.tabulka` v Source SQL přepíšou samy.
+  vlastní členění se zakládá a upravuje na záložce Standardy (názvy schémat a které typy tabulek do nich
+  patří). Podle aktivního členění se tabulky řadí do schémat v DDL i v plnění; při změně se odkazy
+  `schéma.tabulka` v Source SQL přepíšou samy.
 - **Vazby** mezi tabulkami. Sloupce cizího klíče se doplní automaticky.
 - **Mappingy**: pro cílovou tabulku se zadá vzor plnění (full load, incremental, merge/SCD1, SCD2), zdroje,
   Source SQL a výraz pro každý cílový sloupec. Mapping se pojmenuje podle standardu vrstva_tabulka_vzor

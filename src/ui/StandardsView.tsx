@@ -2,48 +2,19 @@ import { activeScheme, schemaOf } from '../core/layers.ts';
 import { DEFAULT_MAPPING_TEMPLATE, mappingIdFor } from '../core/mappings.ts';
 import { COLUMN_ROLES, SQL_DIALECTS, type Model, type SqlDialect } from '../core/types.ts';
 import { TABLE_TYPES_FILE } from '../core/yamlio.ts';
+import { LayerSchemesEditor } from './LayerSchemesEditor.tsx';
 import type { ModelStore } from './useModelStore.ts';
 
-export function StandardsView({ model }: { model: Model }) {
+export function StandardsView({ model, store }: { model: Model; store: ModelStore }) {
   return (
     <div className="page">
       <h2>Standardy typů tabulek</h2>
       <p className="muted">
-        Typy tabulek a jejich povinné sloupce jsou uložené v <code>{TABLE_TYPES_FILE}</code> v repozitáři modelu. Upravíte je přímo v
-        YAML a model znovu načtete. Zástupné symboly jako <code>{'{base_code}'}</code> se nahradí kódem tabulky. Role říká generátoru SQL, co do sloupce patří
+        Členění vrstev a typy tabulek s povinnými sloupci jsou uložené v <code>{TABLE_TYPES_FILE}</code> v repozitáři modelu. Členění vrstev
+        upravíte zde, typy tabulek zatím přímo v YAML (pak model znovu načtěte). Zástupné symboly jako <code>{'{base_code}'}</code> se nahradí kódem tabulky. Role říká generátoru SQL, co do sloupce patří
         (časové razítko, ID dávky, platnost, hash…).
       </p>
-      <h3>Členění vrstev</h3>
-      <p className="muted small">
-        Vrstva je schéma v databázi. Členění určuje, do kterého schématu tabulky jednotlivých typů patří, a podle něj se generuje DDL
-        i plnění. Aktivní členění se volí v Nastavení; další lze doplnit do sekce <code>layer_schemes</code> téhož souboru.
-      </p>
-      <table className="grid compact">
-        <thead>
-          <tr>
-            <th>Členění</th>
-            <th>Vrstvy = schémata (a vrstvy typů tabulek, které do nich patří)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {model.standards.layerSchemes.map((s) => (
-            <tr key={s.id}>
-              <td>
-                {s.name} <span className="muted small">({s.id})</span>
-                {s.id === activeScheme(model)?.id && <span className="badge">aktivní</span>}
-              </td>
-              <td className="small">
-                {s.layers.map((l) => (
-                  <span key={l.code} className="scheme-layer">
-                    <b>{l.code}</b> {l.name !== l.code ? `${l.name} ` : ''}
-                    <span className="muted">← {(l.includes ?? []).join(', ')}</span>
-                  </span>
-                ))}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <LayerSchemesEditor model={model} store={store} />
 
       <h3>Typy tabulek</h3>
       {model.standards.tableTypes.map((t) => (

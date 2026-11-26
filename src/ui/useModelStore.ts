@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { createContext as createModelContext, renameKeyReferences, generateHistorized, regenerateColumnCodes, renameTableReferences, tableCodeFor, findTableType, applyStandardColumns } from '../core/tables.ts';
-import type { Area, DiagramNode, GlossaryTerm, Mapping, Model, ModelManifest, Table } from '../core/types.ts';
+import type { Area, DiagramNode, GlossaryTerm, LayerScheme, Mapping, Model, ModelManifest, Table } from '../core/types.ts';
 import { followSchemaChanges, followTableChanges, renameMappings } from '../core/mappings.ts';
 import { followTestData, setTestData } from '../core/testdata.ts';
 import { renameDiagramTable, setDiagramNodes } from '../core/diagram.ts';
@@ -36,6 +36,14 @@ function sortTables(tables: Table[]): Table[] {
 
 function sortMappings(mappings: Mapping[]): Mapping[] {
   return [...mappings].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/**
+ * Applies a change of the manifest or the standards that can move tables to other schemas:
+ * schema-qualified references in Source SQL follow, mapping ids are renamed by the template.
+ */
+function withSchemas(m: Model, next: Model): Model {
+  return { ...next, mappings: sortMappings(renameMappings(followSchemaChanges(m.mappings, m, next), next)) };
 }
 
 /** Regenerates all unlocked table and column codes from the current glossary. */
@@ -265,9 +273,27 @@ export function useModelStore() {
        * Mapping ids depend on the scheme and on the naming template, so they are renamed too.
        */
       setManifest(manifest: ModelManifest) {
+        mutate((m) => withSchemas(m, { ...m, manifest }));
+      },
+
+      /** Adds a layer scheme or replaces the one with the same id; `activate` also makes it the active one. */
+      saveLayerScheme(scheme: LayerScheme, activate = false) {
         mutate((m) => {
-          const next = { ...m, manifest };
-          return { ...next, mappings: sortMappings(renameMappings(followSchemaChanges(m.mappings, m, next), next)) };
+          const exists = m.standards.layerSchemes.some((s) => s.id === scheme.id);
+          const layerSchemes = exists ? m.standards.layerSchemes.map((s) => (s.id === scheme.id ? scheme : s)) : [...m.standards.layerSchemes, scheme];
+          const manifest = activate ? { ...m.manifest, layerScheme: scheme.id } : m.manifest;
+          return withSchemas(m, { ...m, manifest, standards: { ...m.standards, layerSchemes } });
+        });
+      },
+
+      /** Removes a layer scheme (never the last one); an active scheme hands over to the first remaining one. */
+      deleteLayerScheme(id: string) {
+        mutate((m) => {
+          const layerSchemes = m.standards.layerSchemes.filter((s) => s.id !== id);
+          if (layerSchemes.length === 0 || layerSchemes.length === m.standards.layerSchemes.length) return m;
+          const active = m.standards.layerSchemes.find((s) => s.id === m.manifest.layerScheme) ?? m.standards.layerSchemes[0];
+          const manifest = active.id === id ? { ...m.manifest, layerScheme: layerSchemes[0].id } : m.manifest;
+          return withSchemas(m, { ...m, manifest, standards: { ...m.standards, layerSchemes } });
         });
       },
 

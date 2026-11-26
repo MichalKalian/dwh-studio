@@ -987,3 +987,16 @@ button.mini {
   background: var(--accent);
   color: var(--surface);
 }
+
+/* Layer scheme editor */
+.scheme-editor table.grid {
+  margin: 12px 0;
+}
+.chip.base-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  cursor: default;
+}
+[data-theme='dark'] .chip.base-on {
+  color: #0b1220;
+}

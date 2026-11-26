@@ -540,3 +540,63 @@ describe('format 5: descriptions, layers, mapping names, checks', () => {
     expect(validateModel(m).every((i) => CHECKS.some((c) => c.id === i.rule && c.level === i.level))).toBe(true);
   });
 });
+
+describe('editing layer schemes', () => {
+  const model = defaultModel();
+
+  it('moves a type layer between schemas and names new schemes', async () => {
+    const { assignBaseLayer, baseLayers, schemeIdFor } = await import('./layers.ts');
+    expect(baseLayers(model.standards)).toEqual(['STG', 'CORE', 'HIST', 'REF', 'MART']);
+    const levels = model.standards.layerSchemes.find((s) => s.id === 'levels')!;
+    const moved = assignBaseLayer(levels, 'REF', 0);
+    expect(moved.layers.map((l) => l.includes)).toEqual([['STG', 'REF'], ['CORE', 'HIST'], ['MART']]);
+    expect(levels.layers[1].includes).toEqual(['REF', 'CORE', 'HIST']);
+    expect(schemeIdFor('Datová platforma (ČS)', ['dwh'])).toBe('datova_platforma_cs');
+    expect(schemeIdFor('DWH', ['dwh', 'dwh_2'])).toBe('dwh_3');
+    expect(schemeIdFor('  ', [])).toBe('scheme');
+  });
+
+  it('reports what makes a scheme unusable, also as a model error', async () => {
+    const { schemeProblems } = await import('./layers.ts');
+    for (const s of model.standards.layerSchemes) expect(schemeProblems(s, model.standards)).toEqual([]);
+    const broken = {
+      id: 'x',
+      name: ' ',
+      layers: [
+        { code: 'RAW', name: 'Raw', includes: ['STG', 'REF'] },
+        { code: 'raw', name: 'Again', includes: ['REF'] },
+        { code: '1ST', name: '', includes: [] },
+        { code: '', name: '', includes: [] },
+      ],
+    };
+    expect(schemeProblems(broken, model.standards)).toEqual([
+      'Členění nemá název.',
+      'Kód vrstvy raw je použit vícekrát.',
+      'Kód vrstvy „1ST“ není platný název schématu (písmena, číslice a podtržítko, nezačíná číslicí).',
+      'Vrstva nemá kód (název schématu).',
+      'Vrstvy typů tabulek bez schématu: CORE, HIST, MART.',
+      'Vrstvy typů tabulek ve více schématech: REF.',
+    ]);
+    expect(schemeProblems({ id: 'e', name: 'Empty', layers: [] }, model.standards)[0]).toBe('Členění nemá žádnou vrstvu.');
+    const withBroken = { ...model, manifest: { ...model.manifest, layerScheme: 'x' }, standards: { ...model.standards, layerSchemes: [...model.standards.layerSchemes, broken] } };
+    const issues = validateModel(withBroken).filter((i) => i.rule === 'layer_scheme');
+    expect(issues).toHaveLength(6);
+    expect(issues[0]).toMatchObject({ level: 'error', message: 'Členění vrstev „ “: Členění nemá název.' });
+    expect(validateModel(model).filter((i) => i.rule === 'layer_scheme')).toEqual([]);
+  });
+
+  it('a custom scheme decides the schemas and survives a save and load', async () => {
+    const { schemaOf } = await import('./layers.ts');
+    const custom = { id: 'two', name: 'RAW / DWH', layers: [{ code: 'RAW', name: 'Raw', includes: ['STG'] }, { code: 'DWH', name: 'Sklad', includes: ['REF', 'CORE', 'HIST', 'MART'] }] };
+    const ctx = createContext(model);
+    const tables = [createTable('Customer', 'stage', ctx), createTable('Customer', 'dimension', ctx)];
+    const m = { ...model, tables, manifest: { ...model.manifest, layerScheme: 'two' }, standards: { ...model.standards, layerSchemes: [...model.standards.layerSchemes, custom] } };
+    expect(tables.map((t) => schemaOf(t, m))).toEqual(['RAW', 'DWH']);
+    const storage = new MemoryStorage();
+    await saveModel(storage, m, {});
+    const { model: loaded } = await loadModel(storage);
+    expect(loaded.manifest.layerScheme).toBe('two');
+    expect(loaded.standards.layerSchemes.at(-1)).toEqual(custom);
+    expect(loaded.tables.map((t) => schemaOf(t, loaded))).toEqual(['DWH', 'RAW']);
+  });
+});

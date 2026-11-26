@@ -100,3 +100,54 @@ export function groupByLayer<T>(items: T[], tableOf: (item: T) => Table | undefi
   const rank = (code: string) => (order.indexOf(code) === -1 ? order.length : order.indexOf(code));
   return [...groups.values()].sort((a, b) => rank(a.layer.code) - rank(b.layer.code));
 }
+
+/** Layers of the table types (STG, REF, CORE…) in the order of the types; a scheme has to place each of them. */
+export function baseLayers(standards: Model['standards']): string[] {
+  return [...new Set(standards.tableTypes.map((t) => t.layer).filter(Boolean))];
+}
+
+/** Moves a table-type layer into the scheme layer at `index` (a type layer belongs to exactly one schema). */
+export function assignBaseLayer(scheme: LayerScheme, base: string, index: number): LayerScheme {
+  return {
+    ...scheme,
+    layers: scheme.layers.map((l, i) => {
+      const rest = (l.includes ?? []).filter((b) => b !== base);
+      return { ...l, includes: i === index ? [...rest, base] : rest };
+    }),
+  };
+}
+
+/** Id for a new scheme made from its name: lower-case ASCII, unique among `taken`. */
+export function schemeIdFor(name: string, taken: string[]): string {
+  const base =
+    name
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '') || 'scheme';
+  let id = base;
+  for (let n = 2; taken.includes(id); n++) id = `${base}_${n}`;
+  return id;
+}
+
+/** What stops a scheme from being used (Czech, for the editor and the model checks); empty = the scheme is fine. */
+export function schemeProblems(scheme: LayerScheme, standards: Model['standards']): string[] {
+  const problems: string[] = [];
+  if (!scheme.name.trim()) problems.push('Členění nemá název.');
+  if (scheme.layers.length === 0) problems.push('Členění nemá žádnou vrstvu.');
+  const seen = new Set<string>();
+  for (const l of scheme.layers) {
+    const code = l.code.trim();
+    if (!code) problems.push('Vrstva nemá kód (název schématu).');
+    else if (!/^[A-Za-z_][A-Za-z0-9_$]*$/.test(code)) problems.push(`Kód vrstvy „${code}“ není platný název schématu (písmena, číslice a podtržítko, nezačíná číslicí).`);
+    if (code && seen.has(code.toUpperCase())) problems.push(`Kód vrstvy ${code} je použit vícekrát.`);
+    seen.add(code.toUpperCase());
+  }
+  const placed = scheme.layers.flatMap((l) => l.includes ?? []);
+  const missing = baseLayers(standards).filter((b) => !placed.includes(b));
+  if (missing.length) problems.push(`Vrstvy typů tabulek bez schématu: ${missing.join(', ')}.`);
+  const twice = [...new Set(placed.filter((b, i) => placed.indexOf(b) !== i))];
+  if (twice.length) problems.push(`Vrstvy typů tabulek ve více schématech: ${twice.join(', ')}.`);
+  return [...new Set(problems)];
+}
