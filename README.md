@@ -3,7 +3,7 @@
 Webový modelovací nástroj pro datové sklady (podobný PowerDesigneru). Model se ukládá jako YAML soubory
 v git repozitáři, takže každá větev může mít vlastní verzi modelu a změny se slučují přes pull requesty.
 
-## Funkce (verze 0.2)
+## Funkce (verze 0.3)
 
 - **Diagram datového modelu**: tabulky barevně podle typu, sloupce s PK/FK/BK, vazby s kardinalitou
   (crow's foot) a historizace. Diagram pro celý model i pro každou oblast, přetahování, zoom, automatické
@@ -17,11 +17,15 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
   Sloupce se při změně doménové tabulky synchronizují automaticky.
 - **Oblasti**: tabulka může patřit do více oblastí.
 - **Vazby** mezi tabulkami. Sloupce cizího klíče se doplní automaticky.
-- **Kontrola modelu**: duplicitní kódy, slova mimo glosář, neplatné vazby, příliš dlouhé kódy.
+- **Mappingy**: pro cílovou tabulku se zadá vzor plnění (full load, incremental, merge/SCD1, SCD2), zdroje,
+  Source SQL a výraz pro každý cílový sloupec. Editor SQL zvýrazňuje syntaxi a napovídá tabulky a sloupce
+  modelu. SQL dialekt (Oracle, MS SQL, Databricks, Snowflake, PostgreSQL, DuckDB) se nastavuje pro celý
+  model a mapping si ho může přepsat. Ručně psané SQL se mezi dialekty nepřekládá.
+- **Kontrola modelu**: duplicitní kódy, slova mimo glosář, neplatné vazby, příliš dlouhé kódy, mappingy
+  na neexistující tabulky a sloupce.
 - **Upozornění na novou verzi** aplikace a okno „Co je nového“ po aktualizaci.
 
-Připravujeme: mapování plnění podle vzorů se Source SQL a volbou SQL dialektu
-(Oracle, MS SQL, Databricks, Snowflake, PostgreSQL), generování DDL a testování SQL v prohlížeči (DuckDB).
+Připravujeme: generování DDL a plnicího SQL podle vzoru plnění a testování SQL v prohlížeči (DuckDB).
 
 ## Spuštění
 
@@ -53,6 +57,7 @@ glossary/glossary.yaml         glosář: anglický pojem → zkratka
 areas/<id>.yaml                jeden soubor na oblast
 tables/<KÓD>.yaml              jeden soubor na tabulku (sloupce a vazby)
 diagrams/<id>.yaml             rozmístění tabulek v diagramu (all = celý model, jinak ID oblasti)
+mappings/<id>.yaml             mapping: cílová tabulka, vzor plnění, zdroje, výrazy sloupců, Source SQL
 ```
 
 Každý objekt má vlastní soubor, aby byly diffy a merge v gitu malé a čitelné. Ukázkový model je ve složce
@@ -76,7 +81,7 @@ npm run example-model  # znovu vygeneruje example-model/
 Struktura kódu:
 
 - `src/core/`: logika nezávislá na UI (typy, generování kódů z glosáře, typy tabulek, historizace,
-  YAML čtení a zápis, validace, kontrola verzí).
+  mappingy, YAML čtení a zápis, validace, kontrola verzí).
 - `src/defaults/`: výchozí standardy a glosář pro nový model.
 - `src/storage/`: přístup k lokální složce (File System Access API) a demo úložiště v paměti.
 - `src/ui/`: React komponenty.

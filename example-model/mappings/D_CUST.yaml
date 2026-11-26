@@ -1,0 +1,33 @@
+id: D_CUST
+target: D_CUST
+pattern: scd2
+description: Dimenze zákazníka pro reporting s názvy země a segmentu.
+sources:
+  - table: CUST
+    alias: C
+  - table: REF_CNTRY
+    alias: CN
+  - table: REF_CUST_SGMT
+    alias: SG
+columns:
+  - target: CUST_NUM
+    expression: SRC.CUST_NUM
+  - target: FULL_NM
+    expression: SRC.FRST_NM || ' ' || SRC.LAST_NM
+  - target: CNTRY_NM
+    expression: SRC.CNTRY_NM
+  - target: CUST_SGMT_NM
+    expression: SRC.CUST_SGMT_NM
+source_sql: |
+  SELECT
+    C.CUST_NUM,
+    C.FRST_NM,
+    C.LAST_NM,
+    CN.CNTRY_NM,
+    SG.CUST_SGMT_NM
+  FROM CORE.CUST C
+  LEFT JOIN REF.REF_CNTRY CN
+    ON CN.CNTRY_KEY = C.CNTRY_KEY
+  LEFT JOIN REF.REF_CUST_SGMT SG
+    ON SG.CUST_SGMT_KEY = C.CUST_SGMT_KEY
+  WHERE C.DEL_FLG = FALSE

@@ -4,7 +4,7 @@
  */
 
 /** Current version of the on-disk model format. Bump when the YAML layout changes and add a migration. */
-export const MODEL_FORMAT_VERSION = 1;
+export const MODEL_FORMAT_VERSION = 2;
 
 export type SqlDialect = 'oracle' | 'mssql' | 'databricks' | 'snowflake' | 'postgres' | 'duckdb';
 
@@ -153,6 +153,49 @@ export interface Diagram {
   nodes: DiagramNode[];
 }
 
+/** How a mapping loads its target table. */
+export type LoadPattern = 'full' | 'incremental' | 'merge' | 'scd2';
+
+export const LOAD_PATTERNS: { id: LoadPattern; label: string; description: string }[] = [
+  { id: 'full', label: 'Full load', description: 'Cílová tabulka se vyprázdní a naplní znovu celým výsledkem Source SQL.' },
+  { id: 'incremental', label: 'Incremental (append)', description: 'Výsledek Source SQL se jen přidá; existující řádky se nemění.' },
+  { id: 'merge', label: 'Merge / SCD1', description: 'Podle business klíče se nové řádky vloží a změněné přepíšou (bez historie).' },
+  { id: 'scd2', label: 'SCD2', description: 'Změna uzavře platnost aktuální verze a vloží novou verzi (historie od–do).' },
+];
+
+export interface MappingSource {
+  /** Code of a table in the model, or any name of an external source table. */
+  table: string;
+  /** Alias used for the table in the Source SQL. */
+  alias?: string;
+}
+
+export interface MappingColumn {
+  /** Code of the target column. */
+  target: string;
+  /** SQL expression over the Source SQL result (alias SRC), e.g. `SRC.CUST_NUM`. */
+  expression: string;
+}
+
+/** `mappings/<id>.yaml`: how one target table is loaded. */
+export interface Mapping {
+  /** Runtime-only identity used by the editor; never written to YAML. */
+  uid?: string;
+  /** File name of the mapping; by default the code of the target table. */
+  id: string;
+  /** Code of the target table. */
+  target: string;
+  pattern: LoadPattern;
+  /** Overrides the model's SQL dialect for this mapping. */
+  dialect?: SqlDialect;
+  description?: string;
+  sources: MappingSource[];
+  /** Only columns with an expression are stored. */
+  columns: MappingColumn[];
+  /** Hand-written query producing the source rows; never translated between dialects. */
+  sourceSql: string;
+}
+
 export interface Model {
   manifest: ModelManifest;
   standards: Standards;
@@ -160,6 +203,7 @@ export interface Model {
   areas: Area[];
   tables: Table[];
   diagrams: Diagram[];
+  mappings: Mapping[];
 }
 
 export interface Warning {

@@ -1,0 +1,42 @@
+id: CUST_H
+target: CUST_H
+pattern: scd2
+description: "Historie zákazníka: každá změna sledovaných atributů založí novou verzi."
+sources:
+  - table: CUST
+    alias: C
+columns:
+  - target: CUST_KEY
+    expression: SRC.CUST_KEY
+  - target: CUST_NUM
+    expression: SRC.CUST_NUM
+  - target: FRST_NM
+    expression: SRC.FRST_NM
+  - target: LAST_NM
+    expression: SRC.LAST_NM
+  - target: BIRTH_DT
+    expression: SRC.BIRTH_DT
+  - target: EMAIL
+    expression: SRC.EMAIL
+  - target: PIN
+    expression: SRC.PIN
+  - target: CNTRY_KEY
+    expression: SRC.CNTRY_KEY
+  - target: CUST_SGMT_KEY
+    expression: SRC.CUST_SGMT_KEY
+  - target: SRC_SYS_CD
+    expression: SRC.SRC_SYS_CD
+source_sql: |
+  SELECT
+    C.CUST_KEY,
+    C.CUST_NUM,
+    C.FRST_NM,
+    C.LAST_NM,
+    C.BIRTH_DT,
+    C.EMAIL,
+    C.PIN,
+    C.CNTRY_KEY,
+    C.CUST_SGMT_KEY,
+    C.SRC_SYS_CD
+  FROM CORE.CUST C
+  WHERE C.DEL_FLG = FALSE

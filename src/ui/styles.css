@@ -603,3 +603,73 @@ td.actions button {
   border-radius: 3px;
   display: inline-block;
 }
+
+/* Mappings */
+.pad {
+  padding: 0 12px;
+}
+.sql-editor {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.sql-editor .cm-editor {
+  min-height: 180px;
+  max-height: 60vh;
+  font-size: 13px;
+}
+.sql-editor .cm-editor.cm-focused {
+  outline: 2px solid var(--accent-soft);
+}
+.sql-editor .cm-scroller {
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  min-height: 180px;
+}
+.sql-editor .cm-gutters {
+  background: #f9fafb;
+  color: var(--muted);
+  border-right: 1px solid var(--border);
+}
+.sql-preview {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  overflow: auto;
+}
+input.expr {
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+tr.orphan td {
+  background: var(--err-soft);
+}
+.source-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.chip-x {
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  color: var(--muted);
+}
+.add-row input.alias {
+  flex: 0 0 90px;
+  min-width: 0;
+}
+button.link.plain {
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+.row.spread h3 {
+  margin-bottom: 8px;
+}

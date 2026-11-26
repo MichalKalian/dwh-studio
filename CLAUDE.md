@@ -25,10 +25,13 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   spojeno `_`). Výchozí glosář pro bankovnictví, pojišťovnictví a energetiku je v `src/defaults/glossary.yaml`
   (446 pojmů, unikátní EN i zkratky, hlídá test).
 - **Oblasti:** tabulka může patřit do více oblastí. Diagram existuje pro celý model i pro každou oblast.
-- **Mappingy (zatím neimplementováno):** mapping má Source SQL a vzor plnění (full load, incremental, merge/SCD1,
-  SCD2). SQL dialekt (oracle, mssql, databricks, snowflake, postgres, duckdb) se nastavuje globálně v
-  `dwh-model.yaml` (`sql_dialect`) a mapping ho může přepsat. Ručně psané Source SQL se mezi dialekty
-  nepřekládá. Generované SQL/DDL vzniká z logických typů a šablon pro každý dialekt.
+- **Mappingy:** mapping (`mappings/<id>.yaml`, ID je standardně kód cílové tabulky) má cílovou tabulku, vzor
+  plnění (full load, incremental, merge/SCD1, SCD2), zdroje, Source SQL a výraz pro každý cílový sloupec.
+  Výrazy se na výsledek Source SQL odkazují aliasem `SRC` (`composeSelect`), standardní sloupce doplní vzor
+  plnění až při generování SQL. SQL dialekt (oracle, mssql, databricks, snowflake, postgres, duckdb) se
+  nastavuje globálně v `dwh-model.yaml` (`sql_dialect`) a mapping ho může přepsat. Ručně psané Source SQL se
+  mezi dialekty nepřekládá. Generované SQL/DDL vznikne z logických typů a šablon pro každý dialekt.
+  Přejmenování tabulky nebo sloupce se do mappingů propisuje (`followTableChanges`), text Source SQL se nemění.
 - **Testování SQL zdarma:** DuckDB-WASM přímo v prohlížeči. Později volitelně Databricks Free Edition nebo
   PostgreSQL (z prohlížeče je to omezené kvůli CORS).
 - **Git:** commituj a pushuj **rovnou do `main`, bez PR a bez feature větví** (výslovné přání uživatele).
@@ -43,24 +46,26 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   codegen.ts             GlossaryIndex – generování kódů z glosáře
   tables.ts              tvorba tabulek, povinné sloupce, historizace, přejmenování referencí
   diagram.ts             rozložení diagramu, rozměry boxů
+  mappings.ts            mappingy: tvorba, výrazy sloupců, zdroje ze SQL, náhled dotazu, přejmenování
   yamlio.ts              model ⇄ YAML (jeden soubor na objekt, snake_case klíče), migrace formátu
   validate.ts            kontrola modelu
   version.ts             porovnání verzí, kontrola GitHub Releases
   example.ts, newModel.ts  ukázkový a nový model
 src/defaults/            výchozí table-types.yaml a glossary.yaml
 src/storage/             FolderStorage (File System Access API), MemoryStorage (demo)
-src/ui/                  React komponenty; stav v useModelStore.ts (tabulky identifikuje runtime `uid`)
+src/ui/                  React komponenty; stav v useModelStore.ts (tabulky a mappingy identifikuje runtime `uid`)
+  SqlEditor.tsx          editor SQL (CodeMirror 6, jediná externí UI knihovna)
 example-model/           ukázkový model (generuje `npm run example-model`)
 scripts/                 create-example-model.ts, copy-build.ts (spouští Node 24 přímo z .ts)
 ```
 Formát modelu: `dwh-model.yaml`, `standards/table-types.yaml`, `glossary/glossary.yaml`, `areas/<id>.yaml`,
-`tables/<KÓD>.yaml` a `diagrams/<id>.yaml`. YAML klíče jsou snake_case a převádějí se automaticky
+`tables/<KÓD>.yaml`, `diagrams/<id>.yaml` a `mappings/<id>.yaml`. YAML klíče jsou snake_case a převádějí se automaticky
 (`toYaml`/`fromYaml`). **Pozor:** kódy (např. `CUST_H`) nikdy nepoužívej jako klíče YAML map, převod je
 rozbije. Používej seznamy objektů. Při změně formátu zvyš `MODEL_FORMAT_VERSION` a přidej migraci do
 `migrateManifest`.
 
-Bez externích UI knihoven: diagram je vlastní SVG, styly jsou v `src/ui/styles.css`. Udržuj soubor malý
-(dnes ~400 kB).
+Bez externích UI knihoven kromě CodeMirroru 6 pro editor SQL (`src/ui/SqlEditor.tsx`): diagram je vlastní SVG,
+styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~830 kB, z toho CodeMirror asi 400 kB).
 
 ## Příkazy
 ```bash
@@ -75,10 +80,9 @@ Před commitem: `npm test` a `npm run build` musí projít.
 ## Roadmapa
 1. ✅ 0.1 – kostra, standardy, glosář, editor tabulek, oblasti, vazby, validace, kontrola verzí
 2. ✅ 0.2 – diagram datového modelu (barvy podle typu, PK/FK/BK, crow's foot, oblasti, export SVG)
-3. Mappingy: `mappings/<CÍL>.yaml` (cílová tabulka, vzor plnění, zdroje, Source SQL, výraz pro každý cílový
-   sloupec, `dialect` volitelně). Editor se zvýrazněním SQL (CodeMirror) a výběrem dialektu.
+3. ✅ 0.3 – mappingy (vzor plnění, zdroje, Source SQL, výrazy sloupců, dialekt), editor SQL v CodeMirroru
 4. Generování DDL a plnicího SQL (MERGE, SCD2) pro každý dialekt z logických typů.
 5. DuckDB-WASM: spuštění DDL a mappingů nad testovacími daty v prohlížeči.
-6. Distribuce: první GitHub Release (tag `v0.2.0`), aby fungovalo upozornění na novou verzi.
+6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: import glosáře z CSV/Excelu, editace standardů v UI, napojení na vzdálené repo přes API.

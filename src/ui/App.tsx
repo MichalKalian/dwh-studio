@@ -3,17 +3,19 @@ import { MemoryStorage } from '../storage/memoryStorage.ts';
 import { AreasView } from './AreasView.tsx';
 import { DiagramView } from './DiagramView.tsx';
 import { GlossaryView } from './GlossaryView.tsx';
+import { MappingsView } from './MappingsView.tsx';
 import { SettingsView, StandardsView } from './StandardsView.tsx';
 import { TablesView } from './TablesView.tsx';
 import { UpdateBanner } from './UpdateBanner.tsx';
 import { useModelStore } from './useModelStore.ts';
 import { Welcome } from './Welcome.tsx';
 
-type View = 'diagram' | 'tables' | 'areas' | 'glossary' | 'standards' | 'settings';
+type View = 'diagram' | 'tables' | 'mappings' | 'areas' | 'glossary' | 'standards' | 'settings';
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'diagram', label: 'Diagram' },
   { id: 'tables', label: 'Tabulky' },
+  { id: 'mappings', label: 'Mappingy' },
   { id: 'areas', label: 'Oblasti' },
   { id: 'glossary', label: 'Glosář' },
   { id: 'standards', label: 'Standardy' },
@@ -25,6 +27,7 @@ export function App() {
   const { session, model, dirtyFiles, issues, busy } = store;
   const [view, setView] = useState<View>('diagram');
   const [selected, setSelected] = useState<string>();
+  const [selectedMapping, setSelectedMapping] = useState<string>();
   const [error, setError] = useState<string>();
   const isDemo = session?.storage instanceof MemoryStorage;
   const dirty = dirtyFiles.length > 0 && !isDemo;
@@ -78,7 +81,7 @@ export function App() {
               ))}
             </nav>
             <div className="spacer" />
-            <span className="small" title={issues.map((i) => `${i.table ?? ''} ${i.message}`).join('\n')}>
+            <span className="small" title={issues.map((i) => `${i.table ?? (i.mapping ? `Mapping ${i.mapping}:` : '')} ${i.message}`).join('\n')}>
               {errors > 0 && <span className="badge err">{errors} chyb</span>}
               {warnings > 0 && <span className="badge warn">{warnings} varování</span>}
             </span>
@@ -104,6 +107,7 @@ export function App() {
                 if (!dirty || confirm('Model má neuložené změny. Opravdu zavřít?')) {
                   store.close();
                   setSelected(undefined);
+                  setSelectedMapping(undefined);
                 }
               }}
             >
@@ -121,7 +125,32 @@ export function App() {
                 }}
               />
             )}
-            {view === 'tables' && <TablesView model={model} store={store} issues={issues} selected={selected} onSelect={setSelected} />}
+            {view === 'tables' && (
+              <TablesView
+                model={model}
+                store={store}
+                issues={issues}
+                selected={selected}
+                onSelect={setSelected}
+                onOpenMapping={(uid) => {
+                  setSelectedMapping(uid);
+                  setView('mappings');
+                }}
+              />
+            )}
+            {view === 'mappings' && (
+              <MappingsView
+                model={model}
+                store={store}
+                issues={issues}
+                selected={selectedMapping}
+                onSelect={setSelectedMapping}
+                onOpenTable={(uid) => {
+                  setSelected(uid);
+                  setView('tables');
+                }}
+              />
+            )}
             {view === 'areas' && (
               <AreasView
                 model={model}

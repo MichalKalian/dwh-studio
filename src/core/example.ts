@@ -1,6 +1,7 @@
+import { SOURCE_ALIAS, createMapping, detectSources } from './mappings.ts';
 import { createNewModel, type DefaultTexts } from './newModel.ts';
 import { createContext, createTable, generateHistorized, newUserColumn } from './tables.ts';
-import type { Column, Model, Table } from './types.ts';
+import type { Mapping, Model, Column, Table } from './types.ts';
 
 /** A small banking example used by the demo mode and by `npm run example-model`. */
 export function createExampleModel(defaults: DefaultTexts): Model {
@@ -123,5 +124,72 @@ export function createExampleModel(defaults: DefaultTexts): Model {
     customerDim,
     balanceFact,
   ].sort((a, b) => a.code.localeCompare(b.code));
+
+  // Mappings: staging → core → history and data mart. Sources are read from the SQL itself.
+  const mapping = (target: Table, description: string, sourceSql: string, expressions: Record<string, string> = {}): Mapping => {
+    const m = createMapping(target, model);
+    const columns = target.columns
+      .filter((c) => c.origin !== 'standard' || c.code in expressions)
+      .filter((c) => expressions[c.code] !== '')
+      .map((c) => ({ target: c.code, expression: expressions[c.code] ?? `${SOURCE_ALIAS}.${c.code}` }));
+    const full = { ...m, description, sourceSql, columns };
+    return { ...full, sources: detectSources(sourceSql, model, target.code) };
+  };
+  model.mappings = [
+    mapping(
+      customer,
+      'Zákazníci ze stagingu CRM, dohledání klíče země.',
+      `SELECT
+  S.CUST_NUM,
+  TRIM(S.FRST_NM) AS FRST_NM,
+  TRIM(S.LAST_NM) AS LAST_NM,
+  TRY_TO_DATE(S.BIRTH_DT, 'YYYY-MM-DD') AS BIRTH_DT,
+  LOWER(S.EMAIL) AS EMAIL,
+  C.CNTRY_KEY,
+  S.SRC_SYS_CD
+FROM STG.STG_CUST S
+LEFT JOIN REF.REF_CNTRY C
+  ON C.CNTRY_CD = S.CNTRY_CD
+`,
+      { PIN: '', CUST_SGMT_KEY: '', SRC_SYS_CD: `${SOURCE_ALIAS}.SRC_SYS_CD` },
+    ),
+    mapping(
+      custHist.historized,
+      'Historie zákazníka: každá změna sledovaných atributů založí novou verzi.',
+      `SELECT
+  C.CUST_KEY,
+  C.CUST_NUM,
+  C.FRST_NM,
+  C.LAST_NM,
+  C.BIRTH_DT,
+  C.EMAIL,
+  C.PIN,
+  C.CNTRY_KEY,
+  C.CUST_SGMT_KEY,
+  C.SRC_SYS_CD
+FROM CORE.CUST C
+WHERE C.DEL_FLG = FALSE
+`,
+      { CUST_KEY: `${SOURCE_ALIAS}.CUST_KEY`, SRC_SYS_CD: `${SOURCE_ALIAS}.SRC_SYS_CD` },
+    ),
+    mapping(
+      customerDim,
+      'Dimenze zákazníka pro reporting s názvy země a segmentu.',
+      `SELECT
+  C.CUST_NUM,
+  C.FRST_NM,
+  C.LAST_NM,
+  CN.CNTRY_NM,
+  SG.CUST_SGMT_NM
+FROM CORE.CUST C
+LEFT JOIN REF.REF_CNTRY CN
+  ON CN.CNTRY_KEY = C.CNTRY_KEY
+LEFT JOIN REF.REF_CUST_SGMT SG
+  ON SG.CUST_SGMT_KEY = C.CUST_SGMT_KEY
+WHERE C.DEL_FLG = FALSE
+`,
+      { FULL_NM: `${SOURCE_ALIAS}.FRST_NM || ' ' || ${SOURCE_ALIAS}.LAST_NM` },
+    ),
+  ];
   return model;
 }

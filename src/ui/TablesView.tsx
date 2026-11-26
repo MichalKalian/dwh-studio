@@ -12,9 +12,11 @@ interface Props {
   /** uid of the selected table. */
   selected?: string;
   onSelect: (uid?: string) => void;
+  /** Opens a mapping (by uid) in the mappings view. */
+  onOpenMapping: (uid?: string) => void;
 }
 
-export function TablesView({ model, store, issues, selected, onSelect }: Props) {
+export function TablesView({ model, store, issues, selected, onSelect, onOpenMapping }: Props) {
   const [query, setQuery] = useState('');
   const [area, setArea] = useState('');
   const [creating, setCreating] = useState(false);
@@ -96,6 +98,7 @@ export function TablesView({ model, store, issues, selected, onSelect }: Props) 
             store={store}
             issues={issues.filter((i) => i.table === table.code)}
             onSelect={selectCode}
+            onOpenMapping={onOpenMapping}
           />
         ) : (
           <div className="empty">

@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { GlossaryIndex, splitWords } from './codegen.ts';
+import {
+  columnRenames,
+  composeSelect,
+  createMapping,
+  detectSources,
+  followTableChanges,
+  prefillExpressions,
+  setExpression,
+  sourceSqlSkeleton,
+} from './mappings.ts';
+import { createExampleModel } from './example.ts';
+import type { Mapping } from './types.ts';
 import { createContext, createTable, generateHistorized, newUserColumn, regenerateColumnCodes, updateTableHeader } from './tables.ts';
 import { defaultModel } from './testing.ts';
 import { validateModel } from './validate.ts';
@@ -176,24 +188,46 @@ describe('yaml round trip', () => {
     const ctx = createContext(model);
     const cust = createTable('Customer', 'domain', ctx, ['general']);
     const { source, historized } = generateHistorized(cust, ctx);
-    const m = { ...model, tables: [source, historized] };
+    const sql = "SELECT\n  S.CUST_NUM, -- business key\n  'a: b' AS X\nFROM STG.STG_CUST S\n";
+    const mapping: Mapping = {
+      ...createMapping(source, model),
+      dialect: 'oracle',
+      sources: [{ table: 'STG_CUST', alias: 'S' }],
+      columns: [{ target: 'CUST_KEY', expression: 'SRC.CUST_NUM' }, { target: 'EMPTY', expression: ' ' }],
+      sourceSql: sql,
+    };
+    const m = { ...model, tables: [source, historized], mappings: [mapping] };
     const storage = new MemoryStorage();
     const snapshot = await saveModel(storage, m, {}, '0.1.0');
     expect([...storage.files.keys()].sort()).toEqual([
       'areas/general.yaml',
       'dwh-model.yaml',
       'glossary/glossary.yaml',
+      'mappings/CUST.yaml',
       'standards/table-types.yaml',
       'tables/CUST.yaml',
       'tables/CUST_H.yaml',
     ]);
-    expect(storage.files.get('dwh-model.yaml')).toContain('format_version: 1');
+    expect(storage.files.get('dwh-model.yaml')).toContain('format_version: 2');
     expect(storage.files.get('tables/CUST.yaml')).toContain('historized_table: CUST_H');
 
     const loaded = await loadModel(storage);
     const strip = (ts: typeof m.tables) => ts.map(({ uid: _uid, ...rest }) => rest);
     expect(strip(loaded.model.tables)).toEqual(strip(m.tables));
     expect(loaded.model.standards).toEqual(m.standards);
+    const { uid: _uid, ...loadedMapping } = loaded.model.mappings[0];
+    expect(loadedMapping).toEqual({
+      id: 'CUST',
+      target: 'CUST',
+      pattern: 'merge',
+      dialect: 'oracle',
+      description: undefined,
+      sources: [{ table: 'STG_CUST', alias: 'S' }],
+      columns: [{ target: 'CUST_KEY', expression: 'SRC.CUST_NUM' }],
+      sourceSql: sql,
+    });
+    // SQL is stored as a readable block, not as one escaped line.
+    expect(storage.files.get('mappings/CUST.yaml')).toContain('source_sql: |\n  SELECT\n');
     expect(loaded.model.glossary.terms.length).toBe(m.glossary.terms.length);
 
     // Deleting a table removes its file; unchanged files are not rewritten.
@@ -288,5 +322,89 @@ describe('diagram', () => {
     const model = { ...defaultModel(), diagrams: [{ id: 'all', nodes: [{ table: 'CUST_H', x: 10, y: 20 }] }] };
     const files = serializeModel(model);
     expect(files['diagrams/all.yaml']).toContain('table: CUST_H');
+  });
+});
+
+describe('mappings', () => {
+  const model = defaultModel();
+  const ctx = createContext(model);
+  const stage = { ...createTable('Customer', 'stage', ctx), columns: [newUserColumn('Customer Number', ctx), ...createTable('Customer', 'stage', ctx).columns] };
+  const cust = createTable('Customer', 'domain', ctx);
+  const target = { ...cust, columns: [cust.columns[0], { ...newUserColumn('Customer Number', ctx), nullable: false }, newUserColumn('Email', ctx), ...cust.columns.slice(1)] };
+  const withTables = { ...model, tables: [stage, target] };
+
+  it('creates a mapping with a pattern by table type and a unique id', () => {
+    const m = createMapping(target, withTables);
+    expect(m).toMatchObject({ id: 'CUST', target: 'CUST', pattern: 'merge' });
+    expect(createMapping(stage, withTables).pattern).toBe('full');
+    expect(createMapping(target, { ...withTables, mappings: [m] }).id).toBe('CUST_2');
+  });
+
+  it('prefills business columns and composes the select in target column order', () => {
+    let m = createMapping(target, withTables);
+    m = setExpression(m, 'EMAIL', 'LOWER(SRC.EMAIL)');
+    m = prefillExpressions(m, target);
+    expect(m.columns).toEqual([
+      { target: 'EMAIL', expression: 'LOWER(SRC.EMAIL)' },
+      { target: 'CUST_NUM', expression: 'SRC.CUST_NUM' },
+    ]);
+    expect(composeSelect(m, target)).toBe('');
+    m = { ...m, sourceSql: 'SELECT *\nFROM STG.STG_CUST;\n' };
+    expect(composeSelect(m, target)).toBe('SELECT\n  SRC.CUST_NUM AS CUST_NUM,\n  LOWER(SRC.EMAIL) AS EMAIL\nFROM (\n  SELECT *\n  FROM STG.STG_CUST\n) SRC');
+    expect(setExpression(m, 'EMAIL', ' ').columns).toEqual([{ target: 'CUST_NUM', expression: 'SRC.CUST_NUM' }]);
+  });
+
+  it('detects sources in SQL and generates a skeleton from them', () => {
+    const sql = "SELECT 1 FROM stg.STG_CUST s -- from CUST\nJOIN CUST AS C ON 1 = 1 LEFT JOIN EXT.OTHER o ON 1 = 1 WHERE x = 'from CUST'";
+    expect(detectSources(sql, withTables)).toEqual([{ table: 'STG_CUST', alias: 's' }, { table: 'CUST', alias: 'C' }]);
+    expect(detectSources(sql, withTables, 'CUST')).toEqual([{ table: 'STG_CUST', alias: 's' }]);
+    expect(detectSources('SELECT * FROM CUST WHERE 1 = 1', withTables)).toEqual([{ table: 'CUST' }]);
+    const m = { ...createMapping(target, withTables), sources: [{ table: 'STG_CUST', alias: 'S' }, { table: 'EXT_TAB' }] };
+    const skeleton = sourceSqlSkeleton(m, withTables);
+    expect(skeleton).toContain('SELECT\n  S.CUST_NUM,\n  S.LOAD_TS');
+    expect(skeleton).toContain('FROM STG.STG_CUST S\nLEFT JOIN EXT_TAB S2');
+  });
+
+  it('follows renamed tables and columns, but not reordering', () => {
+    const m: Mapping = {
+      ...createMapping(target, withTables),
+      sources: [{ table: 'STG_CUST' }],
+      columns: [{ target: 'CUST_NUM', expression: 'SRC.A' }, { target: 'EMAIL', expression: 'SRC.B' }, { target: 'CUST_KEY', expression: 'SRC.K' }],
+    };
+    const renamedCols = target.columns.map((c) => (c.code === 'CUST_KEY' ? { ...c, code: 'CLNT_KEY' } : c.code === 'EMAIL' ? { ...c, code: 'EMAIL_ADDR' } : c));
+    const after = [{ ...stage, code: 'STG_CLNT' }, { ...target, code: 'CLNT', columns: renamedCols }];
+    const [followed] = followTableChanges([m], withTables.tables, after);
+    expect(followed).toMatchObject({ id: 'CLNT', target: 'CLNT', sources: [{ table: 'STG_CLNT' }] });
+    expect(followed.columns.map((c) => c.target)).toEqual(['CUST_NUM', 'EMAIL_ADDR', 'CLNT_KEY']);
+
+    const swapped = { ...target, columns: [target.columns[0], target.columns[2], target.columns[1], ...target.columns.slice(3)] };
+    expect(columnRenames(target, swapped).size).toBe(0);
+    expect(columnRenames(target, { ...target, columns: target.columns.slice(1) }).size).toBe(0);
+    // A custom id and an ambiguous (duplicate) table code are left alone.
+    expect(followTableChanges([{ ...m, id: 'X' }], withTables.tables, after)[0].id).toBe('X');
+    const dup = [...withTables.tables, { ...target, uid: 'other' }];
+    expect(followTableChanges([m], dup, [after[0], after[1], dup[2]])[0].target).toBe('CUST');
+  });
+
+  it('validates targets, columns and missing SQL', () => {
+    const m: Mapping = { ...createMapping(target, withTables), columns: [{ target: 'NOPE', expression: '1' }] };
+    const text = (mappings: Mapping[]) => validateModel({ ...withTables, mappings }).filter((i) => i.mapping).map((i) => `${i.level}: ${i.message}`).join('\n');
+    const issues = text([m, { ...m, uid: 'x', target: 'GONE' }]);
+    expect(issues).toContain('error: ID mappingu CUST je použito vícekrát.');
+    expect(issues).toContain('error: Sloupec NOPE v cílové tabulce CUST neexistuje.');
+    expect(issues).toContain('error: Cílová tabulka GONE neexistuje.');
+    expect(issues).toContain('warning: Chybí Source SQL.');
+    expect(issues).toContain('warning: Povinné sloupce bez výrazu: CUST_NUM.');
+    expect(text([{ ...prefillExpressions({ ...m, columns: [] }, target), sourceSql: 'SELECT 1' }])).toBe('');
+  });
+
+  it('ships an example model whose mappings are valid', () => {
+    const example = createExampleModel({ tableTypes: serializeModel(model)['standards/table-types.yaml'], glossary: serializeModel(model)['glossary/glossary.yaml'] });
+    expect(example.mappings.map((m) => `${m.id}:${m.pattern}:${m.sources.map((s) => s.table).join('+')}`)).toEqual([
+      'CUST:merge:STG_CUST+REF_CNTRY',
+      'CUST_H:scd2:CUST',
+      'D_CUST:scd2:CUST+REF_CNTRY+REF_CUST_SGMT',
+    ]);
+    expect(validateModel(example).filter((i) => i.mapping)).toEqual([]);
   });
 });

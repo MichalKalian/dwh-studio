@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { createContext as createModelContext, renameKeyReferences, generateHistorized, regenerateColumnCodes, renameTableReferences, tableCodeFor, findTableType, applyStandardColumns } from '../core/tables.ts';
-import type { Area, DiagramNode, GlossaryTerm, Model, ModelManifest, Table } from '../core/types.ts';
+import type { Area, DiagramNode, GlossaryTerm, Mapping, Model, ModelManifest, Table } from '../core/types.ts';
+import { followTableChanges } from '../core/mappings.ts';
 import { renameDiagramTable, setDiagramNodes } from '../core/diagram.ts';
 import { changedFiles, loadModel, saveModel, type FileMap, type ModelStorage } from '../core/yamlio.ts';
 import { validateModel } from '../core/validate.ts';
@@ -30,6 +31,10 @@ function syncHistorized(tables: Table[], source: Table, model: Model): Table[] {
 
 function sortTables(tables: Table[]): Table[] {
   return [...tables].sort((a, b) => a.code.localeCompare(b.code));
+}
+
+function sortMappings(mappings: Mapping[]): Mapping[] {
+  return [...mappings].sort((a, b) => a.id.localeCompare(b.id));
 }
 
 export function useModelStore() {
@@ -119,7 +124,9 @@ export function useModelStore() {
             const after = tables.find((t) => t.uid === before.uid);
             if (after && before.uid !== next.uid && after.code !== before.code) diagrams = renameDiagramTable(diagrams, before.code, after.code);
           }
-          return { ...m, tables: sortTables(tables), diagrams };
+          // Mappings follow renamed tables and columns (incl. the historized companion).
+          const mappings = sortMappings(followTableChanges(m.mappings, m.tables, tables));
+          return { ...m, tables: sortTables(tables), diagrams, mappings };
         });
       },
 
@@ -154,6 +161,19 @@ export function useModelStore() {
           const tables = m.tables.filter((t) => t.uid !== uid && t.uid !== existing?.uid);
           return { ...m, tables: sortTables([...tables, src, historized]) };
         });
+      },
+
+      addMapping(mapping: Mapping) {
+        mutate((m) => ({ ...m, mappings: sortMappings([...m.mappings, mapping]) }));
+      },
+
+      /** Replaces the mapping with the same uid. The list is not re-sorted so the id can be edited in place. */
+      updateMapping(next: Mapping) {
+        mutate((m) => ({ ...m, mappings: m.mappings.map((x) => (x.uid === next.uid ? next : x)) }));
+      },
+
+      deleteMapping(uid: string) {
+        mutate((m) => ({ ...m, mappings: m.mappings.filter((x) => x.uid !== uid) }));
       },
 
       saveArea(area: Area, oldId?: string) {
@@ -231,7 +251,8 @@ export function useModelStore() {
             if (after) codeMap.set(before.code, after.code);
           }
           const diagrams = m.diagrams.map((d) => ({ ...d, nodes: d.nodes.map((n) => ({ ...n, table: codeMap.get(n.table) ?? n.table })) }));
-          return { ...result, tables: sortTables(result.tables), diagrams };
+          const mappings = sortMappings(followTableChanges(m.mappings, m.tables, result.tables));
+          return { ...result, tables: sortTables(result.tables), diagrams, mappings };
         });
       },
     }),

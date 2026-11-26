@@ -1,7 +1,8 @@
 import { parse, stringify } from 'yaml';
 import { newUid } from './tables.ts';
 import { MODEL_FORMAT_VERSION } from './types.ts';
-import type { Area, Diagram, Glossary, Model, ModelManifest, Standards, Table } from './types.ts';
+import { normalizeMapping } from './mappings.ts';
+import type { Area, Diagram, Glossary, Mapping, Model, ModelManifest, Standards, Table } from './types.ts';
 
 /**
  * Model ⇄ YAML files. The model is stored as one file per object so that
@@ -13,6 +14,7 @@ import type { Area, Diagram, Glossary, Model, ModelManifest, Standards, Table } 
  *   areas/<id>.yaml                one file per area
  *   tables/<CODE>.yaml             one file per table (columns + relations)
  *   diagrams/<id>.yaml             positions of tables in a diagram (`all` or an area id)
+ *   mappings/<id>.yaml             how a target table is loaded (pattern, sources, Source SQL, column expressions)
  */
 
 export const MANIFEST_FILE = 'dwh-model.yaml';
@@ -21,6 +23,7 @@ export const GLOSSARY_FILE = 'glossary/glossary.yaml';
 export const AREAS_DIR = 'areas';
 export const TABLES_DIR = 'tables';
 export const DIAGRAMS_DIR = 'diagrams';
+export const MAPPINGS_DIR = 'mappings';
 
 /** Minimal file access the model needs; implemented for local folders and in-memory demo models. */
 export interface ModelStorage {
@@ -85,6 +88,20 @@ export function serializeModel(model: Model, appVersion?: string): FileMap {
   for (const d of model.diagrams) {
     if (d.nodes.length) files[`${DIAGRAMS_DIR}/${fileNameFor(d.id)}`] = toYaml(d);
   }
+  for (const mp of model.mappings) {
+    // Explicit key order: header first, the long SQL text last.
+    const persisted: Omit<Mapping, 'uid'> = {
+      id: mp.id,
+      target: mp.target,
+      pattern: mp.pattern,
+      dialect: mp.dialect,
+      description: mp.description,
+      sources: mp.sources,
+      columns: mp.columns.filter((c) => c.expression.trim()),
+      sourceSql: mp.sourceSql,
+    };
+    files[`${MAPPINGS_DIR}/${fileNameFor(mp.id)}`] = toYaml(persisted);
+  }
   return files;
 }
 
@@ -114,7 +131,8 @@ export function migrateManifest(raw: Partial<ModelManifest>): ModelManifest {
       `Model byl uložen novější verzí DWH Studio (formát ${version}, tato aplikace zná ${MODEL_FORMAT_VERSION}). Aktualizujte aplikaci.`,
     );
   }
-  // Future migrations go here: if (version < 2) { ... }
+  // v1 → v2: the mappings/ directory was added; nothing to convert.
+  // Future migrations go here: if (version < 3) { ... }
   return {
     name: raw.name ?? 'Model',
     description: raw.description,
@@ -172,7 +190,14 @@ export async function loadModel(storage: ModelStorage): Promise<{ model: Model; 
     }
   }
 
-  return { model: { manifest, standards, glossary, areas, tables, diagrams }, files };
+  const mappings: Mapping[] = [];
+  for (const f of await storage.list(MAPPINGS_DIR)) {
+    const text = await readInto(`${MAPPINGS_DIR}/${f}`);
+    if (text) mappings.push(normalizeMapping(fromYaml<Partial<Mapping>>(text), f.replace(/\.ya?ml$/, '')));
+  }
+  mappings.sort((a, b) => a.id.localeCompare(b.id));
+
+  return { model: { manifest, standards, glossary, areas, tables, diagrams, mappings }, files };
 }
 
 /**
@@ -190,7 +215,7 @@ export async function saveModel(
     if (previous[path] !== content) await storage.write(path, content);
   }
   for (const path of Object.keys(previous)) {
-    const managed = [AREAS_DIR, TABLES_DIR, DIAGRAMS_DIR].some((dir) => path.startsWith(`${dir}/`));
+    const managed = [AREAS_DIR, TABLES_DIR, DIAGRAMS_DIR, MAPPINGS_DIR].some((dir) => path.startsWith(`${dir}/`));
     if (!(path in next) && managed) {
       await storage.remove(path);
     }

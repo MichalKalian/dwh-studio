@@ -3,6 +3,16 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.3.0 – 2026-11-26
+
+- Mappingy: nová záložka, kde se pro cílovou tabulku popíše plnění. Vzor plnění (full load, incremental, merge/SCD1, SCD2), zdroje, Source SQL a výraz pro každý cílový sloupec.
+- Editor Source SQL se zvýrazněním syntaxe podle dialektu a napovídáním tabulek a sloupců modelu (Ctrl+mezerník).
+- SQL dialekt se bere z nastavení modelu a každý mapping si ho může přepsat.
+- Zdroje lze zjistit ze SQL, ze zdrojů vygenerovat kostru dotazu a sloupcům předvyplnit výrazy. Náhled výsledného dotazu.
+- Mappingy se ukládají do `mappings/<ID>.yaml` a při přejmenování tabulky nebo sloupce se upraví samy. Kontrola modelu hlídá neexistující cílové tabulky a sloupce.
+- Formát modelu má verzi 2. Starší verze aplikace model s mappingy neotevře, aktualizujte ji.
+- Ukázkový model obsahuje tři mappingy (zákazník, jeho historie a dimenze).
+
 ## 0.2.0 – 2026-11-26
 
 - Diagram datového modelu: tabulky barevně podle typu (číselník, doménová, historizovaná, dimenze, fakt…), sloupce s označením PK/FK/BK a vazby s kardinalitou.

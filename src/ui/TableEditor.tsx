@@ -6,6 +6,7 @@ import {
   newUserColumn,
   updateTableHeader,
 } from '../core/tables.ts';
+import { createMapping } from '../core/mappings.ts';
 import type { Cardinality, Column, Model, Relation, Table } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
 import type { ModelStore } from './useModelStore.ts';
@@ -18,11 +19,12 @@ interface Props {
   store: ModelStore;
   issues: Issue[];
   onSelect: (code?: string) => void;
+  onOpenMapping: (uid?: string) => void;
 }
 
 const ORIGIN_LABEL: Record<string, string> = { standard: 'standard', historized: 'z domény', user: '' };
 
-export function TableEditor({ table, model, store, issues, onSelect }: Props) {
+export function TableEditor({ table, model, store, issues, onSelect, onOpenMapping }: Props) {
   const ctx = useMemo(() => createModelContext(model), [model]);
   const type = findTableType(model.standards, table.type);
   const source = table.historizes ? model.tables.find((t) => t.code === table.historizes) : undefined;
@@ -275,6 +277,39 @@ export function TableEditor({ table, model, store, issues, onSelect }: Props) {
       </form>
 
       <Relations table={table} model={model} commit={commit} onSelect={onSelect} />
+
+      <h3>Mappingy</h3>
+      <div className="row">
+        {model.mappings
+          .filter((m) => m.target === table.code)
+          .map((m) => (
+            <button key={m.uid} className="link" title="Otevřít mapping, který tabulku plní" onClick={() => onOpenMapping(m.uid)}>
+              {m.id}
+            </button>
+          ))}
+        <button
+          onClick={() => {
+            const m = createMapping(table, model);
+            store.actions.addMapping(m);
+            onOpenMapping(m.uid);
+          }}
+        >
+          + Nový mapping
+        </button>
+        {model.mappings.some((m) => m.sources.some((s) => s.table === table.code)) && (
+          <span className="muted small">
+            Zdroj pro:{' '}
+            {model.mappings
+              .filter((m) => m.sources.some((s) => s.table === table.code))
+              .map((m) => (
+                <button key={m.uid} className="link" onClick={() => onOpenMapping(m.uid)}>
+                  {m.id}
+                </button>
+              ))
+              .flatMap((el, i) => (i ? [', ', el] : [el]))}
+          </span>
+        )}
+      </div>
 
       {issues.length > 0 && (
         <>

@@ -22,5 +22,6 @@ export function createNewModel(name: string, defaults: DefaultTexts, sqlDialect:
     areas: [{ id: 'general', name: 'Obecné', description: 'Výchozí oblast.', color: '#64748b' }],
     tables: [],
     diagrams: [],
+    mappings: [],
   };
 }

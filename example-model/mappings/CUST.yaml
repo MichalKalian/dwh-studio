@@ -1,0 +1,36 @@
+id: CUST
+target: CUST
+pattern: merge
+description: Zákazníci ze stagingu CRM, dohledání klíče země.
+sources:
+  - table: STG_CUST
+    alias: S
+  - table: REF_CNTRY
+    alias: C
+columns:
+  - target: CUST_NUM
+    expression: SRC.CUST_NUM
+  - target: FRST_NM
+    expression: SRC.FRST_NM
+  - target: LAST_NM
+    expression: SRC.LAST_NM
+  - target: BIRTH_DT
+    expression: SRC.BIRTH_DT
+  - target: EMAIL
+    expression: SRC.EMAIL
+  - target: CNTRY_KEY
+    expression: SRC.CNTRY_KEY
+  - target: SRC_SYS_CD
+    expression: SRC.SRC_SYS_CD
+source_sql: |
+  SELECT
+    S.CUST_NUM,
+    TRIM(S.FRST_NM) AS FRST_NM,
+    TRIM(S.LAST_NM) AS LAST_NM,
+    TRY_TO_DATE(S.BIRTH_DT, 'YYYY-MM-DD') AS BIRTH_DT,
+    LOWER(S.EMAIL) AS EMAIL,
+    C.CNTRY_KEY,
+    S.SRC_SYS_CD
+  FROM STG.STG_CUST S
+  LEFT JOIN REF.REF_CNTRY C
+    ON C.CNTRY_CD = S.CNTRY_CD
