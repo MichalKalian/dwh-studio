@@ -3,6 +3,14 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.24.0 – 2026-11-26
+
+- Svižnější psaní ve velkých modelech: po každé úpravě se zjišťuje, které soubory se změnily, a dosud se kvůli tomu celý model znovu převáděl do YAML. Teď se převádí jen to, co se opravdu změnilo (u modelu s 260 tabulkami z desítek milisekund na zlomek milisekundy na každý stisk klávesy).
+- Plynulejší diagram: při posunu, přiblížení a tažení tabulky se už nepřekreslují všechny tabulky a vazby, jen to, co se hýbe.
+- Rychlejší otevření modelu a kontrola změn ve složce po návratu do okna: soubory se čtou souběžně, ne jeden po druhém.
+- Záložka prohlížeče ukazuje název modelu a tečkou (●) neuložené změny, takže je to vidět i při přepnutí do jiné záložky nebo okna.
+- Seznamy tabulek a mappingů počítají nálezy kontrol jednou, ne zvlášť pro každý řádek.
+
 ## 0.23.2 – 2026-11-26
 
 - Oprava: odkazy uvnitř dokumentace (kliknutí na tabulku v diagramu, obsah vlevo, odkazy mezi tabulkami) fungují i v náhledu v aplikaci a v dokumentaci otevřené v novém okně. Dosud fungovaly jen ve staženém souboru.

@@ -49,7 +49,12 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
     return groupByLayer(filtered, (m) => model.tables.find((t) => t.code === m.target), model);
   }, [model, query, status]);
 
-  const issueCount = (id: string) => issues.filter((i) => i.mapping === id && i.level !== 'info').length;
+  const issueCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const i of issues) if (i.mapping && i.level !== 'info') counts.set(i.mapping, (counts.get(i.mapping) ?? 0) + 1);
+    return counts;
+  }, [issues]);
+  const issueCount = (id: string) => issueCounts.get(id) ?? 0;
   const mapping = model.mappings.find((m) => m.uid === selected);
 
   const create = () => {

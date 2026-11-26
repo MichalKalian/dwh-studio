@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from 'react';
 import {
   ALL_DIAGRAM,
   AREAS_DIAGRAM,
@@ -327,6 +327,61 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
     URL.revokeObjectURL(a.href);
   };
 
+  // Boxes are redrawn only when they change (`TableBox` is memoized), so panning, zooming and dragging
+  // one table do not redraw the whole model. Their handlers therefore keep one identity and call the current code.
+  const handlers = useRef({ down: onPointerDown, open: onOpenTable });
+  handlers.current = { down: onPointerDown, open: onOpenTable };
+  const boxDown = useCallback((e: RPointerEvent, key: string) => handlers.current.down(e, key), []);
+  const boxOpen = useCallback((t: Table) => {
+    if (!t.uid?.startsWith(EXTERNAL_UID)) handlers.current.open(t.uid);
+  }, []);
+  const others = useMemo(() => (byAreas && !shortcuts ? new Map(tables.map((t) => [t.code, otherAreas(t, model)])) : undefined), [byAreas, shortcuts, tables, model]);
+  /** Historization links and relations; they change with the positions, not with the view. */
+  const links = useMemo(() => {
+    if (lineage) return null;
+    return (
+      <>
+        {/* Historization links */}
+        {boxes.map((box) => {
+          const t = box.table;
+          const source = t.historizes ? parentBox(box, t.historizes) : undefined;
+          if (!source) return null;
+          const p = connector(positions.get(source.key)!, source.table, HEADER_HEIGHT / 2, positions.get(box.key)!, t, HEADER_HEIGHT / 2);
+          return (
+            <g key={`h-${box.key}`}>
+              <path d={p.d} fill="none" stroke={HISTORY_COLOR} strokeWidth={1.5} strokeDasharray="6 4" />
+              <text x={p.mx} y={p.my - 6} fontSize={11} fill={HISTORY_COLOR} textAnchor="middle">
+                historie
+              </text>
+            </g>
+          );
+        })}
+        {/* Relations: child (N) → parent (1) */}
+        {boxes.flatMap((box) => {
+          const child = box.table;
+          return child.relations.map((r, i) => {
+            const target = child.historizes === r.to ? undefined : parentBox(box, r.to);
+            if (!target) return null;
+            const parent = target.table;
+            const fromCol = r.columns[0]?.from;
+            const toCol = r.columns[0]?.to;
+            const p = connector(positions.get(box.key)!, child, rowY(child, fromCol, display), positions.get(target.key)!, parent, rowY(parent, toCol, display));
+            const active = selected === box.key || selected === target.key;
+            const cls = active ? 'd-rel active' : 'd-rel';
+            return (
+              <g key={`r-${box.key}-${i}`}>
+                <title>{`${r.name ?? ''} ${child.code} → ${parent.code} (${r.cardinality})\n${r.columns.map((c) => `${c.from} → ${c.to}`).join('\n')}`}</title>
+                <path d={p.d} fill="none" className={cls} strokeWidth={active ? 2 : 1.3} />
+                {endMarker(p.x1, p.y1, p.d1, r.cardinality === '1:1' ? 'one' : 'many', cls)}
+                {endMarker(p.x2, p.y2, p.d2, 'one', cls)}
+              </g>
+            );
+          });
+        })}
+      </>
+    );
+  }, [lineage, boxes, positions, parentBox, display, selected]);
+
   const colorOf = (t: Table) => findTableType(model.standards, t.type)?.color ?? FALLBACK_COLOR;
   const usedTypes = model.standards.tableTypes.filter((tt) => tables.some((t) => t.type === tt.id));
 
@@ -490,43 +545,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
                 </g>
               );
             })}
-            {/* Historization links */}
-            {(lineage ? [] : boxes).map((box) => {
-              const t = box.table;
-              const source = t.historizes ? parentBox(box, t.historizes) : undefined;
-              if (!source) return null;
-              const p = connector(positions.get(source.key)!, source.table, HEADER_HEIGHT / 2, positions.get(box.key)!, t, HEADER_HEIGHT / 2);
-              return (
-                <g key={`h-${box.key}`}>
-                  <path d={p.d} fill="none" stroke={HISTORY_COLOR} strokeWidth={1.5} strokeDasharray="6 4" />
-                  <text x={p.mx} y={p.my - 6} fontSize={11} fill={HISTORY_COLOR} textAnchor="middle">
-                    historie
-                  </text>
-                </g>
-              );
-            })}
-            {/* Relations: child (N) → parent (1) */}
-            {(lineage ? [] : boxes).flatMap((box) => {
-              const child = box.table;
-              return child.relations.map((r, i) => {
-                const target = child.historizes === r.to ? undefined : parentBox(box, r.to);
-                if (!target) return null;
-                const parent = target.table;
-                const fromCol = r.columns[0]?.from;
-                const toCol = r.columns[0]?.to;
-                const p = connector(positions.get(box.key)!, child, rowY(child, fromCol, display), positions.get(target.key)!, parent, rowY(parent, toCol, display));
-                const active = selected === box.key || selected === target.key;
-                const cls = active ? 'd-rel active' : 'd-rel';
-                return (
-                  <g key={`r-${box.key}-${i}`}>
-                    <title>{`${r.name ?? ''} ${child.code} → ${parent.code} (${r.cardinality})\n${r.columns.map((c) => `${c.from} → ${c.to}`).join('\n')}`}</title>
-                    <path d={p.d} fill="none" className={cls} strokeWidth={active ? 2 : 1.3} />
-                    {endMarker(p.x1, p.y1, p.d1, r.cardinality === '1:1' ? 'one' : 'many', cls)}
-                    {endMarker(p.x2, p.y2, p.d2, 'one', cls)}
-                  </g>
-                );
-              });
-            })}
+            {links}
             {/* Tables */}
             {boxes.map((box) => {
               const t = box.table;
@@ -543,11 +562,12 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
                   external={external.has(t.code) || !!box.area}
                   dim={!!flow.focus && !flow.focus.has(t.code)}
                   note={box.area ? `Zástupce; hlavní oblast: ${mainArea(t, model)?.name ?? ''}` : !external.has(t.code) ? undefined : lineage ? 'Zdroj mimo model' : 'Tabulka z jiné oblasti'}
-                  otherAreas={byAreas && !shortcuts ? otherAreas(t, model) : undefined}
+                  otherAreas={others?.get(t.code)}
                   selected={selected === box.key || multi.has(box.key)}
                   marker={markers.get(t.code)}
-                  onPointerDown={(e) => onPointerDown(e, box.key)}
-                  onOpen={() => !t.uid?.startsWith(EXTERNAL_UID) && onOpenTable(t.uid)}
+                  boxKey={box.key}
+                  onDown={boxDown}
+                  onOpen={boxOpen}
                 />
               );
             })}
@@ -610,8 +630,10 @@ function endMarker(x: number, y: number, dir: number, kind: 'one' | 'many', clas
   );
 }
 
-function TableBox(props: {
+const TableBox = memo(function TableBox(props: {
   table: Table;
+  /** Key of the box, handed back to `onDown`. */
+  boxKey: string;
   x: number;
   y: number;
   color: string;
@@ -627,8 +649,8 @@ function TableBox(props: {
   /** Areas the table also belongs to besides the one it is drawn in (diagram by areas). */
   otherAreas?: Area[];
   selected: boolean;
-  onPointerDown: (e: RPointerEvent) => void;
-  onOpen: () => void;
+  onDown: (e: RPointerEvent, key: string) => void;
+  onOpen: (table: Table) => void;
 }) {
   const { table: t, x, y, color, layer, display, external, selected } = props;
   const cols = visibleColumns(t, display);
@@ -638,8 +660,8 @@ function TableBox(props: {
   return (
     <g
       transform={`translate(${x},${y})`}
-      onPointerDown={props.onPointerDown}
-      onDoubleClick={props.onOpen}
+      onPointerDown={(e) => props.onDown(e, props.boxKey)}
+      onDoubleClick={() => props.onOpen(t)}
       style={{ cursor: 'move' }}
       opacity={props.dim ? 0.25 : external ? 0.75 : 1}
     >
@@ -704,4 +726,4 @@ function TableBox(props: {
       )}
     </g>
   );
-}
+});

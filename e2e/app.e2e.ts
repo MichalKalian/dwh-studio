@@ -169,6 +169,55 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(app.dialogs.filter(Boolean)).toEqual([]);
   });
 
+  it('moves a table in the diagram without touching the others, and marks unsaved work in the tab title', async () => {
+    await folder();
+    const name = (await app.texts('.model-name'))[0].split(' · ')[0].trim();
+    expect(await app.page.title()).toBe(`${name} – DWH Studio`);
+    // Where each box is drawn, and its DOM node (a redrawn diagram must keep the nodes of the boxes that did not move).
+    const boxes = () =>
+      app.page.evaluate(() => {
+        const w = window as unknown as { __nodes?: Map<string, Element> };
+        const before = w.__nodes;
+        w.__nodes = new Map();
+        return [...document.querySelectorAll('g.viewport > g')].filter((g) => g.querySelector(':scope > rect.d-box')).map((g) => {
+          const code = /\(([^)]+)\)/.exec(g.querySelector('title')!.textContent!)![1];
+          w.__nodes!.set(code, g);
+          const r = g.getBoundingClientRect();
+          return { code, transform: g.getAttribute('transform'), same: before?.get(code) === g, x: r.x + 30, y: r.y + 10 };
+        });
+      });
+    const start = await boxes();
+    const prod = start.find((b) => b.code === 'PROD')!;
+    await app.page.mouse.move(prod.x, prod.y);
+    await app.page.mouse.down();
+    await app.page.mouse.move(prod.x + 40, prod.y + 25, { steps: 5 });
+    await app.page.mouse.up();
+    await sleep(300);
+    const moved = await boxes();
+    expect(moved.every((b) => b.same)).toBe(true);
+    expect(moved.filter((b, i) => b.transform !== start[i].transform).map((b) => b.code)).toEqual(['PROD']);
+    expect(await app.page.title()).toBe(`● ${name} – DWH Studio`);
+    await app.click('Změny');
+    expect(await app.texts('.change-head code')).toEqual(['diagrams/all.yaml']);
+    await app.page.keyboard.press('Escape');
+    // Panning and zooming move the viewport only; a double click still opens the table.
+    await app.page.mouse.move(5, 400);
+    const canvas = (await (await app.page.$('.diagram-canvas'))!.boundingBox())!;
+    await app.page.mouse.move(canvas.x + canvas.width - 20, canvas.y + 20);
+    await app.page.mouse.wheel({ deltaY: -200 });
+    await sleep(200);
+    const zoomed = await boxes();
+    expect(zoomed.map((b) => b.transform)).toEqual(moved.map((b) => b.transform));
+    const acc = zoomed.find((b) => b.code === 'PROD')!;
+    await app.page.mouse.click(acc.x, acc.y, { count: 2 });
+    await sleep(300);
+    expect(await app.texts('.editor-head code')).toEqual([expect.stringContaining('PROD')]);
+    await app.click('Uložit');
+    await sleep(600);
+    expect(await app.page.title()).toBe(`${name} – DWH Studio`);
+    expect(app.errors).toEqual([]);
+  });
+
   it('warns when files changed on disk and asks before overwriting them', async () => {
     await folder();
     await app.openTable('PROD');

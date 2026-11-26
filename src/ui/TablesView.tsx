@@ -39,8 +39,14 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
   }, [model, query, area, status]);
 
   // Recommendations (missing descriptions…) are not counted here; they would mark every table.
-  const issueCount = (code: string) => issues.filter((i) => i.table === code && i.level !== 'info').length;
+  const issueCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const i of issues) if (i.table && i.level !== 'info') counts.set(i.table, (counts.get(i.table) ?? 0) + 1);
+    return counts;
+  }, [issues]);
+  const issueCount = (code: string) => issueCounts.get(code) ?? 0;
   const table = model.tables.find((t) => t.uid === selected);
+  const tableIssues = useMemo(() => issues.filter((i) => i.table === table?.code), [issues, table?.code]);
   const selectCode = (code?: string) => onSelect(code ? model.tables.find((t) => t.code === code)?.uid : undefined);
 
   return (
@@ -144,7 +150,7 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
             table={table}
             model={model}
             store={store}
-            issues={issues.filter((i) => i.table === table.code)}
+            issues={tableIssues}
             onSelect={selectCode}
             onOpenMapping={onOpenMapping}
             onOpenUid={onSelect}

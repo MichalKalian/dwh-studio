@@ -809,6 +809,48 @@ describe('engine pins and files changed on disk', () => {
       { path: 'testdata/CUST.csv', kind: 'added' },
     ]);
   });
+
+  it('tells the changed files after every edit, although unchanged objects are not serialized again', async () => {
+    const { changedFiles } = await import('./yamlio.ts');
+    let model = createExampleModel({ tableTypes: serializeModel(defaultModel())['standards/table-types.yaml'], glossary: serializeModel(defaultModel())['glossary/glossary.yaml'] });
+    const snapshot = serializeModel(model, model.manifest.savedWith);
+    const fresh = (m: typeof model) => Object.keys(serializeModel(m, m.manifest.savedWith)).filter((path) => serializeModel(m, m.manifest.savedWith)[path] !== snapshot[path]);
+    expect(changedFiles(model, snapshot)).toEqual([]);
+    // An edit replaces the edited object; the rest of the model keeps its identity.
+    const [first, second] = model.tables;
+    model = { ...model, tables: model.tables.map((t) => (t === first ? { ...t, descriptionCz: 'Nový popis' } : t)) };
+    expect(changedFiles(model, snapshot)).toEqual([`tables/${first.code}.yaml`]);
+    model = { ...model, tables: model.tables.filter((t) => t !== second), mappings: model.mappings.map((m, i) => (i === 0 ? { ...m, note: 'zkontrolovat' } : m)) };
+    expect(changedFiles(model, snapshot).sort()).toEqual([...fresh(model), `tables/${second.code}.yaml`].sort());
+    expect(changedFiles(model, snapshot)).toContain(`mappings/${model.mappings[0].id}.yaml`);
+    // Back to the saved state: nothing is reported, the remembered texts are those of the saved objects.
+    expect(changedFiles({ ...model, tables: [first, ...model.tables.slice(1)].toSpliced(1, 0, second), mappings: model.mappings.map((m, i) => (i === 0 ? { ...m, note: undefined } : m)) }, snapshot)).toEqual([]);
+  });
+
+  it('loads the files of a folder side by side and keeps their order', async () => {
+    const model = createExampleModel({ tableTypes: serializeModel(defaultModel())['standards/table-types.yaml'], glossary: serializeModel(defaultModel())['glossary/glossary.yaml'] });
+    const files = serializeModel(model);
+    let reading = 0;
+    let most = 0;
+    // Later files answer sooner, so a loader that relied on the order of the answers would mix them up.
+    const storage: ModelStorage = {
+      label: 'slow',
+      read: async (path) => {
+        most = Math.max(most, ++reading);
+        await new Promise((done) => setTimeout(done, path.startsWith('tables/') ? 12 - (path.charCodeAt(7) % 10) : 1));
+        reading--;
+        return files[path];
+      },
+      write: async () => {},
+      remove: async () => {},
+      list: async (dir, pattern = /\.ya?ml$/i) => Object.keys(files).filter((f) => f.startsWith(`${dir}/`) && pattern.test(f)).map((f) => f.slice(dir.length + 1)),
+    };
+    const loaded = await loadModel(storage);
+    expect(most).toBeGreaterThan(1);
+    expect(most).toBeLessThanOrEqual(16);
+    expect(loaded.files).toEqual(files);
+    expect(serializeModel(loaded.model)).toEqual(files);
+  });
 });
 
 describe('stable ids of tables and columns', () => {

@@ -73,8 +73,39 @@ export function fileNameFor(id: string, extension = 'yaml'): string {
   return `${id.replace(/[^A-Za-z0-9_.-]/g, '_')}.${extension}`;
 }
 
-export function serializeModel(model: Model, appVersion?: string): FileMap {
+/**
+ * YAML of the objects of the model, remembered by the object. The model is never changed in place
+ * (an edit replaces the edited table, mapping… by a new object), so an object seen before still has
+ * the same text. Used only where the text is not written anywhere: to tell what changed.
+ */
+const yamlCache = new WeakMap<object, string>();
+
+/** Runs `fn` over the items, a few at a time, and keeps their order. Reading a folder file by file is slow. */
+async function mapLimit<T, R>(items: T[], fn: (item: T) => Promise<R>, limit = 16): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
+/**
+ * The files of the model. With `cached`, objects that did not change since the last call are not
+ * serialized again (see `yamlCache`); saving always serializes afresh.
+ */
+export function serializeModel(model: Model, appVersion?: string, cached = false): FileMap {
   const files: FileMap = {};
+  const yaml = (key: object, value: () => unknown): string => {
+    if (!cached) return toYaml(value());
+    let text = yamlCache.get(key);
+    if (text === undefined) yamlCache.set(key, (text = toYaml(value())));
+    return text;
+  };
   const m = model.manifest;
   const manifest: ModelManifest = {
     name: m.name,
@@ -88,21 +119,23 @@ export function serializeModel(model: Model, appVersion?: string): FileMap {
     autoSaveSql: m.autoSaveSql || undefined,
   };
   files[MANIFEST_FILE] = toYaml(manifest);
-  files[TABLE_TYPES_FILE] = toYaml(model.standards);
-  files[GLOSSARY_FILE] = toYaml(model.glossary);
-  for (const a of model.areas) files[`${AREAS_DIR}/${fileNameFor(a.id)}`] = toYaml(a);
+  files[TABLE_TYPES_FILE] = yaml(model.standards, () => model.standards);
+  files[GLOSSARY_FILE] = yaml(model.glossary, () => model.glossary);
+  for (const a of model.areas) files[`${AREAS_DIR}/${fileNameFor(a.id)}`] = yaml(a, () => a);
   for (const t of model.tables) {
-    // The ids come first, so that a rename shows in a diff as a change of the lines below them.
-    const { uid, ...rest } = t;
-    const columns = t.columns.map(({ id, ...column }) => ({ id, ...column }));
-    files[`${TABLES_DIR}/${fileNameFor(t.code)}`] = toYaml({ id: uid, ...rest, columns });
+    files[`${TABLES_DIR}/${fileNameFor(t.code)}`] = yaml(t, () => {
+      // The ids come first, so that a rename shows in a diff as a change of the lines below them.
+      const { uid, ...rest } = t;
+      const columns = t.columns.map(({ id, ...column }) => ({ id, ...column }));
+      return { id: uid, ...rest, columns };
+    });
   }
   for (const d of model.diagrams) {
-    if (d.nodes.length) files[`${DIAGRAMS_DIR}/${fileNameFor(d.id)}`] = toYaml(d);
+    if (d.nodes.length) files[`${DIAGRAMS_DIR}/${fileNameFor(d.id)}`] = yaml(d, () => d);
   }
   for (const mp of model.mappings) {
     // Explicit key order: header first, the long SQL text last.
-    const persisted: Omit<Mapping, 'uid'> = {
+    const persisted = (): Omit<Mapping, 'uid'> => ({
       id: mp.id,
       idLocked: mp.idLocked || undefined,
       target: mp.target,
@@ -115,8 +148,8 @@ export function serializeModel(model: Model, appVersion?: string): FileMap {
       sources: mp.sources,
       columns: mp.columns.filter((c) => c.expression.trim()),
       sourceSql: mp.sourceSql,
-    };
-    files[`${MAPPINGS_DIR}/${fileNameFor(mp.id)}`] = toYaml(persisted);
+    });
+    files[`${MAPPINGS_DIR}/${fileNameFor(mp.id)}`] = yaml(mp, persisted);
   }
   for (const d of model.testData) {
     if (d.csv.trim()) files[`${TESTDATA_DIR}/${fileNameFor(d.table, 'csv')}`] = d.csv;
@@ -229,9 +262,18 @@ export async function loadModel(storage: ModelStorage): Promise<{ model: Model; 
   const glossary: Glossary = glossaryText ? fromYaml<Glossary>(glossaryText) : { terms: [] };
   glossary.terms ??= [];
 
+  // The files of a directory are read side by side; `files` and the lists keep the order of the names.
+  const readDir = async (dir: string, pattern?: RegExp): Promise<[string, string | undefined][]> => {
+    const names = await storage.list(dir, pattern);
+    const texts = await mapLimit(names, (f) => storage.read(`${dir}/${f}`));
+    return names.map((f, i) => {
+      if (texts[i] !== undefined) files[`${dir}/${f}`] = texts[i];
+      return [f, texts[i]];
+    });
+  };
+
   const areas: Area[] = [];
-  for (const f of await storage.list(AREAS_DIR)) {
-    const text = await readInto(`${AREAS_DIR}/${f}`);
+  for (const [, text] of await readDir(AREAS_DIR)) {
     if (!text) continue;
     const area = fromYaml<Area>(text);
     areas.push((rawManifest.formatVersion ?? 1) < 10 && area.color ? { ...area, color: calmColor(area.color) } : area);
@@ -239,8 +281,7 @@ export async function loadModel(storage: ModelStorage): Promise<{ model: Model; 
   areas.sort((a, b) => a.name.localeCompare(b.name));
 
   const tables: Table[] = [];
-  for (const f of await storage.list(TABLES_DIR)) {
-    const text = await readInto(`${TABLES_DIR}/${f}`);
+  for (const [, text] of await readDir(TABLES_DIR)) {
     if (text) tables.push(normalizeTable(fromYaml<Partial<Table>>(text)));
   }
   tables.sort((a, b) => a.code.localeCompare(b.code));
@@ -248,8 +289,7 @@ export async function loadModel(storage: ModelStorage): Promise<{ model: Model; 
   tables.splice(0, tables.length, ...identified);
 
   const diagrams: Diagram[] = [];
-  for (const f of await storage.list(DIAGRAMS_DIR)) {
-    const text = await readInto(`${DIAGRAMS_DIR}/${f}`);
+  for (const [, text] of await readDir(DIAGRAMS_DIR)) {
     if (text) {
       const d = fromYaml<Partial<Diagram>>(text);
       if (d.id) diagrams.push({ id: d.id, nodes: d.nodes ?? [] });
@@ -257,8 +297,7 @@ export async function loadModel(storage: ModelStorage): Promise<{ model: Model; 
   }
 
   const mappings: Mapping[] = [];
-  for (const f of await storage.list(MAPPINGS_DIR)) {
-    const text = await readInto(`${MAPPINGS_DIR}/${f}`);
+  for (const [f, text] of await readDir(MAPPINGS_DIR)) {
     if (text) mappings.push(normalizeMapping(fromYaml<Partial<Mapping>>(text), f.replace(/\.ya?ml$/, '')));
   }
   const fromVersion = rawManifest.formatVersion ?? 1;
@@ -269,8 +308,7 @@ export async function loadModel(storage: ModelStorage): Promise<{ model: Model; 
 
   const testData: TestData[] = [];
   const expected: TestData[] = [];
-  for (const f of await storage.list(TESTDATA_DIR, /\.csv$/i)) {
-    const text = await readInto(`${TESTDATA_DIR}/${f}`);
+  for (const [f, text] of await readDir(TESTDATA_DIR, /\.csv$/i)) {
     if (!text?.trim()) continue;
     if (/\.expected\.csv$/i.test(f)) expected.push({ table: f.replace(/\.expected\.csv$/i, ''), csv: text });
     else testData.push({ table: f.replace(/\.csv$/i, ''), csv: text });
@@ -306,7 +344,8 @@ export async function saveModel(
 
 /** Changed paths between the saved snapshot and the current model (manifest's savedWith ignored). */
 export function changedFiles(model: Model, previous: FileMap): string[] {
-  const next = serializeModel(model, model.manifest.savedWith);
+  // Runs after every change of the model (every keystroke), so only what changed is serialized again.
+  const next = serializeModel(model, model.manifest.savedWith, true);
   const changed = Object.keys(next).filter((p) => previous[p] !== next[p]);
   const removed = Object.keys(previous).filter((p) => !(p in next));
   return [...changed, ...removed];
@@ -342,10 +381,11 @@ export function fileChanges(model: Model, previous: FileMap): FileChange[] {
  */
 export async function diskState(storage: ModelStorage, snapshot: FileMap): Promise<FileMap> {
   const state: FileMap = {};
-  for (const path of Object.keys(snapshot)) {
-    const now = await storage.read(path);
-    if (now !== undefined) state[path] = now;
-  }
+  const paths = Object.keys(snapshot);
+  const texts = await mapLimit(paths, (path) => storage.read(path));
+  paths.forEach((path, i) => {
+    if (texts[i] !== undefined) state[path] = texts[i];
+  });
   return state;
 }
 
@@ -360,11 +400,13 @@ export interface DiskChange {
  */
 export async function externalChanges(storage: ModelStorage, snapshot: FileMap): Promise<DiskChange[]> {
   const changes: DiskChange[] = [];
-  for (const [path, known] of Object.entries(snapshot)) {
-    const now = await storage.read(path);
-    if (now === undefined) changes.push({ path, kind: 'removed' });
-    else if (now !== known) changes.push({ path, kind: 'changed' });
-  }
+  // Runs whenever the window gets the focus back, so the files are read side by side.
+  const paths = Object.keys(snapshot);
+  const texts = await mapLimit(paths, (path) => storage.read(path));
+  paths.forEach((path, i) => {
+    if (texts[i] === undefined) changes.push({ path, kind: 'removed' });
+    else if (texts[i] !== snapshot[path]) changes.push({ path, kind: 'changed' });
+  });
   const dirs: [string, RegExp][] = [
     [AREAS_DIR, /\.ya?ml$/i],
     [TABLES_DIR, /\.ya?ml$/i],
@@ -372,11 +414,12 @@ export async function externalChanges(storage: ModelStorage, snapshot: FileMap):
     [MAPPINGS_DIR, /\.ya?ml$/i],
     [TESTDATA_DIR, /\.csv$/i],
   ];
-  for (const [dir, pattern] of dirs) {
-    for (const name of await storage.list(dir, pattern)) {
+  const listed = await Promise.all(dirs.map(([dir, pattern]) => storage.list(dir, pattern)));
+  dirs.forEach(([dir], i) => {
+    for (const name of listed[i]) {
       const path = `${dir}/${name}`;
       if (!(path in snapshot)) changes.push({ path, kind: 'added' });
     }
-  }
+  });
   return changes.sort((a, b) => a.path.localeCompare(b.path));
 }

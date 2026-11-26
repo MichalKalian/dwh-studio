@@ -73,6 +73,10 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   připojená stínová databáze `dwh_check` s prázdnými tabulkami modelu, aby se nedotkla testovacích dat.
 - **Testování práce se složkou:** v headless prohlížeči jde `window.showDirectoryPicker` nahradit falešným
   úložištěm nad localStorage; tak se dá ověřit otevření, uložení, obnova konceptu i zápis `generated/`.
+- **Výkon:** po každém `mutate` běží `changedFiles` a `validateModel`. `changedFiles` serializuje jen objekty, které se
+  změnily (`serializeModel(…, cached)` s `yamlCache` podle identity objektu); funguje to jen proto, že se model nikdy
+  nemění na místě. Ukládání a koncept serializují vždy načisto. V diagramu je `TableBox` v `memo` a vazby v `useMemo`:
+  boxům předávej jen stabilní props (žádné nové funkce ani pole při každém renderu), jinak se při posunu překreslí vše.
 - **Historie změn:** každá změna modelu jde přes `mutate` v `useModelStore.ts`, který ukládá předchozí stav pro
   Zpět/Znovu (rychle po sobě jdoucí změny slučuje do jednoho kroku) a sbírá přejmenování. Model neměň jinak.
 - **Barvy jsou tlumené** (přání Michala: žádné syté „pastelky“, má to působit jako firemní nástroj). Paleta typů tabulek
@@ -214,6 +218,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.21 – plán plnění s etapami a Airflow DAG, kontroly kvality dat z modelu (v testu i v `generated/`)
    ✅ 0.22 – nová dokumentace: vždy s diagramem, rozsah (model, vrstva, oblast), režim návrhu
    ✅ 0.23 – tlumená paleta barev v aplikaci i dokumentaci (formát 10)
+   ✅ 0.24 – výkon: zjišťování změn bez serializace celého modelu (`yamlCache` v `yamlio.ts`), memoizovaný diagram, souběžné čtení složky
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

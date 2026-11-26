@@ -96,6 +96,12 @@ export function App() {
 
   const report = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
 
+  // The browser tab names the model and shows that it has unsaved changes.
+  const modelName = model?.manifest.name;
+  useEffect(() => {
+    document.title = modelName ? `${dirty ? '● ' : ''}${modelName} – DWH Studio` : 'DWH Studio';
+  }, [modelName, dirty]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey && session && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !(e.target as Element | null)?.closest?.('input, textarea, select, .cm-editor')) {
