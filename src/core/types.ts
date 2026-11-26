@@ -4,7 +4,7 @@
  */
 
 /** Current version of the on-disk model format. Bump when the YAML layout changes and add a migration. */
-export const MODEL_FORMAT_VERSION = 5;
+export const MODEL_FORMAT_VERSION = 6;
 
 export type SqlDialect = 'oracle' | 'mssql' | 'databricks' | 'snowflake' | 'postgres' | 'duckdb';
 
@@ -22,7 +22,7 @@ export interface NamingConvention {
   separator: string;
   /** Maximum length of generated codes; longer codes produce a warning. */
   maxLength: number;
-  /** Template of mapping ids; placeholders {layer}, {schema}, {table}, {pattern}. */
+  /** Template of mapping ids; placeholders {layer} (= {schema}), {table}, {pattern}. */
   mappingTemplate: string;
 }
 
@@ -36,7 +36,7 @@ export interface ModelManifest {
   /** Default SQL dialect for mappings and generated SQL; a mapping may override it. */
   sqlDialect: SqlDialect;
   naming: NamingConvention;
-  /** Id of the layer scheme (see Standards.layerSchemes) used to group tables in lists and diagrams. */
+  /** Id of the layer scheme (see Standards.layerSchemes); it decides the schema of every table. */
   layerScheme: string;
   /** Ids of model checks the user switched off. */
   disabledChecks: string[];
@@ -95,9 +95,8 @@ export interface TableType {
   name: string;
   /** Color of the table header in diagrams (CSS color). */
   color?: string;
+  /** Layer of the type; the database schema comes from the layer scheme (see `schemaOf`). */
   layer: string;
-  /** Target schema of the layer. */
-  schema: string;
   description?: string;
   /** Prefix/suffix added to the glossary-generated code, e.g. D_ for dimensions. */
   codePrefix?: string;
@@ -109,7 +108,10 @@ export interface TableType {
   historizedNameSuffix?: string;
 }
 
-/** One layer of a layer scheme, e.g. L1 or Silver; it groups one or more layers of the table types. */
+/**
+ * One layer of a layer scheme, e.g. L1 or Silver. A layer is a schema in the database: its code
+ * is the schema name of the tables in it. It takes one or more layers of the table types.
+ */
 export interface SchemeLayer {
   code: string;
   name: string;
@@ -117,7 +119,7 @@ export interface SchemeLayer {
   includes: string[];
 }
 
-/** A way to group table types into DWH layers: STG/CORE/MART, L0/L1/L2, bronze/silver/gold… */
+/** A way to place table types into DWH layers (= database schemas): STG/CORE/MART, L0/L1/L2, bronze/silver/gold… */
 export interface LayerScheme {
   id: string;
   name: string;

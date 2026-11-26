@@ -1,4 +1,4 @@
-import { activeScheme } from '../core/layers.ts';
+import { activeScheme, schemaOf } from '../core/layers.ts';
 import { DEFAULT_MAPPING_TEMPLATE, mappingIdFor } from '../core/mappings.ts';
 import { COLUMN_ROLES, SQL_DIALECTS, type Model, type SqlDialect } from '../core/types.ts';
 import { TABLE_TYPES_FILE } from '../core/yamlio.ts';
@@ -15,14 +15,14 @@ export function StandardsView({ model }: { model: Model }) {
       </p>
       <h3>Členění vrstev</h3>
       <p className="muted small">
-        Stejné typy tabulek lze zobrazit v různém členění vrstev. Aktivní členění se volí v Nastavení; další lze doplnit do sekce{' '}
-        <code>layer_schemes</code> téhož souboru.
+        Vrstva je schéma v databázi. Členění určuje, do kterého schématu tabulky jednotlivých typů patří, a podle něj se generuje DDL
+        i plnění. Aktivní členění se volí v Nastavení; další lze doplnit do sekce <code>layer_schemes</code> téhož souboru.
       </p>
       <table className="grid compact">
         <thead>
           <tr>
             <th>Členění</th>
-            <th>Vrstvy (a vrstvy typů tabulek, které do nich patří)</th>
+            <th>Vrstvy = schémata (a vrstvy typů tabulek, které do nich patří)</th>
           </tr>
         </thead>
         <tbody>
@@ -53,7 +53,7 @@ export function StandardsView({ model }: { model: Model }) {
               {t.name} <span className="muted">({t.id})</span>
             </strong>
             <span className="small">
-              vrstva <b>{t.layer}</b> · schéma <code>{t.schema}</code>
+              vrstva <b>{t.layer}</b> · schéma <code>{schemaOf({ type: t.id } as Parameters<typeof schemaOf>[0], model)}</code>
               {t.codePrefix && (
                 <>
                   {' '}
@@ -141,7 +141,10 @@ export function SettingsView({ model, store }: { model: Model; store: ModelStore
               </option>
             ))}
           </select>
-          <span className="muted small">Jak se tabulky seskupují v seznamech a v diagramu. Schémata tabulek v databázi se nemění.</span>
+          <span className="muted small">
+            Vrstva je schéma v databázi: změna přesune tabulky do jiných schémat (DDL, plnění, názvy mappingů). Odkazy <code>schéma.tabulka</code>{' '}
+            v Source SQL se přepíšou samy.
+          </span>
         </label>
         <label className="span2">
           Popis
@@ -163,7 +166,7 @@ export function SettingsView({ model, store }: { model: Model; store: ModelStore
             )}
           </div>
           <span className="muted small">
-            Zástupné symboly: <code>{'{layer}'}</code> vrstva, <code>{'{schema}'}</code> schéma, <code>{'{table}'}</code> kód tabulky,{' '}
+            Zástupné symboly: <code>{'{layer}'}</code> vrstva (schéma), <code>{'{table}'}</code> kód tabulky,{' '}
             <code>{'{pattern}'}</code> vzor plnění (FULL, INC, MERGE, SCD2). Například <code>{exampleId}</code>. Mappingy s ručně zadaným ID
             se nepřejmenují.
           </span>

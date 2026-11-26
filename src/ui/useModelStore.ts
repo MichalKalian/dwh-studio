@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { createContext as createModelContext, renameKeyReferences, generateHistorized, regenerateColumnCodes, renameTableReferences, tableCodeFor, findTableType, applyStandardColumns } from '../core/tables.ts';
 import type { Area, DiagramNode, GlossaryTerm, Mapping, Model, ModelManifest, Table } from '../core/types.ts';
-import { followTableChanges, renameMappings } from '../core/mappings.ts';
+import { followSchemaChanges, followTableChanges, renameMappings } from '../core/mappings.ts';
 import { followTestData, setTestData } from '../core/testdata.ts';
 import { renameDiagramTable, setDiagramNodes } from '../core/diagram.ts';
 import { changedFiles, loadModel, saveModel, type FileMap, type ModelStorage } from '../core/yamlio.ts';
@@ -171,7 +171,8 @@ export function useModelStore() {
             if (after && before.uid !== next.uid && after.code !== before.code) diagrams = renameDiagramTable(diagrams, before.code, after.code);
           }
           // Mappings follow renamed tables and columns (incl. the historized companion).
-          const mappings = sortMappings(renameMappings(followTableChanges(m.mappings, m.tables, tables), { ...m, tables }));
+          const followed = followSchemaChanges(followTableChanges(m.mappings, m.tables, tables), m, { ...m, tables });
+          const mappings = sortMappings(renameMappings(followed, { ...m, tables }));
           return { ...m, tables: sortTables(tables), diagrams, mappings, testData: followTestData(m.testData, m.tables, tables) };
         });
       },
@@ -259,9 +260,15 @@ export function useModelStore() {
         mutate((m) => ({ ...m, diagrams: setDiagramNodes(m.diagrams, id, nodes) }));
       },
 
-      /** Mapping ids depend on the naming template and the layer scheme, so they are renamed with them. */
+      /**
+       * The layer scheme decides the schemas of the tables: references in Source SQL follow it.
+       * Mapping ids depend on the scheme and on the naming template, so they are renamed too.
+       */
       setManifest(manifest: ModelManifest) {
-        mutate((m) => ({ ...m, manifest, mappings: sortMappings(renameMappings(m.mappings, { ...m, manifest })) }));
+        mutate((m) => {
+          const next = { ...m, manifest };
+          return { ...next, mappings: sortMappings(renameMappings(followSchemaChanges(m.mappings, m, next), next)) };
+        });
       },
 
       /** Regenerates all unlocked table and column codes from the current glossary. */

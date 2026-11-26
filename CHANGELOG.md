@@ -3,6 +3,13 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.7.0 – 2026-11-26
+
+- Vrstva je schéma v databázi. Členění vrstev (STG/REF/CORE/HIST/MART, L0/L1/L2, Bronze/Silver/Gold) teď určuje schéma každé tabulky v DDL, v plnicím SQL i v testu.
+- Při změně členění se odkazy `schéma.tabulka` v Source SQL mappingů přepíšou na nová schémata a mappingy se přejmenují.
+- Typ tabulky už nemá vlastní schéma, bere ho z vrstvy. Formát modelu má verzi 6.
+- Oblasti zůstávají čistě logickým seskupením tabulek.
+
 ## 0.6.0 – 2026-11-26
 
 - Tmavý režim: přepínač ☾/☀ v horní liště, výchozí se řídí nastavením systému. Export diagramu do SVG zůstává světlý.

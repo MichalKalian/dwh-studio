@@ -1,5 +1,6 @@
 import { isDatabaseGenerated, loadSql, modelDdl, orderMappings, qualifiedName } from './sqlgen.ts';
-import { columnRoles, findTableType } from './tables.ts';
+import { allSchemas, schemaOf } from './layers.ts';
+import { columnRoles } from './tables.ts';
 import { testDataSql } from './testdata.ts';
 import type { Model, Table } from './types.ts';
 
@@ -70,8 +71,9 @@ export async function runModelTest(engine: SqlEngine, model: Model, options: Tes
   const first = options.batch <= 1;
 
   if (first) {
-    const schemas = [...new Set(model.tables.map((t) => findTableType(model.standards, t.type)?.schema).filter((s): s is string => !!s))];
-    const unqualified = model.tables.filter((t) => !findTableType(model.standards, t.type)?.schema);
+    // Schemas of every layer scheme: the scheme may have been switched since the last run.
+    const schemas = allSchemas(model);
+    const unqualified = model.tables.filter((t) => !schemaOf(t, model));
     const drop = [...schemas.map((s) => `DROP SCHEMA IF EXISTS ${s} CASCADE;`), ...unqualified.map((t) => `DROP TABLE IF EXISTS ${t.code};`)].join('\n');
     const ddl = modelDdl(model, 'duckdb', { schemas: true });
     const sql = `${drop}\n\n${ddl.sql}`;

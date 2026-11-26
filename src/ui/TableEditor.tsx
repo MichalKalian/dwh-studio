@@ -7,7 +7,7 @@ import {
   updateTableHeader,
 } from '../core/tables.ts';
 import { createMapping } from '../core/mappings.ts';
-import { tableDdl } from '../core/sqlgen.ts';
+import { qualifiedName, tableDdl } from '../core/sqlgen.ts';
 import type { Cardinality, Column, Model, Relation, Table } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
 import { useFlag } from './prefs.ts';
@@ -79,10 +79,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
         <div>
           <h2>{table.name || '(bez názvu)'}</h2>
           <div className="muted">
-            <code>
-              {type?.schema ? `${type.schema}.` : ''}
-              {table.code}
-            </code>{' '}
+            <code title="Schéma (vrstva) a kód tabulky v databázi">{qualifiedName(table, model)}</code>{' '}
             · {type?.name ?? table.type}
           </div>
         </div>

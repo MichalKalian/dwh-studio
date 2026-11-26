@@ -145,6 +145,7 @@ export function migrateManifest(raw: Partial<ModelManifest>): ModelManifest {
   // v1 → v2: the mappings/ directory was added; nothing to convert.
   // v2 → v3: roles of standard columns were added to the standards, see migrateStandards.
   // v3 → v4: the testdata/ directory was added; nothing to convert.
+  // v5 → v6: a layer is a database schema; table types lost their own `schema` (migrateStandards).
   // v4 → v5: descriptions in EN/CZ (normalizeTable, migrateStandards), layer schemes, mapping naming
   // (loadModel), checks. The manifest only gets defaults for the new settings.
   // Future migrations go here: if (version < 5) { ... }
@@ -169,6 +170,10 @@ export function migrateStandards(standards: Standards, fromVersion: number): Sta
   let result = fromVersion < 3 ? addLegacyRoles(standards) : standards;
   if (fromVersion < 5) {
     result = { ...result, tableTypes: result.tableTypes.map((t) => ({ ...t, mandatoryColumns: (t.mandatoryColumns ?? []).map(splitLegacyDescription) })) };
+  }
+  if (fromVersion < 6) {
+    // The schema of a table type became the code of its layer in the active layer scheme.
+    result = { ...result, tableTypes: result.tableTypes.map((t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'schema')) as typeof t) };
   }
   // Also repairs a standards file whose layer schemes were deleted by hand.
   return result.layerSchemes?.length ? result : { ...result, layerSchemes: DEFAULT_LAYER_SCHEMES };

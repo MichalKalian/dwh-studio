@@ -2,8 +2,9 @@ import { findTableType } from './tables.ts';
 import type { LayerScheme, Model, Table } from './types.ts';
 
 /**
- * Layer schemes: the same table types can be shown as STG/REF/CORE/HIST/MART, as L0/L1/L2
- * or as bronze/silver/gold. A scheme only groups and labels; schemas of the tables do not change.
+ * Layers are the physical side of the model: a layer is a schema in the database. A layer scheme
+ * says into which schemas the table types go: STG/REF/CORE/HIST/MART, L0/L1/L2 or
+ * bronze/silver/gold. (Areas, in contrast, are purely logical groups of related tables.)
  */
 
 export const DEFAULT_LAYER_SCHEME = 'dwh';
@@ -62,6 +63,18 @@ function schemeLayer(base: string, model: LayerModel): LayerInfo {
 /** Layer of the table in the active scheme. */
 export function tableLayer(table: Table | undefined, model: LayerModel): LayerInfo {
   return schemeLayer((table && findTableType(model.standards, table.type)?.layer) ?? '', model);
+}
+
+/** Database schema of the table: the code of its layer; undefined for a table of an unknown type. */
+export function schemaOf(table: Table | undefined, model: LayerModel): string | undefined {
+  const base = table && findTableType(model.standards, table.type)?.layer;
+  return base ? schemeLayer(base, model).code : undefined;
+}
+
+/** Every schema any layer scheme of the model can put tables into (to clean a test database). */
+export function allSchemas(model: LayerModel): string[] {
+  const codes = (model.standards.layerSchemes ?? []).flatMap((s) => s.layers.map((l) => l.code));
+  return [...new Set([...codes, ...model.standards.tableTypes.map((t) => t.layer).filter(Boolean)])];
 }
 
 /** All layers in display order: those of the active scheme, then layers of table types it does not cover. */

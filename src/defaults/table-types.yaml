@@ -22,7 +22,6 @@ table_types:
     name: Staging
     color: "#64748b"
     layer: STG
-    schema: STG
     code_prefix: STG_
     description: Načtená data ze zdrojového systému beze změny struktury.
     mandatory_columns:
@@ -34,7 +33,6 @@ table_types:
     name: Doménová tabulka
     color: "#2563eb"
     layer: CORE
-    schema: CORE
     description: Aktuální stav doménové entity (zákazník, smlouva, …). Lze k ní vygenerovat historizovanou tabulku.
     historized_type: historized
     historized_name_suffix: History
@@ -50,7 +48,6 @@ table_types:
     name: Historizovaná tabulka (SCD2)
     color: "#7c3aed"
     layer: HIST
-    schema: HIST
     code_suffix: _H
     description: Historie doménové tabulky – každá změna je nový řádek s platností od–do.
     mandatory_columns:
@@ -67,7 +64,6 @@ table_types:
     name: Číselník
     color: "#16a34a"
     layer: REF
-    schema: REF
     code_prefix: REF_
     description: Referenční data / číselník s kódem a názvem hodnoty.
     mandatory_columns:
@@ -84,7 +80,6 @@ table_types:
     name: Dimenze
     color: "#ea580c"
     layer: MART
-    schema: MART
     code_prefix: D_
     description: Dimenze pro reporting (Kimball), SCD2 přes platnost od–do.
     mandatory_columns:
@@ -99,16 +94,15 @@ table_types:
     name: Fakt
     color: "#dc2626"
     layer: MART
-    schema: MART
     code_prefix: F_
     description: Faktová tabulka s měřitelnými hodnotami a cizími klíči na dimenze.
     mandatory_columns:
       - { name: Insert Timestamp, code: INS_TS, type: timestamp, nullable: false, role: insert_ts, position: end, description_en: "Time the record was inserted.", description_cz: "Čas vložení záznamu." }
       - { name: Batch Id, code: BATCH_ID, type: bigint, nullable: false, role: batch_id, position: end, description_en: "Batch id.", description_cz: "Identifikátor dávky." }
 
-# Členění vrstev: jak se typy tabulek seskupují v seznamech a v diagramu. Aktivní členění se volí
-# v nastavení modelu (layer_scheme v dwh-model.yaml). includes = vrstvy (layer) typů tabulek výše.
-# Další členění lze přidat stejným způsobem.
+# Členění vrstev: vrstva je schéma v databázi. code = název schématu, includes = vrstvy (layer) typů
+# tabulek výše, které do schématu patří. Aktivní členění se volí v nastavení modelu (layer_scheme
+# v dwh-model.yaml) a podle něj se generuje DDL i plnění. Další členění lze přidat stejným způsobem.
 layer_schemes:
   - id: dwh
     name: STG / REF / CORE / HIST / MART

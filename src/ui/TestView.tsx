@@ -42,7 +42,7 @@ export function TestView({ model, store, session, onSession }: Props) {
   const [error, setError] = useState<string>();
   const [dataTable, setDataTable] = useState(model.testData[0]?.table ?? model.tables[0]?.code ?? '');
   const [result, setResult] = useState<{ sql: string; data?: QueryResult; error?: string }>();
-  const schema = useMemo(() => modelSqlSchema({ tables: model.tables, standards: model.standards }), [model.tables, model.standards]);
+  const schema = useMemo(() => modelSqlSchema(model), [model.tables, model.standards, model.manifest]);
 
   const connect = async () => {
     if (!isDuckDbStarted()) setBusy(`Stahuji a spouštím DuckDB z ${DUCKDB_SOURCE} (asi 36 MB, prohlížeč si je uloží)…`);

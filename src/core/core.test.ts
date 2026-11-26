@@ -10,7 +10,7 @@ import {
   sourceSqlSkeleton,
 } from './mappings.ts';
 import { createExampleModel } from './example.ts';
-import type { Mapping } from './types.ts';
+import { MODEL_FORMAT_VERSION, type Mapping } from './types.ts';
 import { createContext, createTable, generateHistorized, newUserColumn, regenerateColumnCodes, updateTableHeader } from './tables.ts';
 import { defaultModel } from './testing.ts';
 import { validateModel } from './validate.ts';
@@ -209,7 +209,7 @@ describe('yaml round trip', () => {
       'tables/CUST_H.yaml',
       'testdata/CUST.csv',
     ]);
-    expect(storage.files.get('dwh-model.yaml')).toContain('format_version: 5');
+    expect(storage.files.get('dwh-model.yaml')).toContain(`format_version: ${MODEL_FORMAT_VERSION}`);
     expect(storage.files.get('tables/CUST.yaml')).toContain('historized_table: CUST_H');
 
     const loaded = await loadModel(storage);
@@ -434,8 +434,10 @@ describe('format 5: descriptions, layers, mapping names, checks', () => {
     const oldStandards = current['standards/table-types.yaml']
       .replace(/^ +description_en: .*\n/gm, '')
       .replace(/description_cz:/g, 'description:')
-      .replace(/\nlayer_schemes:[\s\S]*$/, '\n');
+      .replace(/\nlayer_schemes:[\s\S]*$/, '\n')
+      .replace(/^( +)layer: (\w+)\n/gm, '$1layer: $2\n$1schema: $2\n');
     expect(oldStandards).not.toContain('description_en');
+    expect(oldStandards).toContain('    schema: CORE\n');
     const storage = new MemoryStorage();
     storage.files.set('dwh-model.yaml', 'name: Old\nformat_version: 4\nsql_dialect: oracle\nnaming:\n  separator: _\n  max_length: 30\n');
     storage.files.set('standards/table-types.yaml', oldStandards);
@@ -448,7 +450,7 @@ describe('format 5: descriptions, layers, mapping names, checks', () => {
 
     const { model: loaded } = await loadModel(storage);
     expect(loaded.standards).toEqual(model.standards);
-    expect(loaded.manifest).toMatchObject({ formatVersion: 5, layerScheme: 'dwh', disabledChecks: [], naming: { mappingTemplate: '{layer}_{table}_{pattern}' } });
+    expect(loaded.manifest).toMatchObject({ formatVersion: MODEL_FORMAT_VERSION, layerScheme: 'dwh', disabledChecks: [], naming: { mappingTemplate: '{layer}_{table}_{pattern}' } });
     expect(loaded.tables[0]).toMatchObject({ descriptionCz: 'Zákazníci.' });
     expect(loaded.tables[0].descriptionEn).toBeUndefined();
     expect(loaded.tables[0].columns[0]).toMatchObject({ descriptionEn: 'Surrogate key.', descriptionCz: 'Surrogate klíč.' });

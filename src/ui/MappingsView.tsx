@@ -11,8 +11,7 @@ import {
   sourceSqlSkeleton,
 } from '../core/mappings.ts';
 import { groupByLayer } from '../core/layers.ts';
-import { loadSql } from '../core/sqlgen.ts';
-import { findTableType } from '../core/tables.ts';
+import { loadSql, qualifiedName } from '../core/sqlgen.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS, type LoadPattern, type Mapping, type Model, type SqlDialect } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
 import { useFlag } from './prefs.ts';
@@ -133,14 +132,13 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
 
   const commit = (next: Mapping) => store.actions.updateMapping(next);
   const target = model.tables.find((t) => t.code === mapping.target);
-  const targetType = target ? findTableType(model.standards, target.type) : undefined;
   const dialect = effectiveDialect(mapping, model);
   const pattern = LOAD_PATTERNS.find((p) => p.id === mapping.pattern);
   const orphans = orphanColumns(mapping, target);
   const mappedCount = target ? target.columns.filter((c) => expressionOf(mapping, c.code).trim()).length : 0;
   const idTaken = model.mappings.some((m) => m.uid !== mapping.uid && m.id === mapping.id);
 
-  const schema = useMemo(() => modelSqlSchema({ tables: model.tables, standards: model.standards }), [model.tables, model.standards]);
+  const schema = useMemo(() => modelSqlSchema(model), [model.tables, model.standards, model.manifest]);
 
   const addSource = () => {
     const table = newSource.trim();
@@ -177,8 +175,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
             →{' '}
             {target ? (
               <button className="link" onClick={() => onOpenTable(target.uid)}>
-                {targetType?.schema ? `${targetType.schema}.` : ''}
-                {target.code}
+                {qualifiedName(target, model)}
               </button>
             ) : (
               <span className="warn-text">{mapping.target || 'cílová tabulka není zadána'}</span>

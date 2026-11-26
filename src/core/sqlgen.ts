@@ -1,3 +1,4 @@
+import { modelLayers, schemaOf } from './layers.ts';
 import { effectiveDialect } from './mappings.ts';
 import { columnRoles, findTableType } from './tables.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS } from './types.ts';
@@ -188,7 +189,7 @@ export function columnType(dialect: SqlDialect, c: Column): string {
 }
 
 export function qualifiedName(table: Table, model: Model): string {
-  const schema = findTableType(model.standards, table.type)?.schema;
+  const schema = schemaOf(table, model);
   return schema ? `${schema}.${table.code}` : table.code;
 }
 
@@ -281,7 +282,9 @@ export function modelDdl(model: Model, dialect: SqlDialect, options: DdlOptions 
   const blocks: string[] = [`-- DDL modelu „${model.manifest.name}“ · ${dialectLabel(dialect)}`];
 
   if (options.schemas) {
-    const schemas = [...new Set(tables.map((t) => findTableType(model.standards, t.type)?.schema).filter((s): s is string => !!s))];
+    const used = new Set(tables.map((t) => schemaOf(t, model)).filter((s): s is string => !!s));
+    // In the order of the layers, not of the first table that happens to use them.
+    const schemas = [...modelLayers(model).map((l) => l.code).filter((c) => used.has(c)), ...[...used].filter((c) => !modelLayers(model).some((l) => l.code === c))];
     if (spec.createSchema) blocks.push(schemas.map(spec.createSchema).join('\n'));
     else blocks.push(`-- Schémata (${schemas.join(', ')}) jsou v Oracle uživatelé, založte je zvlášť.`);
   }

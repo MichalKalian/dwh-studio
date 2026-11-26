@@ -1,5 +1,5 @@
-import { tableLayer } from './layers.ts';
-import { findTableType, newUid } from './tables.ts';
+import { schemaOf, tableLayer } from './layers.ts';
+import { newUid } from './tables.ts';
 import type { LoadPattern, Mapping, MappingColumn, MappingSource, Model, SqlDialect, Table } from './types.ts';
 
 /** Alias under which column expressions see the result of the Source SQL. */
@@ -44,14 +44,14 @@ type NamingModel = Pick<Model, 'manifest' | 'standards' | 'tables'>;
 
 /**
  * Id of a mapping by the model's naming template, e.g. CORE_CUST_MERGE. Placeholders:
- * {layer} (layer of the active scheme), {schema}, {table}, {pattern}. A table code that already
- * starts with the layer or schema is not prefixed twice (STG_CUST, not STG_STG_CUST).
+ * {layer} (layer of the table = its schema; {schema} means the same), {table}, {pattern}.
+ * A table code that already starts with the layer is not prefixed twice (STG_CUST, not STG_STG_CUST).
  */
 export function mappingIdFor(mapping: Pick<Mapping, 'target' | 'pattern'>, model: NamingModel): string {
   const table = model.tables.find((t) => t.code === mapping.target);
   const values: Record<string, string> = {
     layer: table ? tableLayer(table, model).code : '',
-    schema: (table && findTableType(model.standards, table.type)?.schema) ?? '',
+    schema: schemaOf(table, model) ?? '',
     table: mapping.target,
     pattern: PATTERN_CODES[mapping.pattern] ?? String(mapping.pattern).toUpperCase(),
   };
@@ -141,8 +141,7 @@ export function orphanColumns(mapping: Mapping, target: Table | undefined): Mapp
 }
 
 function qualifiedName(code: string, model: Model): string {
-  const table = model.tables.find((t) => t.code === code);
-  const schema = table ? findTableType(model.standards, table.type)?.schema : undefined;
+  const schema = schemaOf(model.tables.find((t) => t.code === code), model);
   return schema ? `${schema}.${code}` : code;
 }
 
@@ -173,6 +172,32 @@ export function sourceSqlSkeleton(mapping: Mapping, model: Model): string {
   const select = table?.columns.length ? table.columns.map((c) => `  ${a}.${c.code}`).join(',\n') : `  ${a}.*`;
   const joins = rest.map((s, i) => `\nLEFT JOIN ${qualifiedName(s.table, model)} ${alias(s, i + 1)}\n  ON 1 = 1 -- doplňte podmínku spojení`);
   return `SELECT\n${select}\nFROM ${qualifiedName(first.table, model)} ${a}${joins.join('')}\n`;
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * After the schema of tables changed (another layer scheme, another table type), rewrites
+ * schema-qualified references to those tables in the Source SQL: `CORE.CUST` → `L1.CUST`.
+ * Only exact `schema.table` pairs of model tables are touched; a table whose code changed
+ * at the same time is left alone.
+ */
+export function followSchemaChanges(mappings: Mapping[], before: Pick<Model, 'manifest' | 'standards' | 'tables'>, after: Pick<Model, 'manifest' | 'standards' | 'tables'>): Mapping[] {
+  const moved: { code: string; from: string; to: string }[] = [];
+  for (const b of before.tables) {
+    const a = after.tables.find((t) => t.uid === b.uid);
+    const from = schemaOf(b, before);
+    const to = schemaOf(a, after);
+    if (a && a.code === b.code && from && to && from !== to) moved.push({ code: b.code, from, to });
+  }
+  if (moved.length === 0) return mappings;
+  // One pass with all pairs, so that a swap of two schemas cannot rewrite a reference twice.
+  const pairs = new Map(moved.map((m) => [`${m.from}.${m.code}`.toUpperCase(), `${m.to}.${m.code}`]));
+  const pattern = new RegExp(`(?<![\\w.$])(${moved.map((m) => `${escapeRegExp(m.from)}\\s*\\.\\s*${escapeRegExp(m.code)}`).join('|')})(?![\\w$])`, 'gi');
+  return mappings.map((m) => {
+    const sourceSql = m.sourceSql.replace(pattern, (hit) => pairs.get(hit.replace(/\s/g, '').toUpperCase()) ?? hit);
+    return sourceSql === m.sourceSql ? m : { ...m, sourceSql };
+  });
 }
 
 /**

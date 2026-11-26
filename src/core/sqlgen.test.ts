@@ -266,3 +266,60 @@ describe('roles of standard columns', () => {
     expect(serializeModel(model)['standards/table-types.yaml']).toBe(files['standards/table-types.yaml']);
   });
 });
+
+describe('layers are database schemas', () => {
+  const base = exampleModel();
+  const scheme = (id: string): Model => ({ ...base, manifest: { ...base.manifest, layerScheme: id } });
+
+  it('puts tables into the schemas of the active layer scheme', () => {
+    const ddl = (id: string) => modelDdl(scheme(id), 'postgres', { schemas: true, foreignKeys: true }).sql;
+    expect(ddl('dwh')).toContain('CREATE SCHEMA IF NOT EXISTS STG;\nCREATE SCHEMA IF NOT EXISTS REF;\nCREATE SCHEMA IF NOT EXISTS CORE;\nCREATE SCHEMA IF NOT EXISTS HIST;\nCREATE SCHEMA IF NOT EXISTS MART;');
+    const levels = ddl('levels');
+    expect(levels).toContain('CREATE SCHEMA IF NOT EXISTS L0;\nCREATE SCHEMA IF NOT EXISTS L1;\nCREATE SCHEMA IF NOT EXISTS L2;\n\n');
+    expect(levels).toContain('CREATE TABLE L0.STG_CUST (');
+    expect(levels).toContain('CREATE TABLE L1.CUST_H (');
+    expect(levels).toContain('FOREIGN KEY (CNTRY_KEY) REFERENCES L1.REF_CNTRY (CNTRY_KEY);');
+    expect(levels).not.toMatch(/\b(STG|REF|CORE|HIST|MART)\./);
+    expect(loadSql(mappingOf(scheme('medallion'), 'D_CUST'), scheme('medallion')).sql).toContain('INSERT INTO GOLD.D_CUST (');
+  });
+
+  it('rewrites schema-qualified references in Source SQL when the scheme changes', async () => {
+    const { followSchemaChanges } = await import('./mappings.ts');
+    const odd: Mapping = {
+      ...mappingOf(base, 'CUST'),
+      sourceSql: "SELECT S.*, 'CORE.CUST' AS NOTE FROM stg . STG_CUST S JOIN REF.REF_CNTRY C ON 1 = 1 JOIN CORE.CUSTOMERS X ON 1 = 1 JOIN A.CORE.CUST Y ON 1 = 1 JOIN CORE.CUST Z ON 1 = 1",
+    };
+    const [moved] = followSchemaChanges([odd], base, scheme('medallion'));
+    // Known limit: text inside a string literal is rewritten too; unknown tables and longer names are not.
+    expect(moved.sourceSql).toBe(
+      "SELECT S.*, 'SILVER.CUST' AS NOTE FROM BRONZE.STG_CUST S JOIN SILVER.REF_CNTRY C ON 1 = 1 JOIN CORE.CUSTOMERS X ON 1 = 1 JOIN A.CORE.CUST Y ON 1 = 1 JOIN SILVER.CUST Z ON 1 = 1",
+    );
+    expect(followSchemaChanges(base.mappings, base, base)).toBe(base.mappings);
+    // Back again gives the original text of the example.
+    const there = followSchemaChanges(base.mappings, base, scheme('levels'));
+    expect(there[0].sourceSql).toContain('FROM L0.STG_CUST S\nLEFT JOIN L1.REF_CNTRY C');
+    expect(followSchemaChanges(there, scheme('levels'), base).map((m) => m.sourceSql)).toEqual(base.mappings.map((m) => m.sourceSql));
+  });
+
+  it('runs the example in DuckDB under another scheme, also after switching in the same database', async () => {
+    const { followSchemaChanges } = await import('./mappings.ts');
+    const { runModelTest } = await import('./testrun.ts');
+    const db = await (await DuckDBInstance.create(':memory:')).connect();
+    const engine = {
+      run: async (sql: string) => void (await db.run(sql)),
+      query: async (sql: string) => {
+        const r = await db.runAndReadAll(sql);
+        return { columns: r.columnNames(), rows: r.getRowsJson().map((row) => row.map((v) => (v === null ? null : String(v)))) };
+      },
+    };
+    const run = async (m: Model) => (await runModelTest(engine, m, { batch: 1, loadTs: "TIMESTAMP '2026-01-01 10:00:00'" })).map((s) => `${s.name}: ${s.ok ? s.rows ?? 'ok' : s.message}`);
+    expect((await run(base)).slice(-1)).toEqual(['MART_D_CUST_SCD2: 3']);
+
+    const gold = scheme('medallion');
+    const medallion = { ...gold, mappings: followSchemaChanges(base.mappings, base, gold) };
+    expect((await run(medallion)).slice(1)).toEqual(['REF_CNTRY: 3', 'REF_CUST_SGMT: 2', 'STG_CUST: 3', 'CORE_CUST_MERGE: 3', 'HIST_CUST_H_SCD2: 3', 'MART_D_CUST_SCD2: 3']);
+    const schemas = (await engine.query("SELECT DISTINCT table_schema FROM information_schema.tables ORDER BY 1")).rows.flat();
+    // The schemas of the previous scheme were dropped with the rest of the test database.
+    expect(schemas).toEqual(['BRONZE', 'GOLD', 'SILVER']);
+  });
+});

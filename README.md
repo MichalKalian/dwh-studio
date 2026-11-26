@@ -3,7 +3,7 @@
 Webový modelovací nástroj pro datové sklady (podobný PowerDesigneru). Model se ukládá jako YAML soubory
 v git repozitáři, takže každá větev může mít vlastní verzi modelu a změny se slučují přes pull requesty.
 
-## Funkce (verze 0.6)
+## Funkce (verze 0.7)
 
 - **Diagram datového modelu**: tabulky barevně podle typu, sloupce s PK/FK/BK, vazby s kardinalitou
   (crow's foot) a historizace. Diagram pro celý model i pro každou oblast, přetahování, zoom, automatické
@@ -18,9 +18,10 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
   Sloupce se při změně doménové tabulky synchronizují automaticky.
 - **Oblasti**: tabulka může patřit do více oblastí.
 - **Popisy anglicky a česky**: tabulky i sloupce mají zvlášť anglický a český popis.
-- **Vrstvy**: tabulky lze zobrazit v členění STG/REF/CORE/HIST/MART, L0/L1/L2 nebo Bronze/Silver/Gold.
-  Členění se volí v Nastavení a další lze doplnit do standardů. Mění jen seskupení a názvy vrstev,
-  schémata tabulek v databázi zůstávají.
+- **Vrstvy**: vrstva je schéma v databázi, tedy fyzická stránka modelu (oblasti jsou naproti tomu jen logické
+  celky). Členění vrstev se volí v Nastavení: STG/REF/CORE/HIST/MART, L0/L1/L2 nebo Bronze/Silver/Gold,
+  další lze doplnit do standardů. Podle něj se tabulky řadí do schémat v DDL i v plnění; při změně se
+  odkazy `schéma.tabulka` v Source SQL přepíšou samy.
 - **Vazby** mezi tabulkami. Sloupce cizího klíče se doplní automaticky.
 - **Mappingy**: pro cílovou tabulku se zadá vzor plnění (full load, incremental, merge/SCD1, SCD2), zdroje,
   Source SQL a výraz pro každý cílový sloupec. Mapping se pojmenuje podle standardu vrstva_tabulka_vzor
@@ -75,7 +76,7 @@ nebo v libovolném jiném repozitáři.
 
 ```
 dwh-model.yaml                 název modelu, verze formátu, SQL dialekt, pojmenování, členění vrstev, vypnuté kontroly
-standards/table-types.yaml     typy tabulek, jejich povinné sloupce a členění vrstev (lze upravit)
+standards/table-types.yaml     typy tabulek, jejich povinné sloupce a členění vrstev = schémata (lze upravit)
 glossary/glossary.yaml         glosář: anglický pojem → zkratka
 areas/<id>.yaml                jeden soubor na oblast
 tables/<KÓD>.yaml              jeden soubor na tabulku (sloupce a vazby)
