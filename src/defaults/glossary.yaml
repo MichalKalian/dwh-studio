@@ -1,0 +1,455 @@
+# Výchozí glosář DWH Studio: anglický pojem → zkratka pro generování kódů.
+# Domény: general (obecné), banking (bankovnictví), insurance (pojišťovnictví), energy (energetika).
+# Víceslovné pojmy mají přednost před jednotlivými slovy (např. "Account Number" → ACC_NUM).
+
+terms:
+  # --- general ---
+  - { en: Key, abbr: KEY, domain: general }
+  - { en: Id, abbr: ID, domain: general }
+  - { en: Identifier, abbr: IDENT, domain: general }
+  - { en: Code, abbr: CD, domain: general }
+  - { en: Name, abbr: NM, domain: general }
+  - { en: Short Name, abbr: SHRT_NM, domain: general }
+  - { en: Full Name, abbr: FULL_NM, domain: general }
+  - { en: First Name, abbr: FRST_NM, domain: general }
+  - { en: Last Name, abbr: LAST_NM, domain: general }
+  - { en: Middle Name, abbr: MID_NM, domain: general }
+  - { en: Description, abbr: DESC, domain: general }
+  - { en: Type, abbr: TP, domain: general }
+  - { en: Category, abbr: CAT, domain: general }
+  - { en: Class, abbr: CLASS, domain: general }
+  - { en: Group, abbr: GRP, domain: general }
+  - { en: Status, abbr: STAT, domain: general }
+  - { en: State, abbr: ST, domain: general }
+  - { en: Flag, abbr: FLG, domain: general }
+  - { en: Indicator, abbr: IND, domain: general }
+  - { en: Number, abbr: NUM, domain: general }
+  - { en: Count, abbr: CNT, domain: general }
+  - { en: Quantity, abbr: QTY, domain: general }
+  - { en: Amount, abbr: AMT, domain: general }
+  - { en: Value, abbr: VAL, domain: general }
+  - { en: Price, abbr: PRC, domain: general }
+  - { en: Rate, abbr: RT, domain: general }
+  - { en: Ratio, abbr: RATIO, domain: general }
+  - { en: Percentage, abbr: PCT, domain: general }
+  - { en: Total, abbr: TOT, domain: general }
+  - { en: Sum, abbr: SUM, domain: general }
+  - { en: Average, abbr: AVG, domain: general }
+  - { en: Minimum, abbr: MIN, domain: general }
+  - { en: Maximum, abbr: MAX, domain: general }
+  - { en: Balance, abbr: BAL, domain: general }
+  - { en: Limit, abbr: LMT, domain: general }
+  - { en: Date, abbr: DT, domain: general }
+  - { en: Time, abbr: TM, domain: general }
+  - { en: Timestamp, abbr: TS, domain: general }
+  - { en: Year, abbr: YR, domain: general }
+  - { en: Month, abbr: MTH, domain: general }
+  - { en: Day, abbr: DAY, domain: general }
+  - { en: Week, abbr: WK, domain: general }
+  - { en: Quarter, abbr: QTR, domain: general }
+  - { en: Period, abbr: PRD, domain: general }
+  - { en: Duration, abbr: DUR, domain: general }
+  - { en: Start, abbr: STRT, domain: general }
+  - { en: End, abbr: END, domain: general }
+  - { en: From, abbr: FROM, domain: general }
+  - { en: To, abbr: TO, domain: general }
+  - { en: Valid, abbr: VALID, domain: general }
+  - { en: Effective, abbr: EFF, domain: general }
+  - { en: Expiry, abbr: EXP, domain: general }
+  - { en: Expiration, abbr: EXPIR, domain: general }
+  - { en: Begin, abbr: BEG, domain: general }
+  - { en: Open, abbr: OPN, domain: general }
+  - { en: Close, abbr: CLS, domain: general }
+  - { en: Opening, abbr: OPEN, domain: general }
+  - { en: Closing, abbr: CLOSE, domain: general }
+  - { en: Creation, abbr: CRE, domain: general }
+  - { en: Created, abbr: CRTD, domain: general }
+  - { en: Insert, abbr: INS, domain: general }
+  - { en: Update, abbr: UPD, domain: general }
+  - { en: Updated, abbr: UPDTD, domain: general }
+  - { en: Delete, abbr: DEL, domain: general }
+  - { en: Deleted, abbr: DLTD, domain: general }
+  - { en: Load, abbr: LOAD, domain: general }
+  - { en: Batch, abbr: BATCH, domain: general }
+  - { en: Source, abbr: SRC, domain: general }
+  - { en: Source System, abbr: SRC_SYS, domain: general }
+  - { en: System, abbr: SYS, domain: general }
+  - { en: Target, abbr: TGT, domain: general }
+  - { en: Record, abbr: REC, domain: general }
+  - { en: Hash, abbr: HASH, domain: general }
+  - { en: Version, abbr: VER, domain: general }
+  - { en: Current, abbr: CURR, domain: general }
+  - { en: Previous, abbr: PREV, domain: general }
+  - { en: Next, abbr: NXT, domain: general }
+  - { en: Last, abbr: LST, domain: general }
+  - { en: First, abbr: FST, domain: general }
+  - { en: Primary, abbr: PRIM, domain: general }
+  - { en: Secondary, abbr: SEC, domain: general }
+  - { en: Main, abbr: MAIN, domain: general }
+  - { en: Default, abbr: DFLT, domain: general }
+  - { en: Original, abbr: ORIG, domain: general }
+  - { en: Actual, abbr: ACT, domain: general }
+  - { en: Planned, abbr: PLN, domain: general }
+  - { en: Estimated, abbr: EST, domain: general }
+  - { en: Expected, abbr: EXPCT, domain: general }
+  - { en: Reference, abbr: REF, domain: general }
+  - { en: External, abbr: EXT, domain: general }
+  - { en: Internal, abbr: INT, domain: general }
+  - { en: Parent, abbr: PAR, domain: general }
+  - { en: Child, abbr: CHLD, domain: general }
+  - { en: Level, abbr: LVL, domain: general }
+  - { en: Order, abbr: ORD, domain: general }
+  - { en: Sequence, abbr: SEQ, domain: general }
+  - { en: Line, abbr: LN, domain: general }
+  - { en: Item, abbr: ITM, domain: general }
+  - { en: Unit, abbr: UNT, domain: general }
+  - { en: Unit Of Measure, abbr: UOM, domain: general }
+  - { en: Currency, abbr: CCY, domain: general }
+  - { en: Country, abbr: CNTRY, domain: general }
+  - { en: Region, abbr: RGN, domain: general }
+  - { en: City, abbr: CITY, domain: general }
+  - { en: District, abbr: DSTRCT, domain: general }
+  - { en: Street, abbr: STR, domain: general }
+  - { en: House Number, abbr: HOUSE_NUM, domain: general }
+  - { en: Postal Code, abbr: PSTL_CD, domain: general }
+  - { en: Zip Code, abbr: ZIP_CD, domain: general }
+  - { en: Address, abbr: ADDR, domain: general }
+  - { en: Location, abbr: LOC, domain: general }
+  - { en: Latitude, abbr: LAT, domain: general }
+  - { en: Longitude, abbr: LON, domain: general }
+  - { en: Phone, abbr: PHN, domain: general }
+  - { en: Phone Number, abbr: PHN_NUM, domain: general }
+  - { en: Mobile, abbr: MOB, domain: general }
+  - { en: Email, abbr: EMAIL, domain: general }
+  - { en: Fax, abbr: FAX, domain: general }
+  - { en: Language, abbr: LANG, domain: general }
+  - { en: Gender, abbr: GNDR, domain: general }
+  - { en: Birth, abbr: BIRTH, domain: general }
+  - { en: Birth Date, abbr: BIRTH_DT, domain: general }
+  - { en: Death Date, abbr: DEATH_DT, domain: general }
+  - { en: Age, abbr: AGE, domain: general }
+  - { en: Nationality, abbr: NATNL, domain: general }
+  - { en: Citizenship, abbr: CTZN, domain: general }
+  - { en: Marital Status, abbr: MRTL_STAT, domain: general }
+  - { en: Education, abbr: EDU, domain: general }
+  - { en: Occupation, abbr: OCCP, domain: general }
+  - { en: Employer, abbr: EMPLR, domain: general }
+  - { en: Employee, abbr: EMP, domain: general }
+  - { en: Person, abbr: PRSN, domain: general }
+  - { en: Party, abbr: PTY, domain: general }
+  - { en: Individual, abbr: INDV, domain: general }
+  - { en: Organization, abbr: ORG, domain: general }
+  - { en: Company, abbr: CMPNY, domain: general }
+  - { en: Legal Entity, abbr: LGL_ENT, domain: general }
+  - { en: Registration Number, abbr: REG_NUM, domain: general }
+  - { en: Tax, abbr: TAX, domain: general }
+  - { en: Tax Number, abbr: TAX_NUM, domain: general }
+  - { en: Vat, abbr: VAT, domain: general }
+  - { en: Personal Identification Number, abbr: PIN, domain: general }
+  - { en: Document, abbr: DOC, domain: general }
+  - { en: Contract, abbr: CNTR, domain: general }
+  - { en: Agreement, abbr: AGRMT, domain: general }
+  - { en: Customer, abbr: CUST, domain: general }
+  - { en: Client, abbr: CLNT, domain: general }
+  - { en: Partner, abbr: PRTNR, domain: general }
+  - { en: Supplier, abbr: SUPP, domain: general }
+  - { en: Vendor, abbr: VNDR, domain: general }
+  - { en: Branch, abbr: BRNCH, domain: general }
+  - { en: Channel, abbr: CHNL, domain: general }
+  - { en: Segment, abbr: SGMT, domain: general }
+  - { en: Product, abbr: PROD, domain: general }
+  - { en: Service, abbr: SRVC, domain: general }
+  - { en: Event, abbr: EVT, domain: general }
+  - { en: Transaction, abbr: TXN, domain: general }
+  - { en: Payment, abbr: PMT, domain: general }
+  - { en: Invoice, abbr: INV, domain: general }
+  - { en: Fee, abbr: FEE, domain: general }
+  - { en: Charge, abbr: CHRG, domain: general }
+  - { en: Discount, abbr: DSCNT, domain: general }
+  - { en: Cost, abbr: COST, domain: general }
+  - { en: Revenue, abbr: REV, domain: general }
+  - { en: Income, abbr: INCM, domain: general }
+  - { en: Expense, abbr: EXPNS, domain: general }
+  - { en: Profit, abbr: PRFT, domain: general }
+  - { en: Loss, abbr: LOSS, domain: general }
+  - { en: Margin, abbr: MRGN, domain: general }
+  - { en: Budget, abbr: BDGT, domain: general }
+  - { en: Forecast, abbr: FCST, domain: general }
+  - { en: Plan, abbr: PLAN, domain: general }
+  - { en: Target Value, abbr: TGT_VAL, domain: general }
+  - { en: Score, abbr: SCORE, domain: general }
+  - { en: Rank, abbr: RNK, domain: general }
+  - { en: Rating, abbr: RTG, domain: general }
+  - { en: Risk, abbr: RISK, domain: general }
+  - { en: Reason, abbr: RSN, domain: general }
+  - { en: Comment, abbr: CMNT, domain: general }
+  - { en: Note, abbr: NOTE, domain: general }
+  - { en: Text, abbr: TXT, domain: general }
+  - { en: Message, abbr: MSG, domain: general }
+  - { en: Description Text, abbr: DESC_TXT, domain: general }
+  - { en: Url, abbr: URL, domain: general }
+  - { en: File, abbr: FILE, domain: general }
+  - { en: Path, abbr: PATH, domain: general }
+  - { en: Size, abbr: SZ, domain: general }
+  - { en: Weight, abbr: WGT, domain: general }
+  - { en: Length, abbr: LEN, domain: general }
+  - { en: Width, abbr: WDTH, domain: general }
+  - { en: Height, abbr: HGHT, domain: general }
+  - { en: Volume, abbr: VOL, domain: general }
+  - { en: Area, abbr: AREA, domain: general }
+  - { en: Capacity, abbr: CPCTY, domain: general }
+  - { en: User, abbr: USR, domain: general }
+  - { en: Role, abbr: ROLE, domain: general }
+  - { en: Owner, abbr: OWNR, domain: general }
+  - { en: Manager, abbr: MGR, domain: general }
+  - { en: Agent, abbr: AGNT, domain: general }
+  - { en: Department, abbr: DEPT, domain: general }
+  - { en: Cost Center, abbr: CC, domain: general }
+  - { en: Profit Center, abbr: PC, domain: general }
+  - { en: Legal, abbr: LGL, domain: general }
+  - { en: Regulatory, abbr: REGU, domain: general }
+  - { en: Report, abbr: RPT, domain: general }
+  - { en: Reporting, abbr: RPTG, domain: general }
+  - { en: Statistic, abbr: STATS, domain: general }
+  - { en: Snapshot, abbr: SNAP, domain: general }
+  - { en: History, abbr: HIST, domain: general }
+  - { en: Audit, abbr: AUD, domain: general }
+  - { en: Log, abbr: LOG, domain: general }
+  - { en: Error, abbr: ERR, domain: general }
+  - { en: Valid From, abbr: VALID_FROM, domain: general }
+  - { en: Valid To, abbr: VALID_TO, domain: general }
+  - { en: Is, abbr: IS, domain: general }
+  - { en: Has, abbr: HAS, domain: general }
+  - { en: Of, abbr: OF, domain: general }
+  - { en: By, abbr: BY, domain: general }
+  - { en: Per, abbr: PER, domain: general }
+  # --- banking ---
+  - { en: Bank, abbr: BNK, domain: banking }
+  - { en: Account, abbr: ACC, domain: banking }
+  - { en: Account Number, abbr: ACC_NUM, domain: banking }
+  - { en: Iban, abbr: IBAN, domain: banking }
+  - { en: Bic, abbr: BIC, domain: banking }
+  - { en: Swift, abbr: SWIFT, domain: banking }
+  - { en: Bank Code, abbr: BNK_CD, domain: banking }
+  - { en: Current Account, abbr: CUR_ACC, domain: banking }
+  - { en: Savings Account, abbr: SAV_ACC, domain: banking }
+  - { en: Deposit, abbr: DEP, domain: banking }
+  - { en: Term Deposit, abbr: TERM_DEP, domain: banking }
+  - { en: Loan, abbr: LOAN, domain: banking }
+  - { en: Mortgage, abbr: MTG, domain: banking }
+  - { en: Credit, abbr: CRDT, domain: banking }
+  - { en: Debit, abbr: DBT, domain: banking }
+  - { en: Credit Card, abbr: CRDT_CARD, domain: banking }
+  - { en: Debit Card, abbr: DBT_CARD, domain: banking }
+  - { en: Card, abbr: CARD, domain: banking }
+  - { en: Card Number, abbr: CARD_NUM, domain: banking }
+  - { en: Overdraft, abbr: OVRDRFT, domain: banking }
+  - { en: Interest, abbr: INTR, domain: banking }
+  - { en: Interest Rate, abbr: INTR_RT, domain: banking }
+  - { en: Principal, abbr: PRNCPL, domain: banking }
+  - { en: Installment, abbr: INSTL, domain: banking }
+  - { en: Repayment, abbr: RPYMT, domain: banking }
+  - { en: Maturity, abbr: MAT, domain: banking }
+  - { en: Maturity Date, abbr: MAT_DT, domain: banking }
+  - { en: Tenor, abbr: TNR, domain: banking }
+  - { en: Collateral, abbr: COLL, domain: banking }
+  - { en: Guarantee, abbr: GUAR, domain: banking }
+  - { en: Guarantor, abbr: GUARTR, domain: banking }
+  - { en: Exposure, abbr: EXPSR, domain: banking }
+  - { en: Default Probability, abbr: PD, domain: banking }
+  - { en: Loss Given Default, abbr: LGD, domain: banking }
+  - { en: Exposure At Default, abbr: EAD, domain: banking }
+  - { en: Provision, abbr: PROV, domain: banking }
+  - { en: Write Off, abbr: WOFF, domain: banking }
+  - { en: Delinquency, abbr: DLNQ, domain: banking }
+  - { en: Days Past Due, abbr: DPD, domain: banking }
+  - { en: Arrears, abbr: ARRS, domain: banking }
+  - { en: Credit Limit, abbr: CRDT_LMT, domain: banking }
+  - { en: Credit Score, abbr: CRDT_SCORE, domain: banking }
+  - { en: Disbursement, abbr: DSBRS, domain: banking }
+  - { en: Drawdown, abbr: DRWDN, domain: banking }
+  - { en: Facility, abbr: FCLTY, domain: banking }
+  - { en: Exchange Rate, abbr: EXCH_RT, domain: banking }
+  - { en: Exchange, abbr: EXCH, domain: banking }
+  - { en: Foreign Exchange, abbr: FX, domain: banking }
+  - { en: Transfer, abbr: TRF, domain: banking }
+  - { en: Standing Order, abbr: STND_ORD, domain: banking }
+  - { en: Direct Debit, abbr: DIR_DBT, domain: banking }
+  - { en: Beneficiary, abbr: BNFC, domain: banking }
+  - { en: Payer, abbr: PAYR, domain: banking }
+  - { en: Payee, abbr: PAYE, domain: banking }
+  - { en: Counterparty, abbr: CPTY, domain: banking }
+  - { en: Variable Symbol, abbr: VAR_SYM, domain: banking }
+  - { en: Constant Symbol, abbr: CONST_SYM, domain: banking }
+  - { en: Specific Symbol, abbr: SPEC_SYM, domain: banking }
+  - { en: Booking, abbr: BOOK, domain: banking }
+  - { en: Posting, abbr: PST, domain: banking }
+  - { en: Ledger, abbr: LDGR, domain: banking }
+  - { en: General Ledger, abbr: GL, domain: banking }
+  - { en: Chart Of Accounts, abbr: COA, domain: banking }
+  - { en: Atm, abbr: ATM, domain: banking }
+  - { en: Pos, abbr: POS, domain: banking }
+  - { en: Merchant, abbr: MRCH, domain: banking }
+  - { en: Authorization, abbr: AUTH, domain: banking }
+  - { en: Settlement, abbr: STLMT, domain: banking }
+  - { en: Clearing, abbr: CLR, domain: banking }
+  - { en: Securities, abbr: SECS, domain: banking }
+  - { en: Security, abbr: SCRTY, domain: banking }
+  - { en: Isin, abbr: ISIN, domain: banking }
+  - { en: Portfolio, abbr: PRTF, domain: banking }
+  - { en: Position, abbr: POSN, domain: banking }
+  - { en: Trade, abbr: TRD, domain: banking }
+  - { en: Instrument, abbr: INSTR, domain: banking }
+  - { en: Bond, abbr: BOND, domain: banking }
+  - { en: Share, abbr: SHR, domain: banking }
+  - { en: Fund, abbr: FND, domain: banking }
+  - { en: Dividend, abbr: DVDND, domain: banking }
+  - { en: Coupon, abbr: CPN, domain: banking }
+  - { en: Yield, abbr: YLD, domain: banking }
+  - { en: Market, abbr: MKT, domain: banking }
+  - { en: Market Value, abbr: MKT_VAL, domain: banking }
+  - { en: Nominal, abbr: NOM, domain: banking }
+  - { en: Notional, abbr: NTNL, domain: banking }
+  - { en: Kyc, abbr: KYC, domain: banking }
+  - { en: Aml, abbr: AML, domain: banking }
+  - { en: Sanction, abbr: SNCTN, domain: banking }
+  - { en: Fraud, abbr: FRAUD, domain: banking }
+  - { en: Politically Exposed Person, abbr: PEP, domain: banking }
+  - { en: Onboarding, abbr: ONBRD, domain: banking }
+  - { en: Relationship Manager, abbr: RM, domain: banking }
+  # --- insurance ---
+  - { en: Insurance, abbr: INSUR, domain: insurance }
+  - { en: Policy, abbr: PLCY, domain: insurance }
+  - { en: Policy Number, abbr: PLCY_NUM, domain: insurance }
+  - { en: Policyholder, abbr: PLCYHLDR, domain: insurance }
+  - { en: Insured, abbr: INSRD, domain: insurance }
+  - { en: Insurer, abbr: INSRR, domain: insurance }
+  - { en: Reinsurance, abbr: REINS, domain: insurance }
+  - { en: Reinsurer, abbr: REINSR, domain: insurance }
+  - { en: Coverage, abbr: CVRG, domain: insurance }
+  - { en: Cover, abbr: CVR, domain: insurance }
+  - { en: Rider, abbr: RDR, domain: insurance }
+  - { en: Premium, abbr: PREM, domain: insurance }
+  - { en: Gross Premium, abbr: GROSS_PREM, domain: insurance }
+  - { en: Net Premium, abbr: NET_PREM, domain: insurance }
+  - { en: Written Premium, abbr: WRTN_PREM, domain: insurance }
+  - { en: Earned Premium, abbr: ERND_PREM, domain: insurance }
+  - { en: Sum Insured, abbr: SUM_INSRD, domain: insurance }
+  - { en: Deductible, abbr: DDCT, domain: insurance }
+  - { en: Excess, abbr: XS, domain: insurance }
+  - { en: Claim, abbr: CLM, domain: insurance }
+  - { en: Claim Number, abbr: CLM_NUM, domain: insurance }
+  - { en: Claimant, abbr: CLMNT, domain: insurance }
+  - { en: Loss Date, abbr: LOSS_DT, domain: insurance }
+  - { en: Loss Event, abbr: LOSS_EVT, domain: insurance }
+  - { en: Reserve, abbr: RSRV, domain: insurance }
+  - { en: Incurred, abbr: INCRD, domain: insurance }
+  - { en: Paid, abbr: PAID, domain: insurance }
+  - { en: Outstanding, abbr: OUTST, domain: insurance }
+  - { en: Settlement Amount, abbr: STLMT_AMT, domain: insurance }
+  - { en: Benefit, abbr: BNFT, domain: insurance }
+  - { en: Underwriting, abbr: UW, domain: insurance }
+  - { en: Underwriter, abbr: UWR, domain: insurance }
+  - { en: Broker, abbr: BRKR, domain: insurance }
+  - { en: Commission, abbr: COMM, domain: insurance }
+  - { en: Endorsement, abbr: ENDRS, domain: insurance }
+  - { en: Renewal, abbr: RNWL, domain: insurance }
+  - { en: Cancellation, abbr: CNCL, domain: insurance }
+  - { en: Lapse, abbr: LAPSE, domain: insurance }
+  - { en: Surrender, abbr: SRNDR, domain: insurance }
+  - { en: Inception, abbr: INCPT, domain: insurance }
+  - { en: Inception Date, abbr: INCPT_DT, domain: insurance }
+  - { en: Annuity, abbr: ANNTY, domain: insurance }
+  - { en: Life, abbr: LIFE, domain: insurance }
+  - { en: Non Life, abbr: NON_LIFE, domain: insurance }
+  - { en: Health, abbr: HLTH, domain: insurance }
+  - { en: Motor, abbr: MOTOR, domain: insurance }
+  - { en: Vehicle, abbr: VEH, domain: insurance }
+  - { en: Property, abbr: PRPTY, domain: insurance }
+  - { en: Liability, abbr: LIAB, domain: insurance }
+  - { en: Accident, abbr: ACDNT, domain: insurance }
+  - { en: Travel, abbr: TRVL, domain: insurance }
+  - { en: Peril, abbr: PERIL, domain: insurance }
+  - { en: Tariff, abbr: TRFF, domain: insurance }
+  - { en: Actuarial, abbr: ACTR, domain: insurance }
+  - { en: Solvency, abbr: SOLV, domain: insurance }
+  - { en: Ifrs, abbr: IFRS, domain: insurance }
+  - { en: Contractual Service Margin, abbr: CSM, domain: insurance }
+  - { en: Risk Adjustment, abbr: RA, domain: insurance }
+  - { en: Cohort, abbr: COHRT, domain: insurance }
+  - { en: Mortality, abbr: MORT, domain: insurance }
+  - { en: Insured Object, abbr: INSRD_OBJ, domain: insurance }
+  - { en: Beneficiary Share, abbr: BNFC_SHR, domain: insurance }
+  # --- energy ---
+  - { en: Energy, abbr: ENRG, domain: energy }
+  - { en: Electricity, abbr: ELEC, domain: energy }
+  - { en: Gas, abbr: GAS, domain: energy }
+  - { en: Heat, abbr: HEAT, domain: energy }
+  - { en: Water, abbr: WTR, domain: energy }
+  - { en: Power, abbr: PWR, domain: energy }
+  - { en: Meter, abbr: MTR, domain: energy }
+  - { en: Metering, abbr: MTRG, domain: energy }
+  - { en: Meter Reading, abbr: MTR_RDNG, domain: energy }
+  - { en: Reading, abbr: RDNG, domain: energy }
+  - { en: Consumption, abbr: CNSMP, domain: energy }
+  - { en: Production, abbr: PRDCTN, domain: energy }
+  - { en: Generation, abbr: GEN, domain: energy }
+  - { en: Supply, abbr: SPLY, domain: energy }
+  - { en: Supply Point, abbr: SPLY_PNT, domain: energy }
+  - { en: Delivery Point, abbr: DLVRY_PNT, domain: energy }
+  - { en: Ean, abbr: EAN, domain: energy }
+  - { en: Eic, abbr: EIC, domain: energy }
+  - { en: Grid, abbr: GRID, domain: energy }
+  - { en: Distribution, abbr: DSTRB, domain: energy }
+  - { en: Distribution System Operator, abbr: DSO, domain: energy }
+  - { en: Transmission, abbr: TRNSM, domain: energy }
+  - { en: Transmission System Operator, abbr: TSO, domain: energy }
+  - { en: Network, abbr: NTWRK, domain: energy }
+  - { en: Substation, abbr: SUBST, domain: energy }
+  - { en: Transformer, abbr: TRNSF, domain: energy }
+  - { en: Voltage, abbr: VLTG, domain: energy }
+  - { en: Current Value, abbr: CUR_VAL, domain: energy }
+  - { en: Phase, abbr: PHS, domain: energy }
+  - { en: Installed Capacity, abbr: INST_CPCTY, domain: energy }
+  - { en: Reserved Capacity, abbr: RSRV_CPCTY, domain: energy }
+  - { en: Circuit Breaker, abbr: CB, domain: energy }
+  - { en: Kilowatt Hour, abbr: KWH, domain: energy }
+  - { en: Megawatt Hour, abbr: MWH, domain: energy }
+  - { en: Kilowatt, abbr: KW, domain: energy }
+  - { en: Megawatt, abbr: MW, domain: energy }
+  - { en: Cubic Meter, abbr: M3, domain: energy }
+  - { en: Load Profile, abbr: LOAD_PRFL, domain: energy }
+  - { en: Profile, abbr: PRFL, domain: energy }
+  - { en: Interval, abbr: INTRVL, domain: energy }
+  - { en: Tariff Rate, abbr: TRFF_RT, domain: energy }
+  - { en: Distribution Rate, abbr: DSTRB_RT, domain: energy }
+  - { en: Commodity, abbr: CMDTY, domain: energy }
+  - { en: Spot, abbr: SPOT, domain: energy }
+  - { en: Futures, abbr: FUT, domain: energy }
+  - { en: Imbalance, abbr: IMBAL, domain: energy }
+  - { en: Balancing, abbr: BLNCG, domain: energy }
+  - { en: Renewable, abbr: RNWBL, domain: energy }
+  - { en: Solar, abbr: SOLAR, domain: energy }
+  - { en: Wind, abbr: WIND, domain: energy }
+  - { en: Hydro, abbr: HYDRO, domain: energy }
+  - { en: Nuclear, abbr: NUCL, domain: energy }
+  - { en: Coal, abbr: COAL, domain: energy }
+  - { en: Plant, abbr: PLNT, domain: energy }
+  - { en: Power Plant, abbr: PWR_PLNT, domain: energy }
+  - { en: Outage, abbr: OUTG, domain: energy }
+  - { en: Emission, abbr: EMSN, domain: energy }
+  - { en: Carbon, abbr: CRBN, domain: energy }
+  - { en: Certificate, abbr: CERT, domain: energy }
+  - { en: Billing, abbr: BLLNG, domain: energy }
+  - { en: Bill, abbr: BILL, domain: energy }
+  - { en: Advance Payment, abbr: ADV_PMT, domain: energy }
+  - { en: Self Reading, abbr: SELF_RDNG, domain: energy }
+  - { en: Estimated Reading, abbr: EST_RDNG, domain: energy }
+  - { en: Disconnection, abbr: DSCNCT, domain: energy }
+  - { en: Connection, abbr: CNCT, domain: energy }
+  - { en: Prosumer, abbr: PRSMR, domain: energy }
+  - { en: Feed In, abbr: FEED_IN, domain: energy }
+  - { en: Storage, abbr: STRG, domain: energy }
+  - { en: Battery, abbr: BTRY, domain: energy }
+  - { en: Charging Station, abbr: CHRG_STN, domain: energy }
+  - { en: Heat Pump, abbr: HEAT_PMP, domain: energy }

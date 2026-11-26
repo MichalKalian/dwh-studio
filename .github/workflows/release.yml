@@ -1,0 +1,35 @@
+# Publishes a GitHub release when a tag like v0.2.0 is pushed. The release contains the
+# single-file app (dwh-studio.html) and its notes come from the matching CHANGELOG.md section.
+# Running apps check this release feed and show "a new version is available".
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Check version matches tag
+        run: test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
+      - run: npm run build
+      - name: Release notes from CHANGELOG
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk -v v="$VERSION" '/^## /{p = index($0, v) > 0; next} p' CHANGELOG.md > notes.md
+          cp dist/index.html dwh-studio.html
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dwh-studio.html --title "DWH Studio ${GITHUB_REF_NAME#v}" --notes-file notes.md

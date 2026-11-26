@@ -1,0 +1,77 @@
+name: Customer
+code: CUST
+type: domain
+areas:
+  - customer
+  - account
+columns:
+  - name: Customer Key
+    code: CUST_KEY
+    type: bigint
+    nullable: false
+    origin: standard
+    pk: true
+    description: Surrogate klíč.
+  - name: Customer Number
+    code: CUST_NUM
+    type: string(20)
+    nullable: false
+    origin: user
+    bk: true
+  - name: First Name
+    code: FRST_NM
+    type: string(100)
+    nullable: true
+    origin: user
+  - name: Last Name
+    code: LAST_NM
+    type: string(100)
+    nullable: true
+    origin: user
+  - name: Birth Date
+    code: BIRTH_DT
+    type: date
+    nullable: true
+    origin: user
+  - name: Email
+    code: EMAIL
+    type: string(200)
+    nullable: true
+    origin: user
+  - name: Personal Identification Number
+    code: PIN
+    type: string(20)
+    nullable: true
+    origin: user
+  - name: Source System Code
+    code: SRC_SYS_CD
+    type: string(30)
+    nullable: false
+    origin: standard
+    description: Kód zdrojového systému.
+  - name: Insert Timestamp
+    code: INS_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Čas vložení záznamu.
+  - name: Update Timestamp
+    code: UPD_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Čas poslední změny záznamu.
+  - name: Batch Id
+    code: BATCH_ID
+    type: bigint
+    nullable: false
+    origin: standard
+    description: Identifikátor dávky poslední změny.
+  - name: Deleted Flag
+    code: DEL_FLG
+    type: boolean
+    nullable: false
+    origin: standard
+    description: Příznak smazání ve zdroji (soft delete).
+relations: []
+historized_table: CUST_H

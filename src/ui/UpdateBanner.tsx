@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react';
+import { checkForUpdate, compareVersions, type ReleaseInfo } from '../core/version.ts';
+import changelog from '../../CHANGELOG.md?raw';
+
+const SEEN_KEY = 'dwh-studio.lastSeenVersion';
+const DISMISS_KEY = 'dwh-studio.dismissedUpdate';
+
+/** Section of CHANGELOG.md for the given version ("## 0.1.0 …" up to the next "## "). */
+function changelogFor(version: string): string {
+  const lines = changelog.split('\n');
+  const start = lines.findIndex((l) => l.startsWith('## ') && l.includes(version));
+  if (start === -1) return '';
+  const end = lines.findIndex((l, i) => i > start && l.startsWith('## '));
+  return lines.slice(start + 1, end === -1 ? undefined : end).join('\n').trim();
+}
+
+function Notes({ text }: { text: string }) {
+  return (
+    <ul className="notes">
+      {text
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l.startsWith('-') || l.startsWith('*'))
+        .map((l, i) => (
+          <li key={i}>{l.replace(/^[-*]\s*/, '')}</li>
+        ))}
+    </ul>
+  );
+}
+
+/**
+ * Shows (1) a banner when GitHub has a newer release of DWH Studio and
+ * (2) a one-time "What's new" dialog after the app itself was updated.
+ */
+export function UpdateBanner() {
+  const [release, setRelease] = useState<ReleaseInfo>();
+  const [whatsNew, setWhatsNew] = useState<string>();
+
+  useEffect(() => {
+    void checkForUpdate(__APP_VERSION__).then((r) => {
+      if (r && localStorage.getItem(DISMISS_KEY) !== r.version) setRelease(r);
+    });
+    const seen = localStorage.getItem(SEEN_KEY);
+    if (seen && compareVersions(__APP_VERSION__, seen) > 0) {
+      const notes = changelogFor(__APP_VERSION__);
+      if (notes) setWhatsNew(notes);
+    }
+    localStorage.setItem(SEEN_KEY, __APP_VERSION__);
+  }, []);
+
+  return (
+    <>
+      {release && (
+        <div className="update-banner">
+          <span>
+            <b>K dispozici je nová verze DWH Studio {release.version}</b> ({release.name}). Používáte {__APP_VERSION__}.
+          </span>
+          <details>
+            <summary>Co je nového</summary>
+            <Notes text={release.notes} />
+          </details>
+          <a href={release.url} target="_blank" rel="noreferrer">
+            Stáhnout
+          </a>
+          <button
+            onClick={() => {
+              localStorage.setItem(DISMISS_KEY, release.version);
+              setRelease(undefined);
+            }}
+          >
+            Skrýt
+          </button>
+        </div>
+      )}
+      {whatsNew && (
+        <div className="modal-backdrop" onClick={() => setWhatsNew(undefined)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>Co je nového ve verzi {__APP_VERSION__}</h2>
+            <Notes text={whatsNew} />
+            <button className="primary" onClick={() => setWhatsNew(undefined)}>
+              Rozumím
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

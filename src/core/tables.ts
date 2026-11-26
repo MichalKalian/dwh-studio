@@ -1,0 +1,274 @@
+import { GlossaryIndex } from './codegen.ts';
+import type { Column, ColumnTemplate, Model, NamingConvention, Standards, Table, TableType } from './types.ts';
+
+/** Everything the table operations need: standards, glossary lookup and naming. */
+export interface ModelContext {
+  standards: Standards;
+  glossary: GlossaryIndex;
+  naming: NamingConvention;
+}
+
+export function createContext(model: Model): ModelContext {
+  return {
+    standards: model.standards,
+    glossary: new GlossaryIndex(model.glossary),
+    naming: model.manifest.naming,
+  };
+}
+
+let uidCounter = 0;
+/** Runtime identity for a table (stable while its code is being edited). */
+export function newUid(): string {
+  uidCounter += 1;
+  return `t${Date.now().toString(36)}${uidCounter}`;
+}
+
+export function findTableType(standards: Standards, id: string): TableType | undefined {
+  return standards.tableTypes.find((t) => t.id === id);
+}
+
+function requireTableType(standards: Standards, id: string): TableType {
+  const type = findTableType(standards, id);
+  if (!type) throw new Error(`Neznámý typ tabulky: ${id}`);
+  return type;
+}
+
+/** Glossary code of the table name without the type's prefix/suffix. */
+export function baseCodeFor(name: string, ctx: ModelContext): string {
+  return ctx.glossary.generate(name, ctx.naming).code;
+}
+
+export function tableCodeFor(name: string, type: TableType, ctx: ModelContext): string {
+  return `${type.codePrefix ?? ''}${baseCodeFor(name, ctx)}${type.codeSuffix ?? ''}`;
+}
+
+/** Strips the type's prefix/suffix from a table code. */
+export function baseCodeOf(table: Table, type: TableType | undefined): string {
+  let code = table.code;
+  if (type?.codePrefix && code.startsWith(type.codePrefix)) code = code.slice(type.codePrefix.length);
+  if (type?.codeSuffix && code.endsWith(type.codeSuffix)) code = code.slice(0, -type.codeSuffix.length);
+  return code;
+}
+
+interface TemplateVars {
+  code: string;
+  base_code: string;
+  name: string;
+  base_name: string;
+  source_code: string;
+  source_base_code: string;
+  source_name: string;
+}
+
+function fill(text: string, vars: TemplateVars): string {
+  return text.replace(/\{(\w+)\}/g, (m, key: string) => (key in vars ? vars[key as keyof TemplateVars] : m));
+}
+
+function templateVars(table: Table, type: TableType, ctx: ModelContext, source?: Table): TemplateVars {
+  const sourceType = source ? findTableType(ctx.standards, source.type) : undefined;
+  return {
+    code: table.code,
+    base_code: baseCodeOf(table, type),
+    name: table.name,
+    base_name: source?.name ?? table.name,
+    source_code: source?.code ?? table.code,
+    source_base_code: source ? baseCodeOf(source, sourceType) : baseCodeOf(table, type),
+    source_name: source?.name ?? table.name,
+  };
+}
+
+function columnFromTemplate(t: ColumnTemplate, vars: TemplateVars): Column {
+  const col: Column = {
+    name: fill(t.name, vars),
+    code: fill(t.code, vars),
+    type: t.type,
+    nullable: t.nullable ?? false,
+    origin: 'standard',
+  };
+  if (t.pk) col.pk = true;
+  if (t.description) col.description = t.description;
+  return col;
+}
+
+/**
+ * Rebuilds the standard (mandatory) columns of a table from its type's templates.
+ * User columns and columns copied into a historized table are kept in between.
+ */
+export function applyStandardColumns(table: Table, ctx: ModelContext, source?: Table): Table {
+  const type = requireTableType(ctx.standards, table.type);
+  const vars = templateVars(table, type, ctx, source);
+  const start = type.mandatoryColumns.filter((t) => t.position === 'start').map((t) => columnFromTemplate(t, vars));
+  const end = type.mandatoryColumns.filter((t) => t.position === 'end').map((t) => columnFromTemplate(t, vars));
+  const standardCodes = new Set([...start, ...end].map((c) => c.code));
+  const middle = table.columns.filter((c) => c.origin !== 'standard' && !standardCodes.has(c.code));
+  return { ...table, columns: [...start, ...middle, ...end] };
+}
+
+/** Recomputes codes of user columns whose code is not locked. */
+export function regenerateColumnCodes(table: Table, ctx: ModelContext): Table {
+  return {
+    ...table,
+    columns: table.columns.map((c) =>
+      c.origin === 'standard' || c.origin === 'historized' || c.codeLocked
+        ? c
+        : { ...c, code: ctx.glossary.generate(c.name, ctx.naming).code },
+    ),
+  };
+}
+
+export function createTable(name: string, typeId: string, ctx: ModelContext, areas: string[] = []): Table {
+  const type = requireTableType(ctx.standards, typeId);
+  const table: Table = {
+    uid: newUid(),
+    name,
+    code: tableCodeFor(name, type, ctx),
+    type: typeId,
+    areas,
+    columns: [],
+    relations: [],
+  };
+  return applyStandardColumns(table, ctx);
+}
+
+/** Applies a change of name and/or type, regenerating codes and standard columns. */
+export function updateTableHeader(
+  table: Table,
+  changes: { name?: string; type?: string; code?: string },
+  ctx: ModelContext,
+  /** For a historized table: the table it historizes (needed by its column templates). */
+  source?: Table,
+): Table {
+  const next: Table = { ...table, ...('name' in changes ? { name: changes.name! } : {}) };
+  if (changes.type) next.type = changes.type;
+  const type = requireTableType(ctx.standards, next.type);
+  if (changes.code !== undefined) {
+    next.code = changes.code;
+    next.codeLocked = true;
+  } else if (!next.codeLocked) {
+    next.code = tableCodeFor(next.name, type, ctx);
+  }
+  return applyStandardColumns(next, ctx, source);
+}
+
+export function newUserColumn(name: string, ctx: ModelContext): Column {
+  return {
+    name,
+    code: ctx.glossary.generate(name, ctx.naming).code,
+    type: 'string(100)',
+    nullable: true,
+    origin: 'user',
+  };
+}
+
+/** Name of the historized companion table, e.g. "Customer" → "Customer History". */
+export function historizedName(source: Table, sourceType: TableType): string {
+  return `${source.name} ${sourceType.historizedNameSuffix ?? 'History'}`;
+}
+
+function copiedColumns(source: Table): Column[] {
+  return source.columns
+    .filter((c) => c.origin !== 'standard')
+    .map((c) => {
+      const copy: Column = { ...c, origin: 'historized', codeLocked: true };
+      delete copy.pk;
+      return copy;
+    });
+}
+
+/**
+ * Creates (or refreshes) the historized table of a domain table.
+ * Returns the updated source table and the historized table.
+ */
+export function generateHistorized(
+  source: Table,
+  ctx: ModelContext,
+  existing?: Table,
+): { source: Table; historized: Table } {
+  const sourceType = requireTableType(ctx.standards, source.type);
+  if (!sourceType.historizedType) {
+    throw new Error(`Typ tabulky ${sourceType.name} nepodporuje historizaci.`);
+  }
+  const histType = requireTableType(ctx.standards, sourceType.historizedType);
+  const name = historizedName(source, sourceType);
+  const code = `${histType.codePrefix ?? ''}${baseCodeOf(source, sourceType)}${histType.codeSuffix ?? ''}`;
+
+  const base: Table = existing
+    ? { ...existing }
+    : { uid: newUid(), name, code, type: histType.id, areas: [...source.areas], columns: [], relations: [] };
+  if (!existing?.codeLocked) {
+    base.code = code;
+    base.name = name;
+  }
+  base.historizes = source.code;
+
+  // Keep columns the user added directly to the historized table; replace the copied ones.
+  const ownColumns = base.columns.filter((c) => c.origin === 'user');
+  base.columns = [...copiedColumns(source), ...ownColumns];
+
+  const sourceKey = source.columns.find((c) => c.pk && c.origin === 'standard');
+  const relations = base.relations.filter((r) => r.to !== source.code);
+  if (sourceKey) {
+    relations.unshift({
+      name: `${base.code}_${source.code}_FK`,
+      to: source.code,
+      columns: [{ from: sourceKey.code, to: sourceKey.code }],
+      cardinality: 'N:1',
+    });
+  }
+  base.relations = relations;
+
+  const historized = applyStandardColumns(base, ctx, source);
+  return { source: { ...source, historizedTable: historized.code }, historized };
+}
+
+/**
+ * After a parent table's key columns were renamed (e.g. CUST_KEY → CLNT_KEY because the table was
+ * renamed), updates relations pointing to it and the matching foreign key columns in child tables.
+ */
+export function renameKeyReferences(tables: Table[], parentCode: string, renames: Map<string, { code: string; name: string }>): Table[] {
+  if (renames.size === 0) return tables;
+  return tables.map((t) => {
+    if (t.code === parentCode || !t.relations.some((r) => r.to === parentCode)) return t;
+    const childRenames = new Map<string, { code: string; name: string }>();
+    const relations = t.relations.map((r) => {
+      if (r.to !== parentCode) return r;
+      return {
+        ...r,
+        columns: r.columns.map((rc) => {
+          const to = renames.get(rc.to);
+          if (!to) return rc;
+          if (rc.from === rc.to) childRenames.set(rc.from, to);
+          return { from: rc.from === rc.to ? to.code : rc.from, to: to.code };
+        }),
+      };
+    });
+    const columns = t.columns.map((c) => {
+      const to = childRenames.get(c.code);
+      return to && c.origin !== 'standard' ? { ...c, code: to.code, name: to.name } : c;
+    });
+    return { ...t, relations, columns };
+  });
+}
+
+/** Renames all references to a table code across the model (relations, historization links). */
+export function renameTableReferences(tables: Table[], oldCode: string, newCode: string): Table[] {
+  if (oldCode === newCode) return tables;
+  return tables.map((t) => {
+    let changed = false;
+    const relations = t.relations.map((r) => {
+      if (r.to !== oldCode) return r;
+      changed = true;
+      return { ...r, to: newCode };
+    });
+    const next: Table = { ...t, relations };
+    if (t.historizes === oldCode) {
+      next.historizes = newCode;
+      changed = true;
+    }
+    if (t.historizedTable === oldCode) {
+      next.historizedTable = newCode;
+      changed = true;
+    }
+    return changed ? next : t;
+  });
+}

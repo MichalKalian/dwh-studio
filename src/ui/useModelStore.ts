@@ -1,0 +1,221 @@
+import { useCallback, useMemo, useState } from 'react';
+import { createContext as createModelContext, renameKeyReferences, generateHistorized, regenerateColumnCodes, renameTableReferences, tableCodeFor, findTableType, applyStandardColumns } from '../core/tables.ts';
+import type { Area, GlossaryTerm, Model, ModelManifest, Table } from '../core/types.ts';
+import { changedFiles, loadModel, saveModel, type FileMap, type ModelStorage } from '../core/yamlio.ts';
+import { validateModel } from '../core/validate.ts';
+
+export interface Session {
+  storage: ModelStorage;
+  model: Model;
+  snapshot: FileMap;
+}
+
+/** Keeps the historized companion of `source` in sync after the source changed. */
+function syncHistorized(tables: Table[], source: Table, model: Model): Table[] {
+  if (!source.historizedTable) return tables;
+  const existing = tables.find((t) => t.code === source.historizedTable && t.historizes === source.code);
+  if (!existing) return tables;
+  const ctx = createModelContext(model);
+  try {
+    const { source: src, historized } = generateHistorized(source, ctx, existing);
+    let next = tables.map((t) => (t.uid === existing.uid ? historized : t.uid === source.uid ? src : t));
+    // The historized table's code follows the source's code (CUST → CUST_H).
+    if (existing.code !== historized.code) next = renameTableReferences(next, existing.code, historized.code);
+    return next;
+  } catch {
+    return tables;
+  }
+}
+
+function sortTables(tables: Table[]): Table[] {
+  return [...tables].sort((a, b) => a.code.localeCompare(b.code));
+}
+
+export function useModelStore() {
+  const [session, setSession] = useState<Session>();
+  const [busy, setBusy] = useState(false);
+
+  const open = useCallback(async (storage: ModelStorage) => {
+    setBusy(true);
+    try {
+      const { model, files } = await loadModel(storage);
+      setSession({ storage, model, snapshot: files });
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  /** Starts a brand-new model in `storage` and writes it immediately. */
+  const create = useCallback(async (storage: ModelStorage, model: Model) => {
+    setBusy(true);
+    try {
+      model.manifest.savedWith = __APP_VERSION__;
+      const snapshot = await saveModel(storage, model, {}, __APP_VERSION__);
+      setSession({ storage, model, snapshot });
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const close = useCallback(() => setSession(undefined), []);
+
+  const save = useCallback(async () => {
+    if (!session) return;
+    setBusy(true);
+    try {
+      const snapshot = await saveModel(session.storage, session.model, session.snapshot, __APP_VERSION__);
+      setSession({ ...session, model: { ...session.model, manifest: { ...session.model.manifest, savedWith: __APP_VERSION__ } }, snapshot });
+    } finally {
+      setBusy(false);
+    }
+  }, [session]);
+
+  const reload = useCallback(async () => {
+    if (session) await open(session.storage);
+  }, [session, open]);
+
+  const mutate = useCallback((fn: (m: Model) => Model) => {
+    setSession((s) => (s ? { ...s, model: fn(s.model) } : s));
+  }, []);
+
+  const model = session?.model;
+  const dirtyFiles = useMemo(() => (session ? changedFiles(session.model, session.snapshot) : []), [session]);
+  const issues = useMemo(() => (model ? validateModel(model) : []), [model]);
+
+  const actions = useMemo(
+    () => ({
+      addTable(table: Table) {
+        mutate((m) => ({ ...m, tables: sortTables([...m.tables, table]) }));
+      },
+
+      /** Replaces the table with the same uid, keeping references and historization in sync. */
+      updateTable(next: Table) {
+        mutate((m) => {
+          const old = m.tables.find((t) => t.uid === next.uid);
+          if (!old) return m;
+          let tables = m.tables.map((t) => (t.uid === next.uid ? next : t));
+          // Only follow a rename when no other table already uses the new code.
+          if (!m.tables.some((t) => t.uid !== next.uid && t.code === next.code)) {
+            tables = renameTableReferences(tables, old.code, next.code);
+            // Standard key columns follow the table code (CUST_KEY → CLNT_KEY); fix FKs pointing to them.
+            const oldKeys = old.columns.filter((c) => c.pk && c.origin === 'standard');
+            const newKeys = next.columns.filter((c) => c.pk && c.origin === 'standard');
+            const renames = new Map<string, { code: string; name: string }>();
+            oldKeys.forEach((c, i) => {
+              const n = newKeys[i];
+              if (n && n.code !== c.code) renames.set(c.code, { code: n.code, name: n.name });
+            });
+            tables = renameKeyReferences(tables, next.code, renames);
+          }
+          const updated = tables.find((t) => t.uid === next.uid)!;
+          tables = syncHistorized(tables, updated, m);
+          return { ...m, tables: sortTables(tables) };
+        });
+      },
+
+      deleteTable(uid: string) {
+        mutate((m) => {
+          const code = m.tables.find((t) => t.uid === uid)?.code;
+          return {
+          ...m,
+          tables: m.tables
+            .filter((t) => t.uid !== uid)
+            .map((t) => {
+              if (t.historizedTable !== code && t.historizes !== code) return t;
+              const copy = { ...t };
+              if (copy.historizedTable === code) delete copy.historizedTable;
+              if (copy.historizes === code) delete copy.historizes;
+              return copy;
+            }),
+          };
+        });
+      },
+
+      createHistorized(uid: string) {
+        mutate((m) => {
+          const source = m.tables.find((t) => t.uid === uid);
+          if (!source) return m;
+          const existing = source.historizedTable ? m.tables.find((t) => t.code === source.historizedTable) : undefined;
+          const { source: src, historized } = generateHistorized(source, createModelContext(m), existing);
+          // The UI checks for a code conflict up front; never overwrite an unrelated table.
+          if (!existing && m.tables.some((t) => t.code === historized.code)) return m;
+          const tables = m.tables.filter((t) => t.uid !== uid && t.uid !== existing?.uid);
+          return { ...m, tables: sortTables([...tables, src, historized]) };
+        });
+      },
+
+      saveArea(area: Area, oldId?: string) {
+        mutate((m) => {
+          const id = oldId ?? area.id;
+          const exists = m.areas.some((a) => a.id === id);
+          const areas = exists ? m.areas.map((a) => (a.id === id ? area : a)) : [...m.areas, area];
+          const tables =
+            oldId && oldId !== area.id
+              ? m.tables.map((t) => (t.areas.includes(oldId) ? { ...t, areas: t.areas.map((a) => (a === oldId ? area.id : a)) } : t))
+              : m.tables;
+          return { ...m, areas: areas.sort((a, b) => a.name.localeCompare(b.name)), tables };
+        });
+      },
+
+      deleteArea(id: string) {
+        mutate((m) => ({
+          ...m,
+          areas: m.areas.filter((a) => a.id !== id),
+          tables: m.tables.map((t) => (t.areas.includes(id) ? { ...t, areas: t.areas.filter((a) => a !== id) } : t)),
+        }));
+      },
+
+      setGlossary(terms: GlossaryTerm[]) {
+        mutate((m) => ({ ...m, glossary: { ...m.glossary, terms } }));
+      },
+
+      setManifest(manifest: ModelManifest) {
+        mutate((m) => ({ ...m, manifest }));
+      },
+
+      /** Regenerates all unlocked table and column codes from the current glossary. */
+      regenerateAllCodes() {
+        mutate((m) => {
+          const ctx = createModelContext(m);
+          let tables = m.tables;
+          const renames: [string, string][] = [];
+          tables = tables.map((t) => {
+            const type = findTableType(m.standards, t.type);
+            if (!type) return t;
+            let next = t;
+            if (!t.codeLocked && !t.historizes) {
+              const code = tableCodeFor(t.name, type, ctx);
+              if (code !== t.code) renames.push([t.code, code]);
+              next = { ...t, code };
+            }
+            return regenerateColumnCodes(next, ctx);
+          });
+          for (const [from, to] of renames) tables = renameTableReferences(tables, from, to);
+          // Standard columns depend on table codes; rebuild them, then historized tables from their sources.
+          tables = tables.map((t) => (t.historizes ? t : applyStandardColumns(t, ctx)));
+          let result = { ...m, tables };
+          for (const t of tables.filter((x) => x.historizedTable)) {
+            const src = result.tables.find((x) => x.uid === t.uid)!;
+            const hist = result.tables.find((x) => x.code === src.historizedTable);
+            if (!hist) continue;
+            const { historized } = generateHistorized(src, ctx, { ...hist, codeLocked: hist.codeLocked });
+            result = {
+              ...result,
+              tables: renameTableReferences(
+                result.tables.map((x) => (x.uid === hist.uid ? historized : x)),
+                hist.code,
+                historized.code,
+              ),
+            };
+          }
+          return { ...result, tables: sortTables(result.tables) };
+        });
+      },
+    }),
+    [mutate],
+  );
+
+  return { session, model, busy, dirtyFiles, issues, open, create, close, save, reload, actions };
+}
+
+export type ModelStore = ReturnType<typeof useModelStore>;

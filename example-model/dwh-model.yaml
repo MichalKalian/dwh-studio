@@ -1,0 +1,8 @@
+name: Ukázkový model – banka
+description: "Ukázka DWH Studio: zákazník, účet, měna a jejich historie."
+format_version: 1
+saved_with: 0.1.0
+sql_dialect: snowflake
+naming:
+  separator: _
+  max_length: 30

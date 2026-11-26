@@ -1,0 +1,50 @@
+name: Customer
+code: STG_CUST
+type: stage
+areas:
+  - customer
+columns:
+  - name: Customer Number
+    code: CUST_NUM
+    type: string(20)
+    nullable: true
+    origin: user
+  - name: First Name
+    code: FRST_NM
+    type: string(100)
+    nullable: true
+    origin: user
+  - name: Last Name
+    code: LAST_NM
+    type: string(100)
+    nullable: true
+    origin: user
+  - name: Birth Date
+    code: BIRTH_DT
+    type: string(10)
+    nullable: true
+    origin: user
+  - name: Email
+    code: EMAIL
+    type: string(200)
+    nullable: true
+    origin: user
+  - name: Load Timestamp
+    code: LOAD_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Čas načtení záznamu do DWH.
+  - name: Source System Code
+    code: SRC_SYS_CD
+    type: string(30)
+    nullable: false
+    origin: standard
+    description: Kód zdrojového systému.
+  - name: Batch Id
+    code: BATCH_ID
+    type: bigint
+    nullable: false
+    origin: standard
+    description: Identifikátor dávky
+relations: []

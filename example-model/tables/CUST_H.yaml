@@ -1,0 +1,102 @@
+name: Customer History
+code: CUST_H
+type: historized
+areas:
+  - customer
+  - account
+columns:
+  - name: Customer Key
+    code: CUST_KEY
+    type: bigint
+    nullable: false
+    origin: standard
+    pk: true
+    description: Klíč historizované entity.
+  - name: Valid From Timestamp
+    code: VALID_FROM_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    pk: true
+    description: Začátek platnosti verze záznamu.
+  - name: Customer Number
+    code: CUST_NUM
+    type: string(20)
+    nullable: false
+    origin: historized
+    bk: true
+    code_locked: true
+  - name: First Name
+    code: FRST_NM
+    type: string(100)
+    nullable: true
+    origin: historized
+    code_locked: true
+  - name: Last Name
+    code: LAST_NM
+    type: string(100)
+    nullable: true
+    origin: historized
+    code_locked: true
+  - name: Birth Date
+    code: BIRTH_DT
+    type: date
+    nullable: true
+    origin: historized
+    code_locked: true
+  - name: Email
+    code: EMAIL
+    type: string(200)
+    nullable: true
+    origin: historized
+    code_locked: true
+  - name: Personal Identification Number
+    code: PIN
+    type: string(20)
+    nullable: true
+    origin: historized
+    code_locked: true
+  - name: Valid To Timestamp
+    code: VALID_TO_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Konec platnosti verze (9999-12-31 pro aktuální).
+  - name: Current Flag
+    code: CURR_FLG
+    type: boolean
+    nullable: false
+    origin: standard
+    description: Příznak aktuální verze.
+  - name: Record Hash
+    code: REC_HASH
+    type: string(64)
+    nullable: false
+    origin: standard
+    description: Hash sledovaných atributů pro detekci změn.
+  - name: Source System Code
+    code: SRC_SYS_CD
+    type: string(30)
+    nullable: false
+    origin: standard
+    description: Kód zdrojového systému.
+  - name: Insert Timestamp
+    code: INS_TS
+    type: timestamp
+    nullable: false
+    origin: standard
+    description: Čas vložení verze.
+  - name: Batch Id
+    code: BATCH_ID
+    type: bigint
+    nullable: false
+    origin: standard
+    description: Identifikátor dávky
+relations:
+  - name: CUST_H_CUST_FK
+    to: CUST
+    columns:
+      - from: CUST_KEY
+        to: CUST_KEY
+    cardinality: N:1
+historizes: CUST

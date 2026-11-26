@@ -1,0 +1,120 @@
+import { useState } from 'react';
+import type { Area, Model } from '../core/types.ts';
+import type { ModelStore } from './useModelStore.ts';
+
+const COLORS = ['#2563eb', '#16a34a', '#a855f7', '#ea580c', '#0891b2', '#db2777', '#ca8a04', '#64748b'];
+
+function slug(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+export function AreasView({ model, store, onOpenTable }: { model: Model; store: ModelStore; onOpenTable: (uid?: string) => void }) {
+  const [editing, setEditing] = useState<{ area: Area; oldId?: string }>();
+
+  const save = () => {
+    if (!editing) return;
+    const area = { ...editing.area, id: editing.area.id || slug(editing.area.name) };
+    if (!area.id || !area.name.trim()) return;
+    if (area.id !== editing.oldId && model.areas.some((a) => a.id === area.id)) {
+      alert(`Oblast s ID „${area.id}“ už existuje.`);
+      return;
+    }
+    store.actions.saveArea(area, editing.oldId);
+    setEditing(undefined);
+  };
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <h2>Oblasti</h2>
+        <button
+          className="primary"
+          onClick={() => setEditing({ area: { id: '', name: '', color: COLORS[model.areas.length % COLORS.length] } })}
+        >
+          + Nová oblast
+        </button>
+      </div>
+      <p className="muted">Oblast seskupuje tabulky (např. Zákazník, Účty, Pojistné smlouvy). Jedna tabulka může patřit do více oblastí.</p>
+
+      {editing && (
+        <div className="panel form-panel">
+          <div className="grid-form">
+            <label>
+              Název
+              <input
+                autoFocus
+                value={editing.area.name}
+                onChange={(e) =>
+                  setEditing({
+                    ...editing,
+                    area: { ...editing.area, name: e.target.value, id: editing.oldId ? editing.area.id : slug(e.target.value) },
+                  })
+                }
+              />
+            </label>
+            <label>
+              ID (název souboru)
+              <input value={editing.area.id} onChange={(e) => setEditing({ ...editing, area: { ...editing.area, id: slug(e.target.value) } })} />
+            </label>
+            <label>
+              Barva
+              <input type="color" value={editing.area.color ?? '#64748b'} onChange={(e) => setEditing({ ...editing, area: { ...editing.area, color: e.target.value } })} />
+            </label>
+            <label className="span2">
+              Popis
+              <input
+                value={editing.area.description ?? ''}
+                onChange={(e) => setEditing({ ...editing, area: { ...editing.area, description: e.target.value || undefined } })}
+              />
+            </label>
+          </div>
+          <div className="row">
+            <button className="primary" onClick={save}>
+              Uložit
+            </button>
+            <button onClick={() => setEditing(undefined)}>Zrušit</button>
+          </div>
+        </div>
+      )}
+
+      <div className="area-grid">
+        {model.areas.map((a) => {
+          const tables = model.tables.filter((t) => t.areas.includes(a.id));
+          return (
+            <div key={a.id} className="area-card" style={{ borderTopColor: a.color }}>
+              <div className="row spread">
+                <strong>{a.name}</strong>
+                <span className="muted small">{a.id}</span>
+              </div>
+              {a.description && <p className="small">{a.description}</p>}
+              <div className="chips">
+                {tables.map((t) => (
+                  <button key={t.uid} className="chip" onClick={() => onOpenTable(t.uid)}>
+                    {t.code}
+                  </button>
+                ))}
+                {tables.length === 0 && <span className="muted small">Žádné tabulky</span>}
+              </div>
+              <div className="row">
+                <button onClick={() => setEditing({ area: { ...a }, oldId: a.id })}>Upravit</button>
+                <button
+                  className="danger"
+                  onClick={() => {
+                    if (confirm(`Smazat oblast „${a.name}“? Tabulky zůstanou, jen se z oblasti odeberou.`)) store.actions.deleteArea(a.id);
+                  }}
+                >
+                  Smazat
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

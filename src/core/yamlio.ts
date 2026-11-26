@@ -1,0 +1,192 @@
+import { parse, stringify } from 'yaml';
+import { newUid } from './tables.ts';
+import { MODEL_FORMAT_VERSION } from './types.ts';
+import type { Area, Glossary, Model, ModelManifest, Standards, Table } from './types.ts';
+
+/**
+ * Model ⇄ YAML files. The model is stored as one file per object so that
+ * git diffs and merges stay small and readable:
+ *
+ *   dwh-model.yaml                 manifest (name, format version, SQL dialect, naming)
+ *   standards/table-types.yaml     table types and their mandatory columns
+ *   glossary/glossary.yaml         English term → abbreviation
+ *   areas/<id>.yaml                one file per area
+ *   tables/<CODE>.yaml             one file per table (columns + relations)
+ */
+
+export const MANIFEST_FILE = 'dwh-model.yaml';
+export const TABLE_TYPES_FILE = 'standards/table-types.yaml';
+export const GLOSSARY_FILE = 'glossary/glossary.yaml';
+export const AREAS_DIR = 'areas';
+export const TABLES_DIR = 'tables';
+
+/** Minimal file access the model needs; implemented for local folders and in-memory demo models. */
+export interface ModelStorage {
+  readonly label: string;
+  read(path: string): Promise<string | undefined>;
+  write(path: string, content: string): Promise<void>;
+  remove(path: string): Promise<void>;
+  /** File names (not paths) of `.yaml`/`.yml` files directly inside `dir`. */
+  list(dir: string): Promise<string[]>;
+}
+
+export type FileMap = Record<string, string>;
+
+const toSnake = (k: string) => k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+const toCamel = (k: string) => k.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+
+function mapKeys(value: unknown, fn: (k: string) => string): unknown {
+  if (Array.isArray(value)) return value.map((v) => mapKeys(v, fn));
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (v === undefined) continue;
+      out[fn(k)] = mapKeys(v, fn);
+    }
+    return out;
+  }
+  return value;
+}
+
+export function toYaml(value: unknown): string {
+  return stringify(mapKeys(value, toSnake), { lineWidth: 0, flowCollectionPadding: true });
+}
+
+export function fromYaml<T>(text: string): T {
+  return mapKeys(parse(text) ?? {}, toCamel) as T;
+}
+
+/** File-name-safe version of a code or id. */
+export function fileNameFor(id: string): string {
+  return `${id.replace(/[^A-Za-z0-9_.-]/g, '_')}.yaml`;
+}
+
+export function serializeModel(model: Model, appVersion?: string): FileMap {
+  const files: FileMap = {};
+  const m = model.manifest;
+  const manifest: ModelManifest = {
+    name: m.name,
+    description: m.description,
+    formatVersion: MODEL_FORMAT_VERSION,
+    savedWith: appVersion ?? m.savedWith,
+    sqlDialect: m.sqlDialect,
+    naming: m.naming,
+  };
+  files[MANIFEST_FILE] = toYaml(manifest);
+  files[TABLE_TYPES_FILE] = toYaml(model.standards);
+  files[GLOSSARY_FILE] = toYaml(model.glossary);
+  for (const a of model.areas) files[`${AREAS_DIR}/${fileNameFor(a.id)}`] = toYaml(a);
+  for (const t of model.tables) {
+    const { uid: _uid, ...persisted } = t;
+    files[`${TABLES_DIR}/${fileNameFor(t.code)}`] = toYaml(persisted);
+  }
+  return files;
+}
+
+export class ModelFormatError extends Error {}
+
+function normalizeTable(raw: Partial<Table>): Table {
+  return {
+    ...raw,
+    uid: newUid(),
+    name: raw.name ?? '',
+    code: raw.code ?? '',
+    type: raw.type ?? '',
+    areas: raw.areas ?? [],
+    columns: (raw.columns ?? []).map((c) => ({ ...c, origin: c.origin ?? 'user' })),
+    relations: raw.relations ?? [],
+  };
+}
+
+/**
+ * Upgrades a manifest written by an older format version. Throws when the model
+ * was written by a newer DWH Studio than this one.
+ */
+export function migrateManifest(raw: Partial<ModelManifest>): ModelManifest {
+  const version = raw.formatVersion ?? 1;
+  if (version > MODEL_FORMAT_VERSION) {
+    throw new ModelFormatError(
+      `Model byl uložen novější verzí DWH Studio (formát ${version}, tato aplikace zná ${MODEL_FORMAT_VERSION}). Aktualizujte aplikaci.`,
+    );
+  }
+  // Future migrations go here: if (version < 2) { ... }
+  return {
+    name: raw.name ?? 'Model',
+    description: raw.description,
+    formatVersion: MODEL_FORMAT_VERSION,
+    savedWith: raw.savedWith,
+    sqlDialect: raw.sqlDialect ?? 'snowflake',
+    naming: { separator: raw.naming?.separator ?? '_', maxLength: raw.naming?.maxLength ?? 30 },
+  };
+}
+
+export async function hasModel(storage: ModelStorage): Promise<boolean> {
+  return (await storage.read(MANIFEST_FILE)) !== undefined;
+}
+
+export async function loadModel(storage: ModelStorage): Promise<{ model: Model; files: FileMap }> {
+  const files: FileMap = {};
+  const readInto = async (path: string) => {
+    const text = await storage.read(path);
+    if (text !== undefined) files[path] = text;
+    return text;
+  };
+
+  const manifestText = await readInto(MANIFEST_FILE);
+  if (manifestText === undefined) throw new ModelFormatError(`Ve složce chybí ${MANIFEST_FILE}.`);
+  const manifest = migrateManifest(fromYaml<Partial<ModelManifest>>(manifestText));
+
+  const standardsText = await readInto(TABLE_TYPES_FILE);
+  const standards: Standards = standardsText ? fromYaml<Standards>(standardsText) : { tableTypes: [] };
+  standards.tableTypes ??= [];
+
+  const glossaryText = await readInto(GLOSSARY_FILE);
+  const glossary: Glossary = glossaryText ? fromYaml<Glossary>(glossaryText) : { terms: [] };
+  glossary.terms ??= [];
+
+  const areas: Area[] = [];
+  for (const f of await storage.list(AREAS_DIR)) {
+    const text = await readInto(`${AREAS_DIR}/${f}`);
+    if (text) areas.push(fromYaml<Area>(text));
+  }
+  areas.sort((a, b) => a.name.localeCompare(b.name));
+
+  const tables: Table[] = [];
+  for (const f of await storage.list(TABLES_DIR)) {
+    const text = await readInto(`${TABLES_DIR}/${f}`);
+    if (text) tables.push(normalizeTable(fromYaml<Partial<Table>>(text)));
+  }
+  tables.sort((a, b) => a.code.localeCompare(b.code));
+
+  return { model: { manifest, standards, glossary, areas, tables }, files };
+}
+
+/**
+ * Writes only files whose content changed since `previous` and removes files of
+ * deleted objects. Returns the new snapshot.
+ */
+export async function saveModel(
+  storage: ModelStorage,
+  model: Model,
+  previous: FileMap,
+  appVersion?: string,
+): Promise<FileMap> {
+  const next = serializeModel(model, appVersion);
+  for (const [path, content] of Object.entries(next)) {
+    if (previous[path] !== content) await storage.write(path, content);
+  }
+  for (const path of Object.keys(previous)) {
+    if (!(path in next) && (path.startsWith(`${AREAS_DIR}/`) || path.startsWith(`${TABLES_DIR}/`))) {
+      await storage.remove(path);
+    }
+  }
+  return next;
+}
+
+/** Changed paths between the saved snapshot and the current model (manifest's savedWith ignored). */
+export function changedFiles(model: Model, previous: FileMap): string[] {
+  const next = serializeModel(model, model.manifest.savedWith);
+  const changed = Object.keys(next).filter((p) => previous[p] !== next[p]);
+  const removed = Object.keys(previous).filter((p) => !(p in next));
+  return [...changed, ...removed];
+}
