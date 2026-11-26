@@ -4,7 +4,7 @@
  */
 
 /** Current version of the on-disk model format. Bump when the YAML layout changes and add a migration. */
-export const MODEL_FORMAT_VERSION = 3;
+export const MODEL_FORMAT_VERSION = 4;
 
 export type SqlDialect = 'oracle' | 'mssql' | 'databricks' | 'snowflake' | 'postgres' | 'duckdb';
 
@@ -231,6 +231,14 @@ export interface Mapping {
   sourceSql: string;
 }
 
+/** `testdata/<CODE>.csv`: rows loaded into a table before mappings are tested in DuckDB. */
+export interface TestData {
+  /** Code of the table. */
+  table: string;
+  /** CSV text; the header row holds column codes. */
+  csv: string;
+}
+
 export interface Model {
   manifest: ModelManifest;
   standards: Standards;
@@ -239,6 +247,7 @@ export interface Model {
   tables: Table[];
   diagrams: Diagram[];
   mappings: Mapping[];
+  testData: TestData[];
 }
 
 export interface Warning {

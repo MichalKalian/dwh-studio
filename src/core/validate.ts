@@ -2,6 +2,7 @@ import { GlossaryIndex } from './codegen.ts';
 import { findTableType } from './tables.ts';
 import { orphanColumns } from './mappings.ts';
 import { loadSql } from './sqlgen.ts';
+import { testDataSql } from './testdata.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS, type Model } from './types.ts';
 
 export type IssueLevel = 'error' | 'warning';
@@ -114,6 +115,15 @@ export function validateModel(model: Model): Issue[] {
     }
     // Whatever stops or weakens the generated load SQL (missing key, columns without a value…).
     if (mp.sourceSql.trim()) for (const p of loadSql(mp, model).problems) add(p.level, p.message);
+  }
+
+  for (const d of model.testData) {
+    const table = model.tables.find((t) => t.code === d.table);
+    if (!table) {
+      issues.push({ level: 'warning', message: `Testovací data jsou pro neexistující tabulku ${d.table}.` });
+      continue;
+    }
+    for (const p of testDataSql(table, model, d.csv).problems) issues.push({ level: 'warning', table: table.code, message: `Testovací data: ${p.message}` });
   }
   return issues;
 }

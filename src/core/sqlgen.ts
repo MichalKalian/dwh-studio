@@ -183,7 +183,7 @@ export function physicalType(dialect: SqlDialect, logical: string): string | und
 }
 
 /** Unknown logical types are passed to the database as they are. */
-function columnType(dialect: SqlDialect, c: Column): string {
+export function columnType(dialect: SqlDialect, c: Column): string {
   return physicalType(dialect, c.type) ?? c.type.trim().toUpperCase();
 }
 
@@ -305,6 +305,47 @@ const TECHNICAL: ColumnRole[] = ['surrogate_key', 'load_ts', 'insert_ts', 'updat
 
 const HIGH_DATE = '9999-12-31';
 
+const isDate = (c: Column) => baseType(c.type) === 'date';
+
+function highDate(dialect: SqlDialect, c: Column): string {
+  if (SPECS[dialect].literalDates) return isDate(c) ? `DATE '${HIGH_DATE}'` : `TIMESTAMP '${HIGH_DATE} 00:00:00'`;
+  return `CAST('${HIGH_DATE}' AS ${columnType(dialect, c)})`;
+}
+
+/** The load time as a value of the column's type (date columns get the date part). */
+function loadTime(c: Column, params: SqlParams): string {
+  return isDate(c) ? `CAST(${params.loadTs} AS DATE)` : params.loadTs;
+}
+
+/**
+ * Value a new row gets in a standard column of the given role when nothing else supplies it
+ * (timestamps, batch, flags, validity). Undefined for roles without such a value.
+ */
+export function roleValue(dialect: SqlDialect, c: Column, role: ColumnRole | undefined, params: SqlParams): string | undefined {
+  switch (role) {
+    case 'load_ts':
+    case 'insert_ts':
+    case 'update_ts':
+    case 'valid_from':
+      return loadTime(c, params);
+    case 'batch_id':
+      return params.batchId;
+    case 'deleted_flag':
+      return SPECS[dialect].bool(false);
+    case 'current_flag':
+      return SPECS[dialect].bool(true);
+    case 'valid_to':
+      return highDate(dialect, c);
+    default:
+      return undefined;
+  }
+}
+
+/** A surrogate key the database fills itself; such a column may be left out of an INSERT. */
+export function isDatabaseGenerated(c: Column, role: ColumnRole | undefined): boolean {
+  return isGeneratedKey(c, role);
+}
+
 /** Load statements of one mapping for its load pattern. */
 export function loadSql(mapping: Mapping, model: Model, options: { dialect?: SqlDialect; params?: Partial<SqlParams> } = {}): GeneratedSql {
   const problems: Problem[] = [];
@@ -363,35 +404,11 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
     warn('Surrogate klíč má vlastní výraz; v MS SQL je pro vložení do IDENTITY sloupce potřeba SET IDENTITY_INSERT.');
   }
 
-  const isDate = (c: Column) => baseType(c.type) === 'date';
-  const loadTime = (c: Column) => (isDate(c) ? `CAST(${params.loadTs} AS DATE)` : params.loadTs);
-  const highDate = (c: Column) => {
-    if (spec.literalDates) return isDate(c) ? `DATE '${HIGH_DATE}'` : `TIMESTAMP '${HIGH_DATE} 00:00:00'`;
-    return `CAST('${HIGH_DATE}' AS ${columnType(dialect, c)})`;
-  };
-
   /** Value of a column in an INSERT; `staged` = the mapped values come from the staged subquery S. */
   const insertValue = (c: Column, staged: boolean): string | undefined => {
     if (isMapped(c)) return staged ? `S.${c.code}` : expressions.get(c.code);
-    switch (roleOf(c)) {
-      case 'load_ts':
-      case 'insert_ts':
-      case 'update_ts':
-      case 'valid_from':
-        return loadTime(c);
-      case 'batch_id':
-        return params.batchId;
-      case 'deleted_flag':
-        return spec.bool(false);
-      case 'current_flag':
-        return spec.bool(true);
-      case 'valid_to':
-        return highDate(c);
-      case 'record_hash':
-        return staged ? `S.${c.code}` : hashExpression;
-      default:
-        return undefined;
-    }
+    if (roleOf(c) === 'record_hash') return staged ? `S.${c.code}` : hashExpression;
+    return roleValue(dialect, c, roleOf(c), params);
   };
   const insertList = (staged: boolean) => {
     const cols: string[] = [];
@@ -435,7 +452,7 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
     for (const c of target.columns) {
       if (isMapped(c)) continue;
       const role = roleOf(c);
-      if (role === 'update_ts') sets.push(`${c.code} = ${loadTime(c)}`);
+      if (role === 'update_ts') sets.push(`${c.code} = ${loadTime(c, params)}`);
       if (role === 'batch_id') sets.push(`${c.code} = ${params.batchId}`);
       if (role === 'record_hash') sets.push(`${c.code} = S.${c.code}`);
       if (role === 'deleted_flag') sets.push(`${c.code} = ${spec.bool(false)}`);
@@ -467,13 +484,13 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
     const t = spec.updateTarget === 'name' ? name : 'T';
     const head = spec.updateTarget === 'alias' ? `UPDATE ${name} T` : spec.updateTarget === 'from' ? 'UPDATE T' : `UPDATE ${name}`;
     const from = spec.updateTarget === 'from' ? `FROM ${name} T\n` : '';
-    const current = (alias: string) => (currentFlag ? `${alias}.${currentFlag.code} = ${spec.bool(true)}` : `${alias}.${validTo!.code} = ${highDate(validTo!)}`);
+    const current = (alias: string) => (currentFlag ? `${alias}.${currentFlag.code} = ${spec.bool(true)}` : `${alias}.${validTo!.code} = ${highDate(dialect, validTo!)}`);
     const condition = changed(t);
     if (condition !== undefined) {
-      const sets = [`${validTo!.code} = ${loadTime(validTo!)}`];
+      const sets = [`${validTo!.code} = ${loadTime(validTo!, params)}`];
       if (currentFlag) sets.push(`${currentFlag.code} = ${spec.bool(false)}`);
       const updateTs = byRole('update_ts');
-      if (updateTs && !isMapped(updateTs)) sets.push(`${updateTs.code} = ${loadTime(updateTs)}`);
+      if (updateTs && !isMapped(updateTs)) sets.push(`${updateTs.code} = ${loadTime(updateTs, params)}`);
       statements.push(
         `-- 1) Uzavření aktuálních verzí, které se ve zdroji změnily\n` +
           `${head}\nSET\n${indent(sets.join(',\n'))}\n${from}WHERE ${current(t)}\n  AND EXISTS (\n    SELECT 1\n    FROM (\n${indent(staged(), 6)}\n    ) S\n` +

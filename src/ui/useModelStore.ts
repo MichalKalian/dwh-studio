@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { createContext as createModelContext, renameKeyReferences, generateHistorized, regenerateColumnCodes, renameTableReferences, tableCodeFor, findTableType, applyStandardColumns } from '../core/tables.ts';
 import type { Area, DiagramNode, GlossaryTerm, Mapping, Model, ModelManifest, Table } from '../core/types.ts';
 import { followTableChanges } from '../core/mappings.ts';
+import { followTestData, setTestData } from '../core/testdata.ts';
 import { renameDiagramTable, setDiagramNodes } from '../core/diagram.ts';
 import { changedFiles, loadModel, saveModel, type FileMap, type ModelStorage } from '../core/yamlio.ts';
 import { validateModel } from '../core/validate.ts';
@@ -126,7 +127,7 @@ export function useModelStore() {
           }
           // Mappings follow renamed tables and columns (incl. the historized companion).
           const mappings = sortMappings(followTableChanges(m.mappings, m.tables, tables));
-          return { ...m, tables: sortTables(tables), diagrams, mappings };
+          return { ...m, tables: sortTables(tables), diagrams, mappings, testData: followTestData(m.testData, m.tables, tables) };
         });
       },
 
@@ -136,6 +137,7 @@ export function useModelStore() {
           const duplicate = m.tables.some((t) => t.uid !== uid && t.code === code);
           return {
           ...m,
+          testData: code && !duplicate ? setTestData(m.testData, code, '') : m.testData,
           diagrams: code && !duplicate ? renameDiagramTable(m.diagrams, code, undefined) : m.diagrams,
           tables: m.tables
             .filter((t) => t.uid !== uid)
@@ -161,6 +163,11 @@ export function useModelStore() {
           const tables = m.tables.filter((t) => t.uid !== uid && t.uid !== existing?.uid);
           return { ...m, tables: sortTables([...tables, src, historized]) };
         });
+      },
+
+      /** Sets the test CSV of a table; an empty text removes it. */
+      setTestData(table: string, csv: string) {
+        mutate((m) => ({ ...m, testData: setTestData(m.testData, table, csv) }));
       },
 
       addMapping(mapping: Mapping) {
@@ -252,7 +259,7 @@ export function useModelStore() {
           }
           const diagrams = m.diagrams.map((d) => ({ ...d, nodes: d.nodes.map((n) => ({ ...n, table: codeMap.get(n.table) ?? n.table })) }));
           const mappings = sortMappings(followTableChanges(m.mappings, m.tables, result.tables));
-          return { ...result, tables: sortTables(result.tables), diagrams, mappings };
+          return { ...result, tables: sortTables(result.tables), diagrams, mappings, testData: followTestData(m.testData, m.tables, result.tables) };
         });
       },
     }),

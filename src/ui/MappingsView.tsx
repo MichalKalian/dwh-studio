@@ -14,7 +14,8 @@ import { loadSql } from '../core/sqlgen.ts';
 import { findTableType } from '../core/tables.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS, type LoadPattern, type Mapping, type Model, type SqlDialect } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
-import { SqlEditor, type SqlSchema } from './SqlEditor.tsx';
+import { SqlEditor } from './SqlEditor.tsx';
+import { modelSqlSchema } from './sqlSchema.ts';
 import { SqlOutput } from './SqlOutput.tsx';
 import type { ModelStore } from './useModelStore.ts';
 
@@ -142,17 +143,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
   const mappedCount = target ? target.columns.filter((c) => expressionOf(mapping, c.code).trim()).length : 0;
   const idTaken = model.mappings.some((m) => m.uid !== mapping.uid && m.id === mapping.id);
 
-  // Completion: all model tables by code and by schema-qualified name, plus aliases of the sources.
-  const schema = useMemo(() => {
-    const result: SqlSchema = {};
-    for (const t of model.tables) {
-      const cols = t.columns.map((c) => c.code);
-      result[t.code] = cols;
-      const s = findTableType(model.standards, t.type)?.schema;
-      if (s) result[`${s}.${t.code}`] = cols;
-    }
-    return result;
-  }, [model.tables, model.standards]);
+  const schema = useMemo(() => modelSqlSchema({ tables: model.tables, standards: model.standards }), [model.tables, model.standards]);
 
   const addSource = () => {
     const table = newSource.trim();

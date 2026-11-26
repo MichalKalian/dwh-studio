@@ -23,5 +23,6 @@ export function createNewModel(name: string, defaults: DefaultTexts, sqlDialect:
     tables: [],
     diagrams: [],
     mappings: [],
+    testData: [],
   };
 }

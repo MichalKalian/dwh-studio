@@ -143,7 +143,7 @@ export function createExampleModel(defaults: DefaultTexts): Model {
   S.CUST_NUM,
   TRIM(S.FRST_NM) AS FRST_NM,
   TRIM(S.LAST_NM) AS LAST_NM,
-  TRY_TO_DATE(S.BIRTH_DT, 'YYYY-MM-DD') AS BIRTH_DT,
+  TRY_CAST(S.BIRTH_DT AS DATE) AS BIRTH_DT,
   LOWER(S.EMAIL) AS EMAIL,
   C.CNTRY_KEY,
   S.SRC_SYS_CD
@@ -191,5 +191,19 @@ WHERE C.DEL_FLG = FALSE
       { FULL_NM: `${SOURCE_ALIAS}.FRST_NM || ' ' || ${SOURCE_ALIAS}.LAST_NM` },
     ),
   ];
+
+  // Test data for the staging and reference tables the mappings read from.
+  model.testData = [
+    { table: country.code, csv: 'CNTRY_CD,CNTRY_NM\nCZ,Česko\nSK,Slovensko\nDE,Německo\n' },
+    { table: segment.code, csv: 'CUST_SGMT_CD,CUST_SGMT_NM\nRET,Retail\nSME,Malé a střední firmy\n' },
+    {
+      table: stage.code,
+      csv:
+        'CUST_NUM,FRST_NM,LAST_NM,BIRTH_DT,EMAIL,CNTRY_CD\n' +
+        'C001,Jan,Novák,1980-05-01,Jan.Novak@example.com,CZ\n' +
+        'C002,Eva,Malá,1992-11-23,eva.mala@example.com,SK\n' +
+        'C003,Hans,Müller,31.12.1975,,DE\n',
+    },
+  ].sort((a, b) => a.table.localeCompare(b.table));
   return model;
 }

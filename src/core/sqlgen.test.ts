@@ -10,9 +10,7 @@ import { loadModel, serializeModel, type ModelStorage } from './yamlio.ts';
 
 function exampleModel(): Model {
   const files = serializeModel(defaultModel());
-  const model = createExampleModel({ tableTypes: files['standards/table-types.yaml'], glossary: files['glossary/glossary.yaml'] });
-  // The example is written for Snowflake; make its one non-portable function runnable in DuckDB.
-  return { ...model, mappings: model.mappings.map((m) => ({ ...m, sourceSql: m.sourceSql.replace("TRY_TO_DATE(S.BIRTH_DT, 'YYYY-MM-DD')", 'TRY_CAST(S.BIRTH_DT AS DATE)') })) };
+  return createExampleModel({ tableTypes: files['standards/table-types.yaml'], glossary: files['glossary/glossary.yaml'] });
 }
 
 const mappingOf = (model: Model, id: string): Mapping => model.mappings.find((m) => m.id === id)!;
@@ -251,7 +249,7 @@ describe('roles of standard columns', () => {
     const withoutRoles = files['standards/table-types.yaml'].replace(/^ +role: \w+\n/gm, '');
     expect(withoutRoles).not.toContain('role:');
     const stored: Record<string, string> = {
-      'dwh-model.yaml': files['dwh-model.yaml'].replace('format_version: 3', 'format_version: 2'),
+      'dwh-model.yaml': files['dwh-model.yaml'].replace(/format_version: \d+/, 'format_version: 2'),
       'standards/table-types.yaml': withoutRoles,
     };
     const storage: ModelStorage = {

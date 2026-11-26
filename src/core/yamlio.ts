@@ -2,7 +2,7 @@ import { parse, stringify } from 'yaml';
 import { addLegacyRoles, newUid } from './tables.ts';
 import { MODEL_FORMAT_VERSION } from './types.ts';
 import { normalizeMapping } from './mappings.ts';
-import type { Area, Diagram, Glossary, Mapping, Model, ModelManifest, Standards, Table } from './types.ts';
+import type { Area, Diagram, Glossary, Mapping, Model, ModelManifest, Standards, Table, TestData } from './types.ts';
 
 /**
  * Model ⇄ YAML files. The model is stored as one file per object so that
@@ -14,6 +14,7 @@ import type { Area, Diagram, Glossary, Mapping, Model, ModelManifest, Standards,
  *   areas/<id>.yaml                one file per area
  *   tables/<CODE>.yaml             one file per table (columns + relations)
  *   diagrams/<id>.yaml             positions of tables in a diagram (`all` or an area id)
+ *   testdata/<CODE>.csv            test rows of a table (plain CSV, header = column codes)
  *   mappings/<id>.yaml             how a target table is loaded (pattern, sources, Source SQL, column expressions)
  */
 
@@ -24,6 +25,7 @@ export const AREAS_DIR = 'areas';
 export const TABLES_DIR = 'tables';
 export const DIAGRAMS_DIR = 'diagrams';
 export const MAPPINGS_DIR = 'mappings';
+export const TESTDATA_DIR = 'testdata';
 
 /** Minimal file access the model needs; implemented for local folders and in-memory demo models. */
 export interface ModelStorage {
@@ -31,8 +33,8 @@ export interface ModelStorage {
   read(path: string): Promise<string | undefined>;
   write(path: string, content: string): Promise<void>;
   remove(path: string): Promise<void>;
-  /** File names (not paths) of `.yaml`/`.yml` files directly inside `dir`. */
-  list(dir: string): Promise<string[]>;
+  /** File names (not paths) directly inside `dir` matching `pattern`; `.yaml`/`.yml` files by default. */
+  list(dir: string, pattern?: RegExp): Promise<string[]>;
 }
 
 export type FileMap = Record<string, string>;
@@ -62,8 +64,8 @@ export function fromYaml<T>(text: string): T {
 }
 
 /** File-name-safe version of a code or id. */
-export function fileNameFor(id: string): string {
-  return `${id.replace(/[^A-Za-z0-9_.-]/g, '_')}.yaml`;
+export function fileNameFor(id: string, extension = 'yaml'): string {
+  return `${id.replace(/[^A-Za-z0-9_.-]/g, '_')}.${extension}`;
 }
 
 export function serializeModel(model: Model, appVersion?: string): FileMap {
@@ -102,6 +104,9 @@ export function serializeModel(model: Model, appVersion?: string): FileMap {
     };
     files[`${MAPPINGS_DIR}/${fileNameFor(mp.id)}`] = toYaml(persisted);
   }
+  for (const d of model.testData) {
+    if (d.csv.trim()) files[`${TESTDATA_DIR}/${fileNameFor(d.table, 'csv')}`] = d.csv;
+  }
   return files;
 }
 
@@ -133,7 +138,8 @@ export function migrateManifest(raw: Partial<ModelManifest>): ModelManifest {
   }
   // v1 → v2: the mappings/ directory was added; nothing to convert.
   // v2 → v3: roles of standard columns were added to the standards, see migrateStandards.
-  // Future migrations go here: if (version < 4) { ... }
+  // v3 → v4: the testdata/ directory was added; nothing to convert.
+  // Future migrations go here: if (version < 5) { ... }
   return {
     name: raw.name ?? 'Model',
     description: raw.description,
@@ -205,7 +211,14 @@ export async function loadModel(storage: ModelStorage): Promise<{ model: Model; 
   }
   mappings.sort((a, b) => a.id.localeCompare(b.id));
 
-  return { model: { manifest, standards, glossary, areas, tables, diagrams, mappings }, files };
+  const testData: TestData[] = [];
+  for (const f of await storage.list(TESTDATA_DIR, /\.csv$/i)) {
+    const text = await readInto(`${TESTDATA_DIR}/${f}`);
+    if (text?.trim()) testData.push({ table: f.replace(/\.csv$/i, ''), csv: text });
+  }
+  testData.sort((a, b) => a.table.localeCompare(b.table));
+
+  return { model: { manifest, standards, glossary, areas, tables, diagrams, mappings, testData }, files };
 }
 
 /**
@@ -223,7 +236,7 @@ export async function saveModel(
     if (previous[path] !== content) await storage.write(path, content);
   }
   for (const path of Object.keys(previous)) {
-    const managed = [AREAS_DIR, TABLES_DIR, DIAGRAMS_DIR, MAPPINGS_DIR].some((dir) => path.startsWith(`${dir}/`));
+    const managed = [AREAS_DIR, TABLES_DIR, DIAGRAMS_DIR, MAPPINGS_DIR, TESTDATA_DIR].some((dir) => path.startsWith(`${dir}/`));
     if (!(path in next) && managed) {
       await storage.remove(path);
     }

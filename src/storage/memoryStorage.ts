@@ -14,10 +14,10 @@ export class MemoryStorage implements ModelStorage {
   async remove(path: string) {
     this.files.delete(path);
   }
-  async list(dir: string) {
+  async list(dir: string, pattern = /\.ya?ml$/i) {
     const prefix = `${dir}/`;
     return [...this.files.keys()]
-      .filter((k) => k.startsWith(prefix) && !k.slice(prefix.length).includes('/'))
+      .filter((k) => k.startsWith(prefix) && !k.slice(prefix.length).includes('/') && pattern.test(k))
       .map((k) => k.slice(prefix.length))
       .sort();
   }

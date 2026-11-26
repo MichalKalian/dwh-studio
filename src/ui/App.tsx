@@ -6,18 +6,20 @@ import { GlossaryView } from './GlossaryView.tsx';
 import { MappingsView } from './MappingsView.tsx';
 import { SettingsView, StandardsView } from './StandardsView.tsx';
 import { SqlView } from './SqlView.tsx';
+import { EMPTY_TEST_SESSION, TestView } from './TestView.tsx';
 import { TablesView } from './TablesView.tsx';
 import { UpdateBanner } from './UpdateBanner.tsx';
 import { useModelStore } from './useModelStore.ts';
 import { Welcome } from './Welcome.tsx';
 
-type View = 'diagram' | 'tables' | 'mappings' | 'sql' | 'areas' | 'glossary' | 'standards' | 'settings';
+type View = 'diagram' | 'tables' | 'mappings' | 'sql' | 'test' | 'areas' | 'glossary' | 'standards' | 'settings';
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'diagram', label: 'Diagram' },
   { id: 'tables', label: 'Tabulky' },
   { id: 'mappings', label: 'Mappingy' },
   { id: 'sql', label: 'SQL' },
+  { id: 'test', label: 'Test' },
   { id: 'areas', label: 'Oblasti' },
   { id: 'glossary', label: 'Glosář' },
   { id: 'standards', label: 'Standardy' },
@@ -30,6 +32,7 @@ export function App() {
   const [view, setView] = useState<View>('diagram');
   const [selected, setSelected] = useState<string>();
   const [selectedMapping, setSelectedMapping] = useState<string>();
+  const [testSession, setTestSession] = useState(EMPTY_TEST_SESSION);
   const [error, setError] = useState<string>();
   const isDemo = session?.storage instanceof MemoryStorage;
   const dirty = dirtyFiles.length > 0 && !isDemo;
@@ -110,6 +113,7 @@ export function App() {
                   store.close();
                   setSelected(undefined);
                   setSelectedMapping(undefined);
+                  setTestSession(EMPTY_TEST_SESSION);
                 }
               }}
             >
@@ -154,6 +158,7 @@ export function App() {
               />
             )}
             {view === 'sql' && <SqlView model={model} />}
+            {view === 'test' && <TestView model={model} store={store} session={testSession} onSession={setTestSession} />}
             {view === 'areas' && (
               <AreasView
                 model={model}

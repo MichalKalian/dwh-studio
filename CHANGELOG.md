@@ -3,6 +3,16 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.5.0 – 2026-11-26
+
+- Nová záložka Test: tabulky modelu se vytvoří v databázi DuckDB přímo v prohlížeči, načtou se testovací data a mappingy se spustí v pořadí podle zdrojů. U každého kroku je vidět výsledek, počet řádků a případná chyba databáze.
+- Testovací data jako CSV pro každou tabulku, uložená v `testdata/<KÓD>.csv`. Stačí vyplnit vlastní sloupce, technické sloupce se doplní samy. Vzorek dat lze vygenerovat ze sloupců tabulky.
+- Další dávka: po úpravě testovacích dat se znovu načte staging a mappingy se spustí s dalším ID dávky, takže je vidět aktualizace i nové verze SCD2.
+- SQL konzole nad testovací databází se zvýrazněním, napovídáním a zobrazením výsledku.
+- DuckDB se při prvním spuštění testu stáhne z internetu (cdn.jsdelivr.net, asi 36 MB), soubor aplikace se nezvětšil. Data modelu zůstávají v prohlížeči.
+- Ukázkový model má testovací data a jeho mappingy běží i v DuckDB.
+- Formát modelu má verzi 4.
+
 ## 0.4.0 – 2026-11-26
 
 - Generování DDL: CREATE TABLE z logických datových typů pro Oracle, MS SQL, Databricks, Snowflake, PostgreSQL a DuckDB, včetně primárních klíčů, generovaných surrogate klíčů a volitelně schémat a cizích klíčů.

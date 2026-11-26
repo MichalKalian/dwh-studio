@@ -3,7 +3,7 @@
 Webový modelovací nástroj pro datové sklady (podobný PowerDesigneru). Model se ukládá jako YAML soubory
 v git repozitáři, takže každá větev může mít vlastní verzi modelu a změny se slučují přes pull requesty.
 
-## Funkce (verze 0.4)
+## Funkce (verze 0.5)
 
 - **Diagram datového modelu**: tabulky barevně podle typu, sloupce s PK/FK/BK, vazby s kardinalitou
   (crow's foot) a historizace. Diagram pro celý model i pro každou oblast, přetahování, zoom, automatické
@@ -25,11 +25,13 @@ v git repozitáři, takže každá větev může mít vlastní verzi modelu a zm
   dialekt. Plnění podle vzoru: full load (TRUNCATE + INSERT), incremental (INSERT), merge/SCD1 (MERGE,
   v PostgreSQL a DuckDB UPDATE + INSERT) a SCD2 (uzavření změněných verzí a vložení nových). Záložka **SQL**
   vygeneruje DDL celého modelu a plnicí skript všech mappingů ke zkopírování nebo stažení.
+- **Test v DuckDB**: záložka **Test** vytvoří tabulky v databázi DuckDB přímo v prohlížeči, načte testovací
+  data (CSV ve složce `testdata/`), spustí mappingy a ukáže výsledek každého kroku. Další dávkou se po úpravě
+  dat ověří aktualizace a nové verze SCD2. Součástí je SQL konzole.
 - **Kontrola modelu**: duplicitní kódy, slova mimo glosář, neplatné vazby, příliš dlouhé kódy, mappingy
   na neexistující tabulky a sloupce.
 - **Upozornění na novou verzi** aplikace a okno „Co je nového“ po aktualizaci.
 
-Připravujeme: testování DDL a plnění nad zkušebními daty přímo v prohlížeči (DuckDB).
 
 ## Spuštění
 
@@ -44,6 +46,15 @@ umí jen prohlížeče postavené na Chromiu.
 
 Bez modelu si aplikaci můžete vyzkoušet tlačítkem **Vyzkoušet demo model**. Soubor `dwh-studio.html` lze také
 samostatně stáhnout z [Releases](../../releases) a zkopírovat kamkoli, třeba do repozitáře s modelem.
+
+### Test v DuckDB a připojení k internetu
+
+Databáze DuckDB (asi 36 MB) není součástí `dwh-studio.html`. Při prvním spuštění testu ji prohlížeč stáhne
+z `cdn.jsdelivr.net` a uloží do mezipaměti. Model ani testovací data se nikam neodesílají. Bez přístupu
+k tomuto serveru (například v síti, která ho blokuje) záložka Test nefunguje, zbytek aplikace ano.
+
+Test běží v dialektu DuckDB: DDL a vzor plnění se vygenerují pro DuckDB, ručně psané Source SQL a výrazy se
+spustí beze změny. Funkce, které DuckDB nezná, proto v testu selžou, i když v cílové databázi fungují.
 
 ### Práce s větvemi
 
@@ -62,6 +73,7 @@ areas/<id>.yaml                jeden soubor na oblast
 tables/<KÓD>.yaml              jeden soubor na tabulku (sloupce a vazby)
 diagrams/<id>.yaml             rozmístění tabulek v diagramu (all = celý model, jinak ID oblasti)
 mappings/<id>.yaml             mapping: cílová tabulka, vzor plnění, zdroje, výrazy sloupců, Source SQL
+testdata/<KÓD>.csv             testovací data tabulky (hlavička = kódy sloupců)
 ```
 
 Každý objekt má vlastní soubor, aby byly diffy a merge v gitu malé a čitelné. Ukázkový model je ve složce

@@ -176,8 +176,8 @@ class MemoryStorage implements ModelStorage {
   async remove(p: string) {
     this.files.delete(p);
   }
-  async list(dir: string) {
-    return [...this.files.keys()].filter((k) => k.startsWith(`${dir}/`)).map((k) => k.slice(dir.length + 1));
+  async list(dir: string, pattern = /\.ya?ml$/i) {
+    return [...this.files.keys()].filter((k) => k.startsWith(`${dir}/`) && pattern.test(k)).map((k) => k.slice(dir.length + 1));
   }
 }
 
@@ -195,7 +195,8 @@ describe('yaml round trip', () => {
       columns: [{ target: 'CUST_KEY', expression: 'SRC.CUST_NUM' }, { target: 'EMPTY', expression: ' ' }],
       sourceSql: sql,
     };
-    const m = { ...model, tables: [source, historized], mappings: [mapping] };
+    const csv = 'CUST_KEY;SRC_SYS_CD\n1;"A;B"\n';
+    const m = { ...model, tables: [source, historized], mappings: [mapping], testData: [{ table: 'CUST', csv }] };
     const storage = new MemoryStorage();
     const snapshot = await saveModel(storage, m, {}, '0.1.0');
     expect([...storage.files.keys()].sort()).toEqual([
@@ -206,8 +207,9 @@ describe('yaml round trip', () => {
       'standards/table-types.yaml',
       'tables/CUST.yaml',
       'tables/CUST_H.yaml',
+      'testdata/CUST.csv',
     ]);
-    expect(storage.files.get('dwh-model.yaml')).toContain('format_version: 3');
+    expect(storage.files.get('dwh-model.yaml')).toContain('format_version: 4');
     expect(storage.files.get('tables/CUST.yaml')).toContain('historized_table: CUST_H');
 
     const loaded = await loadModel(storage);
@@ -225,14 +227,17 @@ describe('yaml round trip', () => {
       columns: [{ target: 'CUST_KEY', expression: 'SRC.CUST_NUM' }],
       sourceSql: sql,
     });
+    expect(loaded.model.testData).toEqual([{ table: 'CUST', csv }]);
+    expect(storage.files.get('testdata/CUST.csv')).toBe(csv);
     // SQL is stored as a readable block, not as one escaped line.
     expect(storage.files.get('mappings/CUST.yaml')).toContain('source_sql: |\n  SELECT\n');
     expect(loaded.model.glossary.terms.length).toBe(m.glossary.terms.length);
 
     // Deleting a table removes its file; unchanged files are not rewritten.
     storage.files.set('glossary/glossary.yaml', storage.files.get('glossary/glossary.yaml')!);
-    await saveModel(storage, { ...m, tables: [source] }, snapshot);
+    await saveModel(storage, { ...m, tables: [source], testData: [] }, snapshot);
     expect(storage.files.has('tables/CUST_H.yaml')).toBe(false);
+    expect(storage.files.has('testdata/CUST.csv')).toBe(false);
   });
 
   it('refuses a model saved in a newer format', async () => {

@@ -37,8 +37,13 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   v `tables.ts`), nikdy ne kód sloupce. Parametry běhu jsou zástupné symboly `{{BATCH_ID}}` a `{{LOAD_TS}}`.
   Testy v `sqlgen.test.ts` spouštějí vygenerované SQL v DuckDB (`@duckdb/node-api`, jen dev závislost);
   SQL ostatních dialektů není ověřené spuštěním.
-- **Testování SQL zdarma:** DuckDB-WASM přímo v prohlížeči. Později volitelně Databricks Free Edition nebo
-  PostgreSQL (z prohlížeče je to omezené kvůli CORS).
+- **Testování SQL zdarma:** DuckDB-WASM přímo v prohlížeči (záložka Test). Databáze se **nepřibaluje**, načítá se
+  za běhu z jsDelivr (`src/ui/duckdb.ts`, verze je tam připnutá): modul přes `import()`, worker přes blob
+  s `importScripts`, wasm přes URL. Funguje to i ze stránky `file://`. Testovací data jsou CSV v
+  `testdata/<KÓD>.csv` (`src/core/testdata.ts`), běh testu řídí `runModelTest` v `src/core/testrun.ts` přes
+  rozhraní `SqlEngine` (v testech ho plní DuckDB pro Node). **Pozor:** DuckDB-WASM nemá rozšíření ICU, takže
+  třeba `CAST(CURRENT_TIMESTAMP AS DATE)` v prohlížeči selže, i když v Node projde. Změny testu proto ověř
+  i v prohlížeči. Později volitelně Databricks Free Edition nebo PostgreSQL (z prohlížeče omezené kvůli CORS).
 - **Git:** commituj a pushuj **rovnou do `main`, bez PR a bez feature větví** (výslovné přání uživatele).
   Commit message piš česky.
 
@@ -53,6 +58,8 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   diagram.ts             rozložení diagramu, rozměry boxů
   mappings.ts            mappingy: tvorba, výrazy sloupců, zdroje ze SQL, přejmenování
   sqlgen.ts              generování DDL a plnicího SQL pro každý dialekt (sqlgen.test.ts)
+  testdata.ts            testovací data: CSV → INSERT, vzorek dat, přejmenování
+  testrun.ts             běh testu: DDL → testovací data → mappingy (testrun.test.ts)
   yamlio.ts              model ⇄ YAML (jeden soubor na objekt, snake_case klíče), migrace formátu
   validate.ts            kontrola modelu
   version.ts             porovnání verzí, kontrola GitHub Releases
@@ -65,13 +72,13 @@ example-model/           ukázkový model (generuje `npm run example-model`)
 scripts/                 create-example-model.ts, copy-build.ts (spouští Node 24 přímo z .ts)
 ```
 Formát modelu: `dwh-model.yaml`, `standards/table-types.yaml`, `glossary/glossary.yaml`, `areas/<id>.yaml`,
-`tables/<KÓD>.yaml`, `diagrams/<id>.yaml` a `mappings/<id>.yaml`. YAML klíče jsou snake_case a převádějí se automaticky
+`tables/<KÓD>.yaml`, `diagrams/<id>.yaml`, `mappings/<id>.yaml` a `testdata/<KÓD>.csv`. YAML klíče jsou snake_case a převádějí se automaticky
 (`toYaml`/`fromYaml`). **Pozor:** kódy (např. `CUST_H`) nikdy nepoužívej jako klíče YAML map, převod je
 rozbije. Používej seznamy objektů. Při změně formátu zvyš `MODEL_FORMAT_VERSION` a přidej migraci do
 `migrateManifest` (manifest) nebo `migrateStandards` (standardy).
 
 Bez externích UI knihoven kromě CodeMirroru 6 pro editor SQL (`src/ui/SqlEditor.tsx`): diagram je vlastní SVG,
-styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~850 kB, z toho CodeMirror asi 400 kB).
+styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~870 kB, z toho CodeMirror asi 400 kB).
 
 ## Příkazy
 ```bash
@@ -88,7 +95,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
 2. ✅ 0.2 – diagram datového modelu (barvy podle typu, PK/FK/BK, crow's foot, oblasti, export SVG)
 3. ✅ 0.3 – mappingy (vzor plnění, zdroje, Source SQL, výrazy sloupců, dialekt), editor SQL v CodeMirroru
 4. ✅ 0.4 – generování DDL a plnicího SQL (full, incremental, merge, SCD2) pro každý dialekt, záložka SQL
-5. DuckDB-WASM: spuštění DDL a mappingů nad testovacími daty v prohlížeči.
+5. ✅ 0.5 – DuckDB-WASM: záložka Test (DDL, testovací data z CSV, mappingy po dávkách, SQL konzole)
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: import glosáře z CSV/Excelu, editace standardů v UI, napojení na vzdálené repo přes API.

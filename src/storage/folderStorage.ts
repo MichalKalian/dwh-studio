@@ -76,12 +76,12 @@ export class FolderStorage implements ModelStorage {
     }
   }
 
-  async list(dirPath: string): Promise<string[]> {
+  async list(dirPath: string, pattern = /\.ya?ml$/i): Promise<string[]> {
     const dir = await this.dir(dirPath.split('/').filter(Boolean), false);
     if (!dir) return [];
     const names: string[] = [];
     for await (const [name, handle] of dir.entries()) {
-      if (handle.kind === 'file' && /\.ya?ml$/i.test(name)) names.push(name);
+      if (handle.kind === 'file' && pattern.test(name)) names.push(name);
     }
     return names.sort();
   }

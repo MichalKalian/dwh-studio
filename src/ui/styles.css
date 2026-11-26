@@ -700,3 +700,49 @@ input.param {
   font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
   font-size: 12.5px;
 }
+
+/* Test in DuckDB */
+textarea.csv {
+  width: 100%;
+  margin-top: 8px;
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  white-space: pre;
+  overflow: auto;
+}
+.sql-actions-below {
+  margin: 8px 0;
+}
+.step-error {
+  color: var(--err);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+.sql-error {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--err-soft);
+  color: var(--err);
+  border-radius: 8px;
+  font-size: 12.5px;
+  white-space: pre-wrap;
+}
+.result-scroll {
+  overflow: auto;
+  max-height: 60vh;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+table.grid.result {
+  border: 0;
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+table.grid.result th {
+  position: sticky;
+  top: 0;
+}
+table.grid.result td.null {
+  color: #b0b6c0;
+}
