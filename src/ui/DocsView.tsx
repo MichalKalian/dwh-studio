@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ask } from './ask.tsx';
 import type { ColumnDisplay } from '../core/diagram.ts';
 import { columnsCsv, modelDocHtml, scopeLabel, scopeModel, tablesCsv, type DocScope } from '../core/docs.ts';
 import { modelLayers, tableLayer } from '../core/layers.ts';
@@ -36,7 +37,7 @@ export function DocsView({ model }: { model: Model }) {
     if (opened.current) URL.revokeObjectURL(opened.current);
     // A blob address works from a file:// page and needs no server; the window keeps the document as it was when opened.
     opened.current = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-    if (!window.open(opened.current, '_blank')) alert('Prohlížeč nové okno zablokoval. Povolte pro tuto stránku vyskakovací okna, nebo dokumentaci stáhněte.');
+    if (!window.open(opened.current, '_blank')) void ask.alert('Prohlížeč nové okno zablokoval. Povolte pro tuto stránku vyskakovací okna, nebo dokumentaci stáhněte.');
   };
 
   return (

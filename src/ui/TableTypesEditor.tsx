@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DELETE, ask } from './ask.tsx';
 import { activeScheme, baseLayers, schemaOf } from '../core/layers.ts';
 import { cleanTableType, newTableType, tablesOfType, typeDeletionBlock, typeIdFor, typeProblems } from '../core/rebuild.ts';
 import { COLUMN_ROLES, type ColumnRole, type ColumnTemplate, type Model, type TableType } from '../core/types.ts';
@@ -56,8 +57,8 @@ export function TableTypesEditor({ model, store }: { model: Model; store: ModelS
             disabled={!!draft}
             onEdit={() => setDraft({ isNew: false, type: copyType(t) })}
             onCopy={() => setDraft({ isNew: true, type: newTableType(model, t) })}
-            onDelete={() => {
-              if (confirm(`Smazat typ tabulky „${t.name}“?`)) store.actions.deleteTableType(t.id);
+            onDelete={async () => {
+              if (await ask.confirm(`Smazat typ tabulky „${t.name}“?`, DELETE)) store.actions.deleteTableType(t.id);
             }}
           />
         ),

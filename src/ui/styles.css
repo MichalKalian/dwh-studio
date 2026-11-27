@@ -1859,3 +1859,71 @@ table.load-plan tr.stage-start td {
   fill-opacity: 0.12;
   stroke: var(--accent);
 }
+
+/* Questions and messages of the app (ask.tsx) */
+.ask-dialog {
+  min-width: 340px;
+  max-width: 560px;
+}
+.ask-message {
+  margin: 0 0 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ask-dialog input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 14px;
+}
+button.primary.danger-fill {
+  background: var(--err);
+  border-color: var(--err);
+}
+[data-theme='dark'] button.primary.danger-fill {
+  color: #0b1220;
+}
+
+/* Git branch of the model folder, next to the model name */
+.topbar .model-name {
+  flex-shrink: 1;
+  min-width: 70px;
+}
+.topbar .branch {
+  flex-shrink: 0;
+  white-space: nowrap;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+/* The top bar never pushes its buttons off the screen: it tightens first and wraps when it must. */
+.topbar {
+  flex-wrap: wrap;
+  row-gap: 6px;
+  /* Buttons that did not fit go to the right end of the next row, where they are on a wide screen. */
+  justify-content: flex-end;
+}
+@media (max-width: 1700px) {
+  .topbar {
+    gap: 8px;
+  }
+  .topbar .model-name {
+    max-width: 170px;
+  }
+  .topbar .tabs {
+    margin-left: 4px;
+  }
+  .topbar .tabs button {
+    padding: 5px 7px;
+  }
+  .search-button kbd {
+    display: none;
+  }
+}

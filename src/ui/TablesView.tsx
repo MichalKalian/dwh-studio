@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { DELETE, ask } from './ask.tsx';
 import { groupByLayer } from '../core/layers.ts';
 import { createContext as createModelContext, createTable, findTableType, updateTableHeader } from '../core/tables.ts';
 import { WORK_STATUSES, type WorkStatus } from '../core/types.ts';
@@ -93,7 +94,7 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
             onCreate={(name, type, areas) => {
               const t = createTable(name, type, createModelContext(model), areas);
               if (model.tables.some((x) => x.code === t.code)) {
-                alert(`Tabulka s kódem ${t.code} už existuje.`);
+                void ask.alert(`Tabulka s kódem ${t.code} už existuje.`);
                 return;
               }
               store.actions.addTable(t);
@@ -270,8 +271,8 @@ function BulkBar({ model, tables, onAll, onApply, onDelete }: { model: Model; ta
       <button
         className="danger"
         disabled={none}
-        onClick={() => {
-          if (confirm(`Smazat ${tables.length} vybraných tabulek?`)) onDelete(tables.map((t) => t.uid!));
+        onClick={async () => {
+          if (await ask.confirm(`Smazat ${tables.length} vybraných tabulek?`, DELETE)) onDelete(tables.map((t) => t.uid!));
         }}
       >
         Smazat vybrané

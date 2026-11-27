@@ -4,6 +4,7 @@ import { applyTableUpdate, sortMappings, sortTables } from '../core/edit.ts';
 import { createContext as createModelContext, ensureIds, generateHistorized } from '../core/tables.ts';
 import type { Area, DiagramNode, GlossaryTerm, LayerScheme, Mapping, Model, ModelManifest, Table, TableType } from '../core/types.ts';
 import { followSchemaChanges, renameMappings } from '../core/mappings.ts';
+import { gitBranch } from '../core/git.ts';
 import { generatedSqlFiles, syncGeneratedSql } from '../core/outputs.ts';
 import { deleteTableType, regenerateModel, saveTableType } from '../core/rebuild.ts';
 import { applyRenames, detectRenames, mergeRenames, type Rename } from '../core/sqlrewrite.ts';
@@ -25,6 +26,8 @@ export interface Session {
   snapshot: FileMap;
   /** The model as it was loaded or last saved: the baseline of change scripts. */
   saved: Model;
+  /** Git branch of the folder (when it is the root of a working copy); shown next to the model name. */
+  branch?: string;
   /** Files that changed in the folder behind the app's back (another editor, a git checkout). */
   disk?: DiskChange[];
   /** Unsaved work found in the browser from an earlier session, waiting for the user's decision. */
@@ -108,7 +111,7 @@ export function useModelStore() {
     setBusy(true);
     try {
       const { model, files } = await loadModel(storage);
-      const session = newSession(storage, model, files);
+      const session: Session = { ...newSession(storage, model, files), branch: storage instanceof MemoryStorage ? undefined : await gitBranch(storage) };
       // Unsaved work of an earlier session (closed tab, crash) is offered, never applied silently.
       const draft = storage instanceof MemoryStorage ? undefined : drafts.read(drafts.key(session));
       setSession(draft && draftDiffers(draft, files) ? { ...session, recovery: draft } : session);
@@ -123,7 +126,7 @@ export function useModelStore() {
     try {
       model.manifest.savedWith = __APP_VERSION__;
       const snapshot = await saveModel(storage, model, {}, __APP_VERSION__);
-      setSession(newSession(storage, model, snapshot));
+      setSession({ ...newSession(storage, model, snapshot), branch: storage instanceof MemoryStorage ? undefined : await gitBranch(storage) });
     } finally {
       setBusy(false);
     }
@@ -143,8 +146,12 @@ export function useModelStore() {
    */
   const checkDisk = useCallback(async (): Promise<DiskChange[]> => {
     if (!session || session.storage instanceof MemoryStorage) return [];
-    const changes = await externalChanges(session.storage, session.snapshot);
-    setSession((s) => (s && s.snapshot === session.snapshot && JSON.stringify(s.disk ?? []) !== JSON.stringify(changes) ? { ...s, disk: changes.length ? changes : undefined } : s));
+    const [changes, branch] = await Promise.all([externalChanges(session.storage, session.snapshot), gitBranch(session.storage)]);
+    setSession((s) => {
+      if (!s || s.snapshot !== session.snapshot) return s;
+      const disk = JSON.stringify(s.disk ?? []) !== JSON.stringify(changes) ? (changes.length ? changes : undefined) : s.disk;
+      return disk === s.disk && branch === s.branch ? s : { ...s, disk, branch };
+    });
     return changes;
   }, [session]);
 

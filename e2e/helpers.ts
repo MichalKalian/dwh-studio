@@ -175,6 +175,28 @@ export async function openApp(browser: Browser, folders: Record<string, Record<s
     dialogs.push(d.message());
     void d.accept(d.type() === 'prompt' ? app.promptAnswer : undefined);
   });
+  // The app asks in its own dialogs (ask.tsx). Like the browser's dialogs above, they are noted and
+  // accepted right away; a prompt is answered with `promptAnswer`.
+  await page.exposeFunction('__asked', (message: string) => {
+    dialogs.push(message);
+    return app.promptAnswer;
+  });
+  await page.evaluateOnNewDocument(() => {
+    const seen = new WeakSet<Element>();
+    const answer = async () => {
+      const dialog = document.querySelector('.ask-dialog');
+      if (!dialog || seen.has(dialog)) return;
+      seen.add(dialog);
+      const text = await (window as unknown as { __asked(message: string): Promise<string> }).__asked(dialog.querySelector('.ask-message')!.textContent!);
+      const input = dialog.querySelector('input');
+      if (input) {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      setTimeout(() => (dialog.querySelector('button[type=submit]') as HTMLElement | null)?.click(), 0);
+    };
+    document.addEventListener('DOMContentLoaded', () => new MutationObserver(() => void answer()).observe(document.body, { childList: true, subtree: true }));
+  });
   await page.setRequestInterception(true);
   page.on('request', (r) => {
     if (/^https?:/.test(r.url())) {

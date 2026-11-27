@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ask } from './ask.tsx';
 import { GlossaryIndex } from '../core/codegen.ts';
 import type { GlossaryTerm, Model } from '../core/types.ts';
 import { GlossaryImport } from './GlossaryImport.tsx';
@@ -59,8 +60,8 @@ export function GlossaryView({ model, store, initialQuery = '' }: { model: Model
       <ViewBar align="right">
         <button
           title="Přegeneruje kódy tabulek a sloupců, které nejsou zadané ručně"
-          onClick={() => {
-            if (confirm('Přegenerovat kódy všech tabulek a sloupců podle aktuálního glosáře? Ručně zadané kódy zůstanou.')) {
+          onClick={async () => {
+            if (await ask.confirm('Přegenerovat kódy všech tabulek a sloupců podle aktuálního glosáře? Ručně zadané kódy zůstanou.', { ok: 'Přegenerovat' })) {
               store.actions.regenerateAllCodes();
             }
           }}

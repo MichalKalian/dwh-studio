@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { DELETE, ask } from './ask.tsx';
 import { mapFromSource, matchByName, sourceColumns } from '../core/mapsource.ts';
 import type { SqlCheck } from '../core/sqlcheck.ts';
 import {
@@ -176,12 +177,12 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
   /** Maps target columns from source columns and says which ones the Source SQL could not take. */
   const mapSources = (pairs: Parameters<typeof mapFromSource>[1]) => {
     if (pairs.length === 0) {
-      alert('Žádný další sloupec zdrojových tabulek se podle kódu ani názvu neshoduje s nenamapovaným cílovým sloupcem.');
+      void ask.alert('Žádný další sloupec zdrojových tabulek se podle kódu ani názvu neshoduje s nenamapovaným cílovým sloupcem.');
       return;
     }
     const result = mapFromSource(mapping, pairs, model);
     commit(result.mapping);
-    if (result.manual.length) alert(`Source SQL nemá jednoduchý vnější SELECT … FROM (například obsahuje UNION), proto do něj nešlo doplnit: ${result.manual.join(', ')}. Doplňte je ručně.`);
+    if (result.manual.length) void ask.alert(`Source SQL nemá jednoduchý vnější SELECT … FROM (například obsahuje UNION), proto do něj nešlo doplnit: ${result.manual.join(', ')}. Doplňte je ručně.`);
   };
 
   const commit = (next: Mapping) => store.actions.updateMapping(next);
@@ -207,14 +208,14 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
     const found = detectSources(mapping.sourceSql, model, mapping.target);
     const added = found.filter((f) => !mapping.sources.some((s) => s.table === f.table));
     if (added.length === 0) {
-      alert('V Source SQL nejsou žádné další tabulky modelu.');
+      void ask.alert('V Source SQL nejsou žádné další tabulky modelu.');
       return;
     }
     commit({ ...mapping, sources: [...mapping.sources, ...added] });
   };
 
-  const skeleton = () => {
-    if (mapping.sourceSql.trim() && !confirm('Přepsat stávající Source SQL kostrou vygenerovanou ze zdrojů?')) return;
+  const skeleton = async () => {
+    if (mapping.sourceSql.trim() && !(await ask.confirm('Přepsat stávající Source SQL kostrou vygenerovanou ze zdrojů?', { ok: 'Přepsat' }))) return;
     commit({ ...mapping, sourceSql: sourceSqlSkeleton(mapping, model) });
   };
 
@@ -239,8 +240,8 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
         </div>
         <button
           className="danger"
-          onClick={() => {
-            if (confirm(`Smazat mapping ${mapping.id}?`)) {
+          onClick={async () => {
+            if (await ask.confirm(`Smazat mapping ${mapping.id}?`, DELETE)) {
               store.actions.deleteMapping(mapping.uid!);
               onClose();
             }

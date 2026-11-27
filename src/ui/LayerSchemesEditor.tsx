@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DELETE, ask } from './ask.tsx';
 import { activeScheme, assignBaseLayer, baseLayers, schemeIdFor, schemeProblems } from '../core/layers.ts';
 import type { LayerScheme, Model, SchemeLayer } from '../core/types.ts';
 import type { ModelStore } from './useModelStore.ts';
@@ -99,9 +100,9 @@ export function LayerSchemesEditor({ model, store }: { model: Model; store: Mode
                   className="danger"
                   disabled={!!draft || schemes.length <= 1}
                   title={schemes.length <= 1 ? 'Poslední členění nelze smazat' : undefined}
-                  onClick={() => {
+                  onClick={async () => {
                     const note = s.id === active?.id ? ' Je aktivní; tabulky se přesunou do schémat jiného členění.' : '';
-                    if (confirm(`Smazat členění „${s.name}“?${note}`)) store.actions.deleteLayerScheme(s.id);
+                    if (await ask.confirm(`Smazat členění „${s.name}“?${note}`, DELETE)) store.actions.deleteLayerScheme(s.id);
                   }}
                 >
                   Smazat

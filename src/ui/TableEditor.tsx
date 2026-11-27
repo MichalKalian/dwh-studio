@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { DELETE, ask } from './ask.tsx';
 import { deriveTable, suggestedNextType } from '../core/derive.ts';
 import { tableColumnLineage } from '../core/lineage.ts';
 import {
@@ -87,8 +88,8 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
   };
   const moveColumn = (index: number, delta: number) => moveTo([index], delta < 0 ? index - 1 : index + 2);
   const bulk = (patch: Partial<Column>) => setColumns(table.columns.map((c, i) => (picked.has(i) && editable(i) ? { ...c, ...patch } : c)));
-  const bulkDelete = () => {
-    if (!confirm(`Smazat ${pickedList.length} vybraných sloupců?`)) return;
+  const bulkDelete = async () => {
+    if (!(await ask.confirm(`Smazat ${pickedList.length} vybraných sloupců?`, DELETE))) return;
     setColumns(table.columns.filter((_, i) => !(picked.has(i) && editable(i))));
     setPicked(new Set());
   };
@@ -168,12 +169,12 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
           )}
           <button
             title="Vytvoří kopii tabulky se stejnými sloupci a vazbami pod novým názvem"
-            onClick={() => {
-              const name = prompt('Anglický název kopie:', `${table.name} Copy`)?.trim();
+            onClick={async () => {
+              const name = (await ask.prompt('Anglický název kopie tabulky:', `${table.name} Copy`))?.trim();
               if (!name) return;
               const copy = duplicateTable(table, name, ctx);
               if (model.tables.some((t) => t.code === copy.code)) {
-                alert(`Tabulka s kódem ${copy.code} už existuje. Zvolte jiný název.`);
+                void ask.alert(`Tabulka s kódem ${copy.code} už existuje. Zvolte jiný název.`);
                 return;
               }
               store.actions.addTables([copy]);
@@ -184,8 +185,8 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
           </button>
           <button
             className="danger"
-            onClick={() => {
-              if (confirm(`Smazat tabulku ${table.code}?`)) {
+            onClick={async () => {
+              if (await ask.confirm(`Smazat tabulku ${table.code}?`, DELETE)) {
                 store.actions.deleteTable(table.uid!);
                 onSelect(undefined);
               }

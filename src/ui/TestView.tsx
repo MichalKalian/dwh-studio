@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ask } from './ask.tsx';
 import { qualifiedName } from '../core/sqlgen.ts';
 import { csvToGrid, defaultGridHeader, expectationSql, gridToCsv, sampleCsv, testDataSql } from '../core/testdata.ts';
 import { runModelTest, type QueryResult, type TestStep } from '../core/testrun.ts';
@@ -288,8 +289,8 @@ export function TestView({ model, store, session, onSession }: Props) {
         ) : (
           <button
             disabled={!table}
-            onClick={() => {
-              if (table && (!csv.trim() || confirm('Přepsat stávající data vzorkem?'))) store.actions.setTestData(table.code, sampleCsv(table, model));
+            onClick={async () => {
+              if (table && (!csv.trim() || (await ask.confirm('Přepsat stávající data vzorkem?', { ok: 'Přepsat' })))) store.actions.setTestData(table.code, sampleCsv(table, model));
             }}
           >
             Vzorek ze sloupců

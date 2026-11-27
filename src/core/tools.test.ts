@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { gitBranch, parseGitHead } from './git.ts';
 import { diffHunks, diffLines, diffStats } from './diff.ts';
 import { createCoreExample as createExampleModel } from './example.ts';
 import { saveTableType } from './rebuild.ts';
@@ -166,5 +167,20 @@ describe('rewriting Source SQL after renames', () => {
     expect(pendingSqlChanges(next, renames).find((c) => c.mapping.target === 'CUST_H')!.expressions).toEqual([expect.objectContaining({ before: 'SRC.CUST_KEY', after: 'SRC.CUST_ID' })]);
     // An output with an alias keeps its name; nothing but the SQL changes.
     expect(pendingSqlChanges(model, [column('STG_CUST', 'EMAIL', 'EMAIL_ADDR')])[0].expressions).toEqual([]);
+  });
+});
+
+describe('git branch of the model folder', () => {
+  it('reads the branch from .git/HEAD', async () => {
+    expect(parseGitHead('ref: refs/heads/main\n')).toBe('main');
+    expect(parseGitHead('ref: refs/heads/feature/new-mart\n')).toBe('feature/new-mart');
+    expect(parseGitHead('0f6a5cf2b1c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8\n')).toBe('0f6a5cf (bez větve)');
+    // A worktree has a `.git` file pointing elsewhere; a folder without git has nothing.
+    expect(parseGitHead('gitdir: ../.git/worktrees/x')).toBeUndefined();
+    expect(parseGitHead(undefined)).toBeUndefined();
+    const storage = (head?: string) => ({ label: 't', read: async (path: string) => (path === '.git/HEAD' ? head : undefined), write: async () => {}, remove: async () => {}, list: async () => [] });
+    expect(await gitBranch(storage('ref: refs/heads/dev\n'))).toBe('dev');
+    expect(await gitBranch(storage())).toBeUndefined();
+    expect(await gitBranch({ ...storage(), read: async () => Promise.reject(new Error('no access')) })).toBeUndefined();
   });
 });

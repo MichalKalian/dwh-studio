@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AskHost, ask } from './ask.tsx';
 import { draftIsCurrent } from '../core/draft.ts';
 import type { SearchHit } from '../core/search.ts';
 import { pendingSqlChanges, renameLabel } from '../core/sqlrewrite.ts';
@@ -162,11 +163,11 @@ export function App() {
   const saveModel = useCallback(() => {
     store
       .save()
-      .then((changes) => {
+      .then(async (changes) => {
         if (changes.length === 0) return;
         const list = changes.slice(0, 8).map((c) => `  ${c.path} (${DISK_KIND[c.kind]})`).join('\n');
         const more = changes.length > 8 ? `\n  …a dalších ${changes.length - 8}` : '';
-        if (confirm(`Ve složce se mezitím změnily soubory modelu:\n${list}${more}\n\nUložením je přepíšete svou verzí (nové soubory zůstanou). Uložit přesto?`)) return store.save(true);
+        if (await ask.confirm(`Ve složce se mezitím změnily soubory modelu:\n${list}${more}\n\nUložením je přepíšete svou verzí (nové soubory zůstanou). Uložit přesto?`, { ok: 'Uložit přesto' })) return store.save(true);
       })
       .catch(report);
   }, [store]);
@@ -205,6 +206,7 @@ export function App() {
   return (
     <div className="app">
       <UpdateBanner />
+      <AskHost />
       {error && (
         <div className="error-bar">
           {error} <button onClick={() => setError(undefined)}>×</button>
@@ -227,10 +229,15 @@ export function App() {
               </button>
             </span>
             <div className="brand">DWH Studio</div>
-            <div className="model-name">
+            <div className="model-name" title={`${model.manifest.name} · ${session.storage.label}`}>
               {model.manifest.name}
               <span className="muted small"> · {session.storage.label}</span>
             </div>
+            {session.branch && (
+              <span className="branch" title="Větev gitu ve složce modelu. Přepnete ji v gitu (například ve VS Code); aplikace si změny všimne po návratu do okna.">
+                ⎇ {session.branch}
+              </span>
+            )}
             <nav className="tabs">
               {TABS.map((t) => (
                 <button key={t.label} className={t === tab ? 'active' : ''} onClick={() => t !== tab && setView(lastView[t.label] ?? t.views[0])}>
@@ -266,8 +273,8 @@ export function App() {
             ) : (
               <>
                 <button
-                  onClick={() => {
-                    if (!dirty || confirm('Zahodit neuložené změny a načíst model znovu ze složky?')) store.reload().catch(report);
+                  onClick={async () => {
+                    if (!dirty || (await ask.confirm('Zahodit neuložené změny a načíst model znovu ze složky?', { ok: 'Zahodit a načíst', danger: true }))) store.reload().catch(report);
                   }}
                   title="Načíst model znovu ze složky (např. po přepnutí větve v gitu)"
                 >
@@ -279,8 +286,8 @@ export function App() {
               </>
             )}
             <button
-              onClick={() => {
-                if (!dirty || confirm('Model má neuložené změny. Opravdu zavřít?')) {
+              onClick={async () => {
+                if (!dirty || (await ask.confirm('Model má neuložené změny. Opravdu zavřít?', { ok: 'Zavřít bez uložení', danger: true }))) {
                   store.close();
                   setNav(START);
                   setTestSession(EMPTY_TEST_SESSION);
@@ -298,8 +305,8 @@ export function App() {
               </span>
               <button
                 className="primary"
-                onClick={() => {
-                  if (!dirty || confirm('Načtením ze složky zahodíte své neuložené změny. Pokračovat?')) store.reload().catch(report);
+                onClick={async () => {
+                  if (!dirty || (await ask.confirm('Načtením ze složky zahodíte své neuložené změny. Pokračovat?', { ok: 'Zahodit a načíst', danger: true }))) store.reload().catch(report);
                 }}
               >
                 Načíst ze složky

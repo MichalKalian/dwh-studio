@@ -63,6 +63,10 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   v `App.tsx`, kde jsou i podzáložky): filtry, hledání a volby vlevo, akce `align="right"`, formulář otevřený z lišty jako
   `className="wide"` (druhý řádek). Do levého panelu (`.sidebar`) ani do panelů na stránce nové ovládání nepřidávej.
   Akce nad jedním otevřeným objektem (Duplikovat, Smazat) jsou v záhlaví jeho editoru vpravo nahoře.
+- **Dialogy:** nepoužívej `confirm`, `prompt` ani `alert`. Otázky a hlášky jdou přes `ask` v `src/ui/ask.tsx`
+  (`await ask.confirm(text, DELETE)`, `ask.prompt`, `ask.alert`; zobrazuje je `AskHost` v `App.tsx`). Testy v prohlížeči
+  na ně odpovídají samy (`__asked` v `e2e/helpers.ts`) a zapisují je do `app.dialogs`.
+- **Větev gitu:** `gitBranch` v `src/core/git.ts` čte `.git/HEAD` otevřené složky (`session.branch`, obnovuje `checkDisk`).
 - **Navigace:** horní záložky jsou skupiny (`TABS` v `App.tsx`), pohledy se podzáložkami jsou ve Výstupech
   (SQL, Test, Dokumentace) a Nastavení (model, glosář, standardy). Přechody dělej přes `go()`, aby fungovalo
   tlačítko Zpět. Nový pohled přidej do `VIEWS` i do `TABS`.
@@ -164,6 +168,7 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   validate.ts            kontrola modelu: katalog pravidel CHECKS
   version.ts             porovnání verzí, kontrola GitHub Releases
   engine.ts              verze a otisky souborů DuckDB-WASM
+  git.ts                 větev gitu ze složky modelu (`.git/HEAD`)
   edit.ts                úprava tabulky v modelu a vše, co ji následuje (`applyTableUpdate`; volá ji store i velký příklad)
   example.ts, newModel.ts  ukázkový a nový model; `createExampleModel` = plný model pro demo a example-model/
                          (26 tabulek, 15 mappingů), `createCoreExample` = malé jádro, o které se opírají testy,
@@ -230,6 +235,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.25 – velký demo model (104 tabulek) pro zkoušení výkonu a ovládání
    ✅ 0.26 – jednotné ovládání: lišta pohledu pod záložkami (`ViewBar`), levý panel jen jako seznam
    ✅ 0.27 – oddálený diagram s kódy tabulek a přehledovou mapou, sbalitelné vrstvy v seznamech, výrazy následují přejmenované výstupy SQL
+   ✅ 0.28 – větev gitu v horní liště, vlastní dialogy místo systémových
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

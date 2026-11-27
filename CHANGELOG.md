@@ -3,6 +3,12 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.28.0 – 2026-11-27
+
+- Větev gitu v horní liště: když je otevřená složka kořenem repozitáře, ukazuje se vedle názvu modelu aktuální větev (čte se z `.git/HEAD`). Po přepnutí větve v gitu se údaj obnoví při návratu do okna.
+- Vlastní dialogy: potvrzení (smazání, zahození změn, přepsání souborů), dotaz na název kopie tabulky a hlášky jsou okna aplikace místo systémových oken prohlížeče. Respektují tmavý režim, mazání má červené tlačítko, Enter potvrzuje a Esc ruší.
+- Horní lišta se v užším okně zhustí a když se nevejde, zalomí se; tlačítka Uložit a Zavřít už nemohou vyjet mimo obrazovku.
+
 ## 0.27.0 – 2026-11-26
 
 - Oprava: když přepis Source SQL po přejmenování změní název sloupce, který dotaz vrací (například `C.CUST_KEY` → `C.CUST_ID`), upraví se i výrazy cílových sloupců, které ho čtou (`SRC.CUST_KEY` → `SRC.CUST_ID`). Dosud zůstaly na starém názvu a plnění selhalo. Náhled před přepsáním tyto výrazy vypisuje.

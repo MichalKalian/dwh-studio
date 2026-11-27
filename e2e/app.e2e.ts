@@ -315,6 +315,32 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(app.errors).toEqual([]);
   });
 
+  it('shows the git branch of the folder and asks in its own dialogs', async () => {
+    app = await openApp(browser, { repo: { ...example, '.git/HEAD': 'ref: refs/heads/feature/cards\n' } });
+    await app.click('Otevřít složku');
+    await sleep(500);
+    expect(await app.texts('.topbar .branch')).toEqual(['⎇ feature/cards']);
+    // Switching the branch in git shows when the window gets the focus back.
+    await app.writeFile('repo', '.git/HEAD', 'ref: refs/heads/main\n');
+    await app.page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await sleep(500);
+    expect(await app.texts('.topbar .branch')).toEqual(['⎇ main']);
+    expect(await app.page.$('.rename-banner')).toBeNull();
+    // Deleting asks in a dialog of the app (the test helper confirms it), not in the browser's.
+    await app.openTable('CARD');
+    await app.click('Smazat');
+    await sleep(300);
+    expect(app.dialogs).toEqual(['Smazat tabulku CARD?']);
+    expect(await app.page.$('.ask-dialog')).toBeNull();
+    expect(await app.texts('.table-item .code')).not.toContain('CARD');
+    // A prompt takes the typed text.
+    app.promptAnswer = 'Product Offer';
+    await app.openTable('PROD');
+    await app.click('Duplikovat');
+    await sleep(400);
+    expect(await app.texts('.editor-head code')).toEqual([expect.stringContaining('PROD_OFFER')]);
+  });
+
   it('warns when files changed on disk and asks before overwriting them', async () => {
     await folder();
     await app.openTable('PROD');

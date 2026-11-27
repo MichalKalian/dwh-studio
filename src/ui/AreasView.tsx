@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DELETE, ask } from './ask.tsx';
 import { AREA_COLORS } from '../core/palette.ts';
 import type { Area, Model } from '../core/types.ts';
 import type { ModelStore } from './useModelStore.ts';
@@ -23,7 +24,7 @@ export function AreasView({ model, store, onOpenTable }: { model: Model; store: 
     const area = { ...editing.area, id: editing.area.id || slug(editing.area.name) };
     if (!area.id || !area.name.trim()) return;
     if (area.id !== editing.oldId && model.areas.some((a) => a.id === area.id)) {
-      alert(`Oblast s ID „${area.id}“ už existuje.`);
+      void ask.alert(`Oblast s ID „${area.id}“ už existuje.`);
       return;
     }
     store.actions.saveArea(area, editing.oldId);
@@ -108,8 +109,8 @@ export function AreasView({ model, store, onOpenTable }: { model: Model; store: 
                 <button onClick={() => setEditing({ area: { ...a }, oldId: a.id })}>Upravit</button>
                 <button
                   className="danger"
-                  onClick={() => {
-                    if (confirm(`Smazat oblast „${a.name}“? Tabulky zůstanou, jen se z oblasti odeberou.`)) store.actions.deleteArea(a.id);
+                  onClick={async () => {
+                    if (await ask.confirm(`Smazat oblast „${a.name}“? Tabulky zůstanou, jen se z oblasti odeberou.`, DELETE)) store.actions.deleteArea(a.id);
                   }}
                 >
                   Smazat

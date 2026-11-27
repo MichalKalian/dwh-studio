@@ -1,4 +1,5 @@
 import { flushSync } from 'react-dom';
+import { ask } from './ask.tsx';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from 'react';
 import {
   ALL_DIAGRAM,
@@ -293,8 +294,8 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
     setView({ k, x: cx - ((cx - view.x) * k) / view.k, y: cy - ((cy - view.y) * k) / view.k });
   };
 
-  const autoLayout = () => {
-    if (stored?.length && !confirm('Zahodit ruční rozmístění zobrazených tabulek a rozložit je automaticky?')) return;
+  const autoLayout = async () => {
+    if (stored?.length && !(await ask.confirm('Zahodit ruční rozmístění zobrazených tabulek a rozložit je automaticky?', { ok: 'Rozložit' }))) return;
     const fresh = lineage ? layoutLineage(model, tables, [], display) : byAreas ? layoutByAreas(model, tables, [], display, shortcuts) : layoutDiagram(model, tables, [], display);
     store.actions.setDiagramNodes(diagramId, [...fresh.values(), ...hiddenNodes()]);
     lastFit.current = '';
