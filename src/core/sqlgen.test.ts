@@ -37,7 +37,7 @@ describe('DDL', () => {
     expect(tableDdl(cust, model, 'snowflake').sql).toBe(
       [
         '-- CORE.CUST: Customer (Doménová tabulka)',
-        '-- Bank customers.',
+        '-- Bank customers',
         'CREATE TABLE CORE.CUST (',
         '  CUST_KEY      BIGINT AUTOINCREMENT NOT NULL,',
         '  CUST_NUM      VARCHAR(20) NOT NULL,',

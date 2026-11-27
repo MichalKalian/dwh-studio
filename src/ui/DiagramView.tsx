@@ -78,6 +78,11 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
   /** Selection rectangle being drawn, in canvas pixels. */
   const [marquee, setMarquee] = useState<{ x1: number; y1: number; x2: number; y2: number }>();
   const [find, setFind] = useState('');
+  /**
+   * A part of the diagram the user chose to see alone (the selection, its data flow, its neighbours).
+   * It is laid out on its own; positions moved here stay here and never reach the stored diagram.
+   */
+  const [focus, setFocus] = useState<{ codes: ReadonlySet<string>; label: string; nodes: DiagramNode[] }>();
   /** A whole area being dragged by its title: its tables and the offset so far. */
   const [groupDrag, setGroupDrag] = useState<{ keys: string[]; dx: number; dy: number }>();
   /** The export always draws full boxes, whatever the zoom. */
@@ -97,9 +102,10 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
 
   const { tables, external } = useMemo(() => {
     const all = lineage ? lineageTables(model) : diagramTables(model, diagramId, includeRelated);
-    return layer ? { ...all, tables: all.tables.filter((t) => tableLayer(t, model).code === layer) } : all;
-  }, [model, diagramId, includeRelated, layer, lineage]);
-  const stored = model.diagrams.find((d) => d.id === diagramId)?.nodes;
+    const shown = focus ? all.tables.filter((t) => focus.codes.has(t.code)) : all.tables;
+    return { ...all, tables: layer ? shown.filter((t) => tableLayer(t, model).code === layer) : shown };
+  }, [model, diagramId, includeRelated, layer, lineage, focus?.codes]);
+  const stored = focus ? focus.nodes : model.diagrams.find((d) => d.id === diagramId)?.nodes;
   const groups = useMemo(() => (byAreas ? areaGroups(model, tables, shortcuts) : []), [byAreas, model, tables, shortcuts]);
   /** What is drawn: one box per table, plus its shortcuts in the diagram by areas. */
   const boxes = useMemo<DiagramBox[]>(() => (byAreas ? groupBoxes(groups) : tables.map((table) => ({ key: table.code, table }))), [byAreas, groups, tables]);
@@ -178,7 +184,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
   }, []);
 
   // Fit the diagram when it is first shown and when switching diagrams or column display.
-  const fitKey = `${diagramId}|${columnDisplay}|${hideStandard}|${includeRelated}|${layer}|${model.manifest.layerScheme}|${shortcuts}`;
+  const fitKey = `${diagramId}|${columnDisplay}|${hideStandard}|${includeRelated}|${layer}|${model.manifest.layerScheme}|${shortcuts}|${focus ? [...focus.codes].join(',') : ''}`;
   const lastFit = useRef('');
   useEffect(() => {
     if (size.w > 0 && size.h > 0 && lastFit.current !== fitKey) {
@@ -192,7 +198,8 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
 
   const persist = (override?: DiagramNode) => {
     const nodes = boxes.map((b) => (override && nodeKey(override) === b.key ? override : positions.get(b.key)!)).filter(Boolean);
-    store.actions.setDiagramNodes(diagramId, [...nodes, ...hiddenNodes()]);
+    if (focus) setFocus({ ...focus, nodes });
+    else store.actions.setDiagramNodes(diagramId, [...nodes, ...hiddenNodes()]);
   };
 
   const onPointerDown = (e: RPointerEvent, key?: string) => {
@@ -302,7 +309,36 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
     setView({ k, x: cx - ((cx - view.x) * k) / view.k, y: cy - ((cy - view.y) * k) / view.k });
   };
 
+  /** Narrows the diagram to the selected tables, their data flow (through mappings) or their neighbours (relations, historization). */
+  const focusSelection = (kind: 'selection' | 'flow' | 'neighbours') => {
+    const keys = multi.size ? [...multi] : selected ? [selected] : [];
+    const picked = [...new Set(keys.map((k) => boxes.find((b) => b.key === k)?.table.code).filter((c): c is string => !!c))];
+    if (picked.length === 0) return;
+    const codes = new Set(picked);
+    if (kind === 'flow') {
+      const edges = lineageEdges(model);
+      for (const code of picked) {
+        const chain = lineageChain(code, edges);
+        for (const c of [...chain.upstream, ...chain.downstream]) codes.add(c);
+      }
+    } else if (kind === 'neighbours') {
+      for (const t of model.tables) {
+        const linked = [...t.relations.map((r) => r.to), t.historizes, t.historizedTable].filter((c): c is string => !!c);
+        if (codes.has(t.code) && picked.includes(t.code)) for (const c of linked) codes.add(c);
+        if (linked.some((c) => picked.includes(c))) codes.add(t.code);
+      }
+    }
+    const what = picked.length === 1 ? picked[0] : `${picked.length} tabulek`;
+    setFocus({ codes, nodes: [], label: kind === 'flow' ? `tok dat ${what}` : kind === 'neighbours' ? `${what} a sousedé` : `výběr ${what}` });
+    setMulti(new Set());
+  };
+
   const autoLayout = async () => {
+    if (focus) {
+      setFocus({ ...focus, nodes: [] });
+      lastFit.current = '';
+      return;
+    }
     if (stored?.length && !(await ask.confirm('Zahodit ruční rozmístění zobrazených tabulek a rozložit je automaticky?', { ok: 'Rozložit' }))) return;
     const fresh = lineage ? layoutLineage(model, tables, [], display) : byAreas ? layoutByAreas(model, tables, [], display, shortcuts) : layoutDiagram(model, tables, [], display);
     store.actions.setDiagramNodes(diagramId, [...fresh.values(), ...hiddenNodes()]);
@@ -481,6 +517,26 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
           </datalist>
         </form>
         {multi.size > 1 && <span className="small muted">vybráno {multi.size}</span>}
+        <select
+          className="focus-select"
+          value=""
+          disabled={!selected && multi.size === 0}
+          onChange={(e) => focusSelection(e.target.value as 'selection' | 'flow' | 'neighbours')}
+          title="Zobrazí jen část diagramu podle vybraných tabulek (klik, Shift+klik nebo Shift+tažení). Uložené rozmístění diagramu se tím nemění."
+        >
+          <option value="">Zobrazit jen…</option>
+          <option value="selection">vybrané tabulky</option>
+          <option value="flow">tok dat vybraných (mappingy)</option>
+          <option value="neighbours">vybrané a jejich sousedy (vazby)</option>
+        </select>
+        {focus && (
+          <span className="focus-chip" title="Diagram ukazuje jen část modelu">
+            Jen {focus.label} · {tables.length}
+            <button title="Zobrazit zase celý diagram" onClick={() => setFocus(undefined)}>
+              ✕
+            </button>
+          </span>
+        )}
       </ViewBar>
       <ViewBar align="right" className="diagram-toolbar">
         <button onClick={() => zoomBy(1 / 1.2)} title="Oddálit">

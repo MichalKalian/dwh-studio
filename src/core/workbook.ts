@@ -337,20 +337,20 @@ export function importTemplate(): Sheet[] {
       name: 'Tabulky',
       rows: [
         ['Tabulka', 'Název', 'Typ tabulky', 'Oblast', 'Popis CZ', 'Popis EN'],
-        ['CUSTOMER', 'Customer', '', '', 'Zákazníci ze zdrojového systému.', 'Customers of the source system.'],
-        ['ACCOUNT', 'Account', '', '', 'Účty zákazníků.', 'Customer accounts.'],
+        ['CUSTOMER', 'Customer', '', '', 'Zákazníci ze zdrojového systému', 'Customers of the source system'],
+        ['ACCOUNT', 'Account', '', '', 'Účty zákazníků', 'Customer accounts'],
       ],
     },
     {
       name: 'Sloupce',
       rows: [
         ['Tabulka', 'Sloupec', 'Datový typ', 'PK', 'Povinný', 'Popis CZ', 'Popis EN'],
-        ['CUSTOMER', 'CUSTOMER_ID', 'NUMBER(10)', 'ano', 'ano', 'Identifikátor zákazníka.', 'Customer identifier.'],
-        ['CUSTOMER', 'FULL_NAME', 'VARCHAR(200)', '', 'ano', 'Celé jméno.', 'Full name.'],
-        ['CUSTOMER', 'BIRTH_DATE', 'DATE', '', '', 'Datum narození.', 'Date of birth.'],
-        ['ACCOUNT', 'ACCOUNT_ID', 'NUMBER(10)', 'ano', 'ano', 'Identifikátor účtu.', 'Account identifier.'],
-        ['ACCOUNT', 'CUSTOMER_ID', 'NUMBER(10)', '', 'ano', 'Majitel účtu.', 'Owner of the account.'],
-        ['ACCOUNT', 'BALANCE', 'DECIMAL(18,2)', '', '', 'Zůstatek.', 'Balance.'],
+        ['CUSTOMER', 'CUSTOMER_ID', 'NUMBER(10)', 'ano', 'ano', 'Identifikátor zákazníka', 'Customer identifier'],
+        ['CUSTOMER', 'FULL_NAME', 'VARCHAR(200)', '', 'ano', 'Celé jméno', 'Full name'],
+        ['CUSTOMER', 'BIRTH_DATE', 'DATE', '', '', 'Datum narození', 'Date of birth'],
+        ['ACCOUNT', 'ACCOUNT_ID', 'NUMBER(10)', 'ano', 'ano', 'Identifikátor účtu', 'Account identifier'],
+        ['ACCOUNT', 'CUSTOMER_ID', 'NUMBER(10)', '', 'ano', 'Majitel účtu', 'Owner of the account'],
+        ['ACCOUNT', 'BALANCE', 'DECIMAL(18,2)', '', '', 'Zůstatek', 'Balance'],
       ],
     },
     {

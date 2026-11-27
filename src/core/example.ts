@@ -2,7 +2,7 @@ import { applyTableUpdate } from './edit.ts';
 import { SOURCE_ALIAS, createMapping, detectSources } from './mappings.ts';
 import { createNewModel, type DefaultTexts } from './newModel.ts';
 import { applyRenames, detectRenames } from './sqlrewrite.ts';
-import { applyStandardColumns, createContext, createTable, ensureIds, generateHistorized, newUserColumn, stableId, updateTableHeader } from './tables.ts';
+import { applyStandardColumns, createContext, createTable, ensureIds, generateHistorized, newUserColumn, stableId, stripDescriptionPeriods, updateTableHeader } from './tables.ts';
 import type { Mapping, Model, Column, Table } from './types.ts';
 
 /** Descriptions of the example tables in both languages (by table name; tables of the same entity share them). */
@@ -323,7 +323,8 @@ WHERE C.DEL_FLG = FALSE
     model.tables.map((t) => ({ ...t, uid: stableId('t', t.code), columns: t.columns.map(({ id: _id, ...c }) => c) })),
     model.standards,
   );
-  return model;
+  // Descriptions are labels, not sentences: none ends with a period.
+  return stripDescriptionPeriods(model);
 }
 
 type MappingBuilder = (target: Table, description: string, sourceSql: string, expressions?: Record<string, string>) => Mapping;

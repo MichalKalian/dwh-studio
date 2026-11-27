@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { draftDiffers, draftKey, makeDraft, modelFromDraft, parseDraft, type Draft } from '../core/draft.ts';
 import { applyTableUpdate, sortMappings, sortTables } from '../core/edit.ts';
-import { createContext as createModelContext, ensureIds, generateHistorized } from '../core/tables.ts';
+import { createContext as createModelContext, ensureIds, generateHistorized, stripDescriptionPeriods } from '../core/tables.ts';
 import type { Area, DiagramNode, GlossaryTerm, LayerScheme, Mapping, Model, ModelManifest, Table, TableType } from '../core/types.ts';
 import { followSchemaChanges, renameMappings } from '../core/mappings.ts';
 import { gitBranch } from '../core/git.ts';
@@ -419,6 +419,11 @@ export function useModelStore() {
       },
 
       /** Regenerates all unlocked table and column codes from the current glossary. */
+      /** Descriptions do not end with a period: removes it everywhere (tables, columns, column templates). */
+      stripDescriptionPeriods() {
+        mutate(stripDescriptionPeriods);
+      },
+
       regenerateAllCodes() {
         mutate(regenerateCodes);
       },

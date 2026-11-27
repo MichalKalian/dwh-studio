@@ -13,64 +13,64 @@ columns:
     nullable: false
     origin: standard
     pk: true
-    description_en: Surrogate key.
-    description_cz: Surrogate klíč.
+    description_en: Surrogate key
+    description_cz: Surrogate klíč
   - id: s1kqr2961cr
     name: Currency Code
     code: CCY_CD
     type: string(50)
     nullable: false
     origin: standard
-    description_en: Business code of the value.
-    description_cz: Business kód hodnoty.
+    description_en: Business code of the value
+    description_cz: Business kód hodnoty
   - id: s18s51q4x8f
     name: Currency Name
     code: CCY_NM
     type: string(200)
     nullable: true
     origin: standard
-    description_en: Name of the value.
-    description_cz: Název hodnoty.
+    description_en: Name of the value
+    description_cz: Název hodnoty
   - id: s18913urofg
     name: Valid From Date
     code: VALID_FROM_DT
     type: date
     nullable: false
     origin: standard
-    description_en: Value valid from.
-    description_cz: Platnost hodnoty od.
+    description_en: Value valid from
+    description_cz: Platnost hodnoty od
   - id: s1mq4xvc1rd
     name: Valid To Date
     code: VALID_TO_DT
     type: date
     nullable: false
     origin: standard
-    description_en: Value valid to.
-    description_cz: Platnost hodnoty do.
+    description_en: Value valid to
+    description_cz: Platnost hodnoty do
   - id: shbhdhrr7bs
     name: Source System Code
     code: SRC_SYS_CD
     type: string(30)
     nullable: false
     origin: standard
-    description_en: Source system code.
-    description_cz: Kód zdrojového systému.
+    description_en: Source system code
+    description_cz: Kód zdrojového systému
   - id: s7tsy2d1912
     name: Insert Timestamp
     code: INS_TS
     type: timestamp
     nullable: false
     origin: standard
-    description_en: Time the record was inserted.
-    description_cz: Čas vložení záznamu.
+    description_en: Time the record was inserted
+    description_cz: Čas vložení záznamu
   - id: s13yc04c1t6
     name: Update Timestamp
     code: UPD_TS
     type: timestamp
     nullable: false
     origin: standard
-    description_en: Time of the last change of the record.
-    description_cz: Čas poslední změny záznamu.
+    description_en: Time of the last change of the record
+    description_cz: Čas poslední změny záznamu
 relations: []
-description_en: Currencies (ISO 4217).
-description_cz: Číselník měn (ISO 4217).
+description_en: Currencies (ISO 4217)
+description_cz: Číselník měn (ISO 4217)

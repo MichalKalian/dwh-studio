@@ -250,7 +250,9 @@ export function splitLegacyDescription<T extends object>(item: T): T {
   for (const [k, v] of Object.entries(item)) {
     if (k !== 'description') out[k] = v;
     else if (typeof v === 'string' && v) {
-      if (LEGACY_DESCRIPTION_EN[v]) out.descriptionEn = LEGACY_DESCRIPTION_EN[v];
+      // The old defaults ended with a period; descriptions no longer do.
+      const en = LEGACY_DESCRIPTION_EN[v] ?? LEGACY_DESCRIPTION_EN[`${v}.`];
+      if (en) out.descriptionEn = v.endsWith('.') ? en : en.replace(/\.$/, '');
       out.descriptionCz = v;
     }
   }
@@ -474,4 +476,35 @@ export function duplicateTable(table: Table, name: string, ctx: ModelContext): T
   const renamed = applyStandardColumns({ ...copy, code: tableCodeFor(name, type, ctx) }, ctx);
   // Relations are named after the table; a self-made name is kept.
   return { ...renamed, relations: renamed.relations.map((r) => (r.name === `${table.code}_${r.to}_FK` ? { ...r, name: `${renamed.code}_${r.to}_FK` } : r)) };
+}
+
+/** A description is a label, not a sentence: it does not end with a period ("…" and "etc." aside). */
+export function endsWithPeriod(text: string | undefined): boolean {
+  return !!text && /[^.]\.\s*$/.test(text) && !/\b(etc|apod|atd|aj)\.\s*$/i.test(text);
+}
+
+const noPeriod = (text: string | undefined) => (endsWithPeriod(text) ? text!.replace(/\.\s*$/, '') : text);
+
+function trimDescriptions<T extends { descriptionEn?: string; descriptionCz?: string }>(item: T): T {
+  if (!endsWithPeriod(item.descriptionEn) && !endsWithPeriod(item.descriptionCz)) return item;
+  return { ...item, ...(item.descriptionEn ? { descriptionEn: noPeriod(item.descriptionEn) } : {}), ...(item.descriptionCz ? { descriptionCz: noPeriod(item.descriptionCz) } : {}) };
+}
+
+/** Removes the period at the end of the EN/CZ descriptions of tables, columns and column templates; untouched objects keep their identity. */
+export function stripDescriptionPeriods<M extends Pick<Model, 'tables' | 'standards'>>(model: M): M {
+  const each = <T,>(items: T[], change: (item: T) => T): T[] => {
+    const next = items.map(change);
+    return next.some((x, i) => x !== items[i]) ? next : items;
+  };
+  const tables = each(model.tables, (t) => {
+    const columns = each(t.columns, trimDescriptions);
+    const table = trimDescriptions(t);
+    return columns === t.columns ? table : { ...table, columns };
+  });
+  const tableTypes = each(model.standards.tableTypes, (type) => {
+    const mandatoryColumns = each(type.mandatoryColumns, trimDescriptions);
+    return mandatoryColumns === type.mandatoryColumns ? type : { ...type, mandatoryColumns };
+  });
+  if (tables === model.tables && tableTypes === model.standards.tableTypes) return model;
+  return { ...model, tables, standards: { ...model.standards, tableTypes } };
 }

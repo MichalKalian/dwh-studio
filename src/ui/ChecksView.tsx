@@ -126,6 +126,11 @@ export function ChecksView({ model, store, issues, onOpenTable, onOpenMapping }:
         </span>
       </ViewBar>
       <ViewBar align="right">
+        {byRule.has('description_period') && (
+          <button onClick={() => store.actions.stripDescriptionPeriods()} title="Popis je popisek, ne věta: odebere tečku na konci anglických i českých popisů tabulek, sloupců a standardních sloupců v typech tabulek">
+            Odebrat tečky z popisů
+          </button>
+        )}
         <button disabled={findings.length === 0} onClick={() => setOpen(allOpen ? new Set() : new Set(findings.map((f) => f.key)))}>
           {allOpen ? 'Sbalit vše' : 'Rozbalit vše'}
         </button>

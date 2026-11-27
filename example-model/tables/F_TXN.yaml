@@ -56,16 +56,16 @@ columns:
     type: timestamp
     nullable: false
     origin: standard
-    description_en: Time the record was inserted.
-    description_cz: Čas vložení záznamu.
+    description_en: Time the record was inserted
+    description_cz: Čas vložení záznamu
   - id: s16bteptfv0
     name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false
     origin: standard
-    description_en: Batch id.
-    description_cz: Identifikátor dávky.
+    description_en: Batch id
+    description_cz: Identifikátor dávky
 relations:
   - name: F_TXN_D_ACC_FK
     to: D_ACC
@@ -79,7 +79,7 @@ relations:
       - from: CUST_KEY
         to: CUST_KEY
     cardinality: N:1
-description_en: Transactions on bank accounts.
-description_cz: Transakce na bankovních účtech.
+description_en: Transactions on bank accounts
+description_cz: Transakce na bankovních účtech
 status: draft
 note: Ověřit s reportingem, zda stačí kód typu transakce.

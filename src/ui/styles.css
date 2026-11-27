@@ -1584,6 +1584,59 @@ table.grid tr.finding-warning > td {
   color: var(--surface);
   background: var(--err);
 }
+/* Properties of a table: the field is framed and says what was found */
+.props-grid .has-finding.error input,
+.props-grid .has-finding.error select,
+.props-grid .has-finding.error textarea {
+  border-color: var(--err);
+  box-shadow: inset 3px 0 0 var(--err);
+}
+.props-grid .has-finding.warning input,
+.props-grid .has-finding.warning select,
+.props-grid .has-finding.warning textarea {
+  border-color: var(--warn);
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+.props-grid .has-finding.info input,
+.props-grid .has-finding.info select,
+.props-grid .has-finding.info textarea {
+  border-color: var(--info);
+}
+.field-finding {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  white-space: pre-line;
+  color: var(--info);
+}
+.field-finding.error {
+  color: var(--err);
+}
+.field-finding.warning {
+  color: var(--warn);
+}
+.diagram-toolbar .focus-select {
+  width: 130px;
+}
+.focus-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--accent-border);
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 12px;
+}
+.focus-chip button {
+  border: 0;
+  background: none;
+  padding: 0 4px;
+  color: inherit;
+}
+
 /* In the grid of columns the name is an input over the whole cell: the mark sits at its right end. */
 .columns-grid tr[class*='finding-'] > td:nth-child(2) {
   position: relative;

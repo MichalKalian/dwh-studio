@@ -13,8 +13,8 @@ columns:
     nullable: false
     origin: standard
     pk: true
-    description_en: Surrogate key.
-    description_cz: Surrogate klíč.
+    description_en: Surrogate key
+    description_cz: Surrogate klíč
   - id: co1nkadqll1
     name: Customer Number
     code: CUST_NUM
@@ -72,40 +72,40 @@ columns:
     type: string(30)
     nullable: false
     origin: standard
-    description_en: Source system code.
-    description_cz: Kód zdrojového systému.
+    description_en: Source system code
+    description_cz: Kód zdrojového systému
   - id: s7tsy2d1912
     name: Insert Timestamp
     code: INS_TS
     type: timestamp
     nullable: false
     origin: standard
-    description_en: Time the record was inserted.
-    description_cz: Čas vložení záznamu.
+    description_en: Time the record was inserted
+    description_cz: Čas vložení záznamu
   - id: s13yc04c1t6
     name: Update Timestamp
     code: UPD_TS
     type: timestamp
     nullable: false
     origin: standard
-    description_en: Time of the last change of the record.
-    description_cz: Čas poslední změny záznamu.
+    description_en: Time of the last change of the record
+    description_cz: Čas poslední změny záznamu
   - id: s16bteptfv0
     name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false
     origin: standard
-    description_en: Id of the batch that last changed the record.
-    description_cz: Identifikátor dávky poslední změny.
+    description_en: Id of the batch that last changed the record
+    description_cz: Identifikátor dávky poslední změny
   - id: s1squu5i1sm
     name: Deleted Flag
     code: DEL_FLG
     type: boolean
     nullable: false
     origin: standard
-    description_en: Deleted in the source (soft delete).
-    description_cz: Příznak smazání ve zdroji (soft delete).
+    description_en: Deleted in the source (soft delete)
+    description_cz: Příznak smazání ve zdroji (soft delete)
 relations:
   - name: CUST_REF_CNTRY_FK
     to: REF_CNTRY
@@ -120,6 +120,6 @@ relations:
         to: CUST_SGMT_KEY
     cardinality: N:1
 historized_table: CUST_H
-description_en: Bank customers.
-description_cz: Zákazníci banky.
+description_en: Bank customers
+description_cz: Zákazníci banky
 status: approved

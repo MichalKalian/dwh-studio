@@ -42,6 +42,8 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   „tabulku v každé její oblasti“ (předvolba prohlížeče) i jako zástupce v ostatních. Diagram proto pracuje
   s boxy (`DiagramBox`, klíč `boxKey` = kód tabulky, u zástupce `KÓD@oblast`), ne přímo s tabulkami; uzel
   zástupce má v YAML navíc `area`.
+- **Výřez diagramu** (`focus` v `DiagramView.tsx`): uživatel zobrazí jen vybrané tabulky, jejich tok dat nebo sousedy. Výřez má
+  vlastní dočasné rozmístění (`focus.nodes`), do `model.diagrams` se z něj nic neukládá.
 - **Vrstvy = schémata v databázi (fyzický model), oblasti = jen logické celky** (upřesnění od Michala).
   Typ tabulky má svou vrstvu (`layer`: STG, REF, CORE, HIST, MART) a žádné vlastní schéma. Členění vrstev
   (`layer_schemes` ve standardech, aktivní v `layer_scheme` manifestu) tyto vrstvy řadí do schémat
@@ -56,9 +58,12 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   do téže tabulky ID nekopíruj. Přejmenování poznává `columnRenames` podle ID; pozice se bere jen u sloupců
   bez ID a u standardních sloupců po změně šablony.
 - **Popisy:** tabulky, sloupce a šablony sloupců mají `description_en` a `description_cz`, nikdy jedno `description`.
+  Popis je popisek, ne věta: **nekončí tečkou** (přání Michala; platí pro EN i CZ, pro výchozí standardy i ukázkový model).
+  Hlídá to kontrola `description_period`, hromadně opraví `stripDescriptionPeriods` v `tables.ts`.
 - **Kontroly:** každé pravidlo je v katalogu `CHECKS` ve `validate.ts` (id, úroveň error/warning/info, skupina).
   Nález může nést `columns` (kódy sloupců) a `relation` (index vazby); podle nich UI značí řádky mřížek a sloupce v diagramu
   (`columnFindings`, `relationFindings`, komponenta `FindingMark`). Značí se jen chyby a varování, doporučení ne.
+  Nález s `field` (`TableField`) zvýrazní pole v kartě vlastností tabulky (`fieldFindings`), tam včetně doporučení.
   Nové pravidlo přidej tam; varování a doporučení jde vypnout (`disabled_checks` v manifestu), chyby ne.
 - **Ovládání (přání Michala: jednotně, ne někdy nahoře a někdy vlevo):** nahoře se ovládá, vlevo se jen vybírá objekt.
   Každý pohled dává své ovládací prvky do lišty pod záložkami přes `ViewBar` (`src/ui/ViewBar.tsx`, portál do `.bar-slot`
@@ -249,6 +254,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.30 – nový vzhled celé aplikace (návrh B: tmavá lišta, kompaktní řádky, tabulka vlastností v Nastavení)
    ✅ 0.31 – import více tabulek včetně vazeb ze sešitu Excelu (.xlsx), šablona sešitu ke stažení
    ✅ 0.32 – zvýraznění nálezů kontrol v mřížkách a diagramu, graf toku dat tabulkou a sloupcem (záložka Tok dat)
+   ✅ 0.33 – výřez diagramu (výběr, tok dat, sousedé), zvýraznění polí v kartě vlastností, popisy bez tečky na konci
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

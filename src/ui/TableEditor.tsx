@@ -15,7 +15,7 @@ import { mainArea } from '../core/diagram.ts';
 import { createMapping } from '../core/mappings.ts';
 import { qualifiedName, tableScript, type CommentLanguage } from '../core/sqlgen.ts';
 import { WORK_STATUSES, type Cardinality, type Column, type Model, type Relation, type Table, type WorkStatus } from '../core/types.ts';
-import { columnFindings, relationFindings, type Finding, type Issue } from '../core/validate.ts';
+import { columnFindings, fieldFindings, relationFindings, type Finding, type Issue, type TableField } from '../core/validate.ts';
 import { FlowGraph } from './FlowGraph.tsx';
 import { useFlag, usePref } from './prefs.ts';
 import { SqlOutput } from './SqlOutput.tsx';
@@ -62,6 +62,10 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
   // Recommendations (missing descriptions…) stay on the Kontrola tab; marking them would mark every row.
   const byColumn = useMemo(() => columnFindings(issues.filter((i) => i.level !== 'info')), [issues]);
   const byRelation = useMemo(() => relationFindings(issues.filter((i) => i.level !== 'info')), [issues]);
+  // The few properties of a table are marked with everything found, recommendations included.
+  const byField = useMemo(() => fieldFindings(issues), [issues]);
+  const marked = (field: TableField) => (byField.has(field) ? ` has-finding ${byField.get(field)!.level}` : '');
+  const fieldNote = (field: TableField) => byField.has(field) && <span className={`field-finding ${byField.get(field)!.level}`}>{byField.get(field)!.text}</span>;
   /** Worst level of the findings shown in a section, for the mark on its tab. */
   const sectionLevel = (found: Map<string, Finding>) => ([...found.values()].some((f) => f.level === 'error') ? 'has-error' : [...found.values()].some((f) => f.level === 'warning') ? 'has-warning' : '');
   const main = mainArea(table, model);
@@ -240,7 +244,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
               </label>
               <UnknownWords words={unknownWords} model={model} store={store} />
             </div>
-            <label className="c3">
+            <label className={`c3${marked('code')}`}>
               <span title={table.codeLocked ? 'Kód je zadaný ručně a z názvu se negeneruje.' : 'Kód se generuje z názvu podle glosáře. Přepsáním ho zadáte ručně.'}>
                 Kód <span className="hint">· {table.codeLocked ? 'zadaný ručně' : 'z glosáře'}</span>
               </span>
@@ -252,8 +256,9 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                   </button>
                 )}
               </div>
+              {fieldNote('code')}
             </label>
-            <label className="c3">
+            <label className={`c3${marked('type')}`}>
               Typ tabulky
               <select value={table.type} onChange={(e) => header({ type: e.target.value })}>
                 {model.standards.tableTypes.map((t) => (
@@ -262,6 +267,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                   </option>
                 ))}
               </select>
+              {fieldNote('type')}
             </label>
             <label className="c3">
               Stav
@@ -274,15 +280,17 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                 ))}
               </select>
             </label>
-            <label className="c6">
+            <label className={`c6${marked('descriptionEn')}`}>
               Popis anglicky (EN)
               <textarea rows={1} lang="en" value={table.descriptionEn ?? ''} onChange={(e) => commit({ ...table, descriptionEn: e.target.value || undefined })} />
+              {fieldNote('descriptionEn')}
             </label>
-            <label className="c6">
+            <label className={`c6${marked('descriptionCz')}`}>
               Popis česky (CZ)
               <textarea rows={1} lang="cs" value={table.descriptionCz ?? ''} onChange={(e) => commit({ ...table, descriptionCz: e.target.value || undefined })} />
+              {fieldNote('descriptionCz')}
             </label>
-            <div className="field c6">
+            <div className={`field c6${marked('areas')}`}>
               <div className="label">Oblasti</div>
               <div className="chips">
                 {/* Only the areas of the table are listed; a model can have dozens of them. */}
@@ -324,6 +332,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                   </label>
                 )}
               </div>
+              {fieldNote('areas')}
             </div>
             <label className="c6">
               Poznámka pro tým

@@ -256,6 +256,42 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(await labels('.flow-node.start')).toEqual(['CUST_H.EMAIL']);
   });
 
+  it('narrows the diagram to a chosen part and marks the properties of a table', async () => {
+    await demo();
+    const shot = async (name: string) => process.env.SHOTS && (await app.page.screenshot({ path: join(process.env.SHOTS, `${name}.png`) }));
+    const boxes = () => app.page.$$eval('.d-box', (b) => b.length);
+    expect(await boxes()).toBe(26);
+    expect(await app.page.$eval('.focus-select', (s) => (s as HTMLSelectElement).disabled)).toBe(true);
+    await app.setValue('.find-table', 'D_CUST');
+    await app.select('.focus-select', 'flow');
+    await sleep(300);
+    // D_CUST is loaded from CUST and two reference tables, CUST from staging; a fact reads the dimension.
+    const chip = (await app.texts('.focus-chip'))[0];
+    expect(chip).toMatch(/^Jen tok dat D_CUST · \d+/);
+    expect(await boxes()).toBe(Number(/· (\d+)/.exec(chip)![1]));
+    expect(await boxes()).toBeLessThan(12);
+    expect(await app.page.$$eval('.diagram svg g > title', (t) => t.map((x) => x.textContent!.split('(')[1]?.split(')')[0]))).toEqual(expect.arrayContaining(['STG_CUST', 'CUST', 'D_CUST', 'REF_CNTRY']));
+    await shot('focus-flow');
+    await app.page.$eval('.focus-chip button', (b) => (b as HTMLElement).click());
+    await sleep(300);
+    expect(await boxes()).toBe(26);
+    // Looking at a part of the diagram is not a change of the model.
+    expect((await app.texts('.topbar button')).some((t) => t.startsWith('Změny'))).toBe(false);
+
+    await app.openTable('CUST');
+    expect(await app.texts('.props-grid .field-finding')).toEqual([]);
+    await app.setValue('.props textarea', 'Bank customers.', 0);
+    await sleep(500);
+    expect(await app.texts('.props-grid .has-finding.warning .field-finding')).toEqual(['Anglický popis tabulky končí tečkou.']);
+    await shot('findings-fields');
+    await app.click('Kontrola');
+    await app.click('Odebrat tečky z popisů');
+    await sleep(500);
+    await app.openTable('CUST');
+    expect(await app.texts('.props-grid .field-finding')).toEqual([]);
+    expect(await app.page.$eval('.props textarea', (t) => (t as HTMLTextAreaElement).value)).toBe('Bank customers');
+  });
+
   it('offers to rewrite Source SQL after a rename, with a preview', async () => {
     await demo();
     await app.openTable('STG_PROD');

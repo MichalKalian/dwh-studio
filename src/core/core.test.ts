@@ -424,7 +424,7 @@ describe('format 5: descriptions, layers, mapping names, checks', () => {
 
   it('gives standard columns descriptions in both languages', () => {
     const key = createTable('Customer', 'domain', ctx).columns[0];
-    expect(key).toMatchObject({ descriptionEn: 'Surrogate key.', descriptionCz: 'Surrogate klíč.' });
+    expect(key).toMatchObject({ descriptionEn: 'Surrogate key', descriptionCz: 'Surrogate klíč' });
   });
 
   it('migrates a format 4 model: descriptions, layer schemes, mapping ids', async () => {
@@ -453,7 +453,7 @@ describe('format 5: descriptions, layers, mapping names, checks', () => {
     expect(loaded.manifest).toMatchObject({ formatVersion: MODEL_FORMAT_VERSION, layerScheme: 'dwh', disabledChecks: [], naming: { mappingTemplate: '{layer}_{table}_{pattern}' } });
     expect(loaded.tables[0]).toMatchObject({ descriptionCz: 'Zákazníci.' });
     expect(loaded.tables[0].descriptionEn).toBeUndefined();
-    expect(loaded.tables[0].columns[0]).toMatchObject({ descriptionEn: 'Surrogate key.', descriptionCz: 'Surrogate klíč.' });
+    expect(loaded.tables[0].columns[0]).toMatchObject({ descriptionEn: 'Surrogate key', descriptionCz: 'Surrogate klíč' });
     expect(JSON.stringify(loaded.tables)).not.toContain('"description"');
     expect(loaded.mappings.map((m) => [m.id, m.idLocked ?? false])).toEqual([
       ['CORE_CUST_MERGE', false],
@@ -505,11 +505,11 @@ describe('format 5: descriptions, layers, mapping names, checks', () => {
     const bare = createTable('Customer', 'domain', ctx);
     const child = {
       ...bare,
-      descriptionEn: 'Customers.',
+      descriptionEn: 'Customers',
       columns: [
         bare.columns[0],
-        { ...newUserColumn('Country Key', ctx), type: 'integer', descriptionCz: 'Země.' },
-        { ...newUserColumn('Email', ctx), type: 'geometry', descriptionEn: 'E-mail.', descriptionCz: 'E-mail.' },
+        { ...newUserColumn('Country Key', ctx), type: 'integer', descriptionCz: 'Země' },
+        { ...newUserColumn('Email', ctx), type: 'geometry', descriptionEn: 'E-mail', descriptionCz: 'E-mail' },
         ...bare.columns.slice(1),
       ],
       relations: [{ to: parent.code, columns: [{ from: 'CNTRY_KEY', to: 'CNTRY_KEY' }], cardinality: 'N:1' as const }],

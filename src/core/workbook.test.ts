@@ -95,8 +95,8 @@ describe('import of a workbook', () => {
     const { tables, notes } = importWorkbook(parsed, { type: 'stage' }, model);
     expect(notes).toEqual([]);
     expect(tables.map((t) => `${t.table.code}${t.taken ? ' taken' : ''}`)).toEqual(['STG_CUSTOMER', 'STG_ACCOUNT']);
-    expect(tables[0].table).toMatchObject({ name: 'Customer', descriptionCz: 'Zákazníci ze zdrojového systému.', descriptionEn: 'Customers of the source system.' });
-    expect(tables[0].table.columns[0]).toMatchObject({ code: 'CUSTOMER_ID', type: 'bigint', bk: true, nullable: false, descriptionCz: 'Identifikátor zákazníka.', descriptionEn: 'Customer identifier.' });
+    expect(tables[0].table).toMatchObject({ name: 'Customer', descriptionCz: 'Zákazníci ze zdrojového systému', descriptionEn: 'Customers of the source system' });
+    expect(tables[0].table.columns[0]).toMatchObject({ code: 'CUSTOMER_ID', type: 'bigint', bk: true, nullable: false, descriptionCz: 'Identifikátor zákazníka', descriptionEn: 'Customer identifier' });
     expect(tables[1].table.relations).toEqual([{ name: 'STG_ACCOUNT_STG_CUSTOMER_FK', to: 'STG_CUSTOMER', columns: [{ from: 'CUSTOMER_ID', to: 'CUSTOMER_ID' }], cardinality: 'N:1' }]);
     // The imported tables fit into the model without errors.
     const next = { ...model, tables: [...model.tables, ...tables.map((t) => t.table)] };

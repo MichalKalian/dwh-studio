@@ -3,6 +3,12 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.33.0 – 2026-11-27
+
+- Výřez diagramu: vyberte jednu nebo více tabulek a v liště zvolte „Zobrazit jen…“ – vybrané tabulky, jejich tok dat (vše, z čeho se přes mappingy plní a co se z nich plní dál), nebo vybrané a jejich sousedy podle vazeb. Výřez se rozloží sám, jde v něm posouvat tabulky i exportovat SVG a uložené rozmístění diagramu se nemění. Křížek ve štítku výřezu vrátí celý diagram.
+- Karta vlastností tabulky zvýrazňuje pole, ke kterým mají kontroly co říct (kód, typ, popisy, oblasti): pole je orámované barvou úrovně a pod ním je napsáno, co je špatně.
+- Popisy nekončí tečkou: výchozí standardy, ukázkový model i šablona importu jsou bez teček a nová kontrola „Popis končí tečkou“ (varování, lze vypnout) hlídá anglické i české popisy tabulek, sloupců a standardních sloupců. Tlačítko „Odebrat tečky z popisů“ na záložce Kontrola je odstraní v celém modelu najednou.
+
 ## 0.32.0 – 2026-11-27
 
 - Zvýraznění nálezů kontrol přímo tam, kde jsou: řádek sloupce nebo vazby s chybou či varováním má barevný pruh, podbarvení a značku „!“, která po najetí myší řekne, co je špatně. Záložky Sloupce a Vazby v editoru tabulky mají tečku, když v nich něco je.

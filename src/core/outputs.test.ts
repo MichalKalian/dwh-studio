@@ -33,7 +33,7 @@ describe('documentation', () => {
     expect(html).toContain('<title>Ukázkový model – banka – dokumentace modelu</title>');
     expect(html.match(/<section class="table"/g)).toHaveLength(13);
     expect(html).toContain('<h3><span class="code">CORE.CUST</span> – Customer</h3>');
-    expect(html).toContain('<p>Bank customers.</p><p>Zákazníci banky.</p>');
+    expect(html).toContain('<p>Bank customers</p><p>Zákazníci banky</p>');
     expect(html).toContain('<td class="code">CUST_NUM</td><td>Customer Number</td><td class="code">string(20)</td><td class="flag"><b class="k-bk">BK</b></td><td class="nn">NOT NULL</td>');
     expect(html).toContain('<td class="code">CNTRY_KEY</td><td>Country Key</td><td class="code">bigint</td><td class="flag"><b class="k-fk">FK</b></td>');
     expect(html).toContain('<li><a href="#t-REF_CNTRY" class="code">REF_CNTRY</a> <span class="muted">(N:1; CNTRY_KEY → CNTRY_KEY)</span></li>');
@@ -123,7 +123,7 @@ describe('documentation', () => {
     expect(columns).toContain('CORE;CORE;CUST;Customer;Doménová tabulka;8;CNTRY_KEY;Country Key;bigint;;;REF_CNTRY.CNTRY_KEY;;;');
     expect(columns.length - 2).toBe(model.tables.reduce((n, t) => n + t.columns.length, 0));
     const tables = tablesCsv(model).split('\r\n');
-    expect(tables).toContain('CORE;CORE;CUST;Customer;Doménová tabulka;"Zákazník, Účty";14;Bank customers.;Zákazníci banky.;CORE_CUST_MERGE (Merge / SCD1);"STG_CUST, REF_CNTRY"'.replace('"Zákazník, Účty"', 'Zákazník, Účty').replace('"STG_CUST, REF_CNTRY"', 'STG_CUST, REF_CNTRY'));
+    expect(tables).toContain('CORE;CORE;CUST;Customer;Doménová tabulka;"Zákazník, Účty";14;Bank customers;Zákazníci banky;CORE_CUST_MERGE (Merge / SCD1);"STG_CUST, REF_CNTRY"'.replace('"Zákazník, Účty"', 'Zákazník, Účty').replace('"STG_CUST, REF_CNTRY"', 'STG_CUST, REF_CNTRY'));
   });
 });
 

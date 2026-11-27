@@ -13,8 +13,8 @@ columns:
     nullable: false
     origin: standard
     pk: true
-    description_en: Surrogate key of the dimension.
-    description_cz: Surrogate klíč dimenze.
+    description_en: Surrogate key of the dimension
+    description_cz: Surrogate klíč dimenze
   - id: c5xwfh918sa
     name: Account Number
     code: ACC_NUM
@@ -64,40 +64,40 @@ columns:
     type: timestamp
     nullable: false
     origin: standard
-    description_en: Start of validity of the version.
-    description_cz: Začátek platnosti verze.
+    description_en: Start of validity of the version
+    description_cz: Začátek platnosti verze
   - id: s16v8q4t1i4
     name: Valid To Timestamp
     code: VALID_TO_TS
     type: timestamp
     nullable: false
     origin: standard
-    description_en: End of validity of the version.
-    description_cz: Konec platnosti verze.
+    description_en: End of validity of the version
+    description_cz: Konec platnosti verze
   - id: s1gfgtc1s4f
     name: Current Flag
     code: CURR_FLG
     type: boolean
     nullable: false
     origin: standard
-    description_en: Current version flag.
-    description_cz: Příznak aktuální verze.
+    description_en: Current version flag
+    description_cz: Příznak aktuální verze
   - id: s7tsy2d1912
     name: Insert Timestamp
     code: INS_TS
     type: timestamp
     nullable: false
     origin: standard
-    description_en: Time the record was inserted.
-    description_cz: Čas vložení záznamu.
+    description_en: Time the record was inserted
+    description_cz: Čas vložení záznamu
   - id: s16bteptfv0
     name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false
     origin: standard
-    description_en: Batch id.
-    description_cz: Identifikátor dávky.
+    description_en: Batch id
+    description_cz: Identifikátor dávky
 relations: []
-description_en: Bank accounts of customers.
-description_cz: Bankovní účty zákazníků.
+description_en: Bank accounts of customers
+description_cz: Bankovní účty zákazníků

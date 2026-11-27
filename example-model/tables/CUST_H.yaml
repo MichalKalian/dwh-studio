@@ -13,8 +13,8 @@ columns:
     nullable: false
     origin: standard
     pk: true
-    description_en: Key of the historized entity.
-    description_cz: Klíč historizované entity.
+    description_en: Key of the historized entity
+    description_cz: Klíč historizované entity
   - id: s1rfsjwyomb
     name: Valid From Timestamp
     code: VALID_FROM_TS
@@ -22,8 +22,8 @@ columns:
     nullable: false
     origin: standard
     pk: true
-    description_en: Start of validity of the record version.
-    description_cz: Začátek platnosti verze záznamu.
+    description_en: Start of validity of the record version
+    description_cz: Začátek platnosti verze záznamu
   - id: co1nkadqll1
     name: Customer Number
     code: CUST_NUM
@@ -87,48 +87,48 @@ columns:
     type: timestamp
     nullable: false
     origin: standard
-    description_en: End of validity of the version (9999-12-31 for the current one).
-    description_cz: Konec platnosti verze (9999-12-31 pro aktuální).
+    description_en: End of validity of the version (9999-12-31 for the current one)
+    description_cz: Konec platnosti verze (9999-12-31 pro aktuální)
   - id: s1gfgtc1s4f
     name: Current Flag
     code: CURR_FLG
     type: boolean
     nullable: false
     origin: standard
-    description_en: Current version flag.
-    description_cz: Příznak aktuální verze.
+    description_en: Current version flag
+    description_cz: Příznak aktuální verze
   - id: szpjvpyi1wx
     name: Record Hash
     code: REC_HASH
     type: string(64)
     nullable: false
     origin: standard
-    description_en: Hash of the tracked attributes for change detection.
-    description_cz: Hash sledovaných atributů pro detekci změn.
+    description_en: Hash of the tracked attributes for change detection
+    description_cz: Hash sledovaných atributů pro detekci změn
   - id: shbhdhrr7bs
     name: Source System Code
     code: SRC_SYS_CD
     type: string(30)
     nullable: false
     origin: standard
-    description_en: Source system code.
-    description_cz: Kód zdrojového systému.
+    description_en: Source system code
+    description_cz: Kód zdrojového systému
   - id: s7tsy2d1912
     name: Insert Timestamp
     code: INS_TS
     type: timestamp
     nullable: false
     origin: standard
-    description_en: Time the version was inserted.
-    description_cz: Čas vložení verze.
+    description_en: Time the version was inserted
+    description_cz: Čas vložení verze
   - id: s16bteptfv0
     name: Batch Id
     code: BATCH_ID
     type: bigint
     nullable: false
     origin: standard
-    description_en: Id of the batch that inserted the version.
-    description_cz: Identifikátor dávky, která verzi vložila.
+    description_en: Id of the batch that inserted the version
+    description_cz: Identifikátor dávky, která verzi vložila
 relations:
   - name: CUST_H_CUST_FK
     to: CUST
@@ -137,5 +137,5 @@ relations:
         to: CUST_KEY
     cardinality: N:1
 historizes: CUST
-description_en: History of changes of bank customers.
-description_cz: Historie změn zákazníků banky.
+description_en: History of changes of bank customers
+description_cz: Historie změn zákazníků banky

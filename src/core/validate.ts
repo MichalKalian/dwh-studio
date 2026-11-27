@@ -3,7 +3,7 @@ import { activeScheme, schemeProblems } from './layers.ts';
 import { loadPlan } from './loadplan.ts';
 import { orphanColumns } from './mappings.ts';
 import { loadSql, physicalType } from './sqlgen.ts';
-import { columnRoles, findTableType } from './tables.ts';
+import { columnRoles, endsWithPeriod, findTableType } from './tables.ts';
 import { testDataSql } from './testdata.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS, type Model, type Table } from './types.ts';
 
@@ -43,6 +43,7 @@ export const CHECKS = [
   { id: 'mapping_sql_missing', level: 'warning', group: 'Mappingy', label: 'Mapping nemá Source SQL' },
   { id: 'mapping_cycle', level: 'warning', group: 'Mappingy', label: 'Mappingy na sobě závisejí v kruhu, pořadí plnění není jednoznačné' },
   { id: 'mapping_load', level: 'warning', group: 'Mappingy', label: 'Plnění nenaplní povinný sloupec nebo má jinou slabinu' },
+  { id: 'description_period', level: 'warning', group: 'Dokumentace', label: 'Popis končí tečkou' },
   { id: 'test_data', level: 'warning', group: 'Testovací data', label: 'Testovací data neodpovídají tabulce' },
 
   { id: 'description_en', level: 'info', group: 'Dokumentace', label: 'Chybí anglický popis tabulky nebo sloupce' },
@@ -75,7 +76,11 @@ export interface Issue {
   columnMessage?: string;
   /** Index of the relation of `table` the issue is about. */
   relation?: number;
+  /** Property of `table` the issue is about. */
+  field?: TableField;
 }
+
+export type TableField = 'name' | 'code' | 'type' | 'areas' | 'descriptionEn' | 'descriptionCz';
 
 /** What the checks found about one thing (a column, a relation): the worst level and all messages. */
 export interface Finding {
@@ -99,6 +104,9 @@ function collect(issues: Issue[], keys: (issue: Issue) => (string | number)[], m
 /** Findings per column code, from the issues of one table or one mapping. */
 export const columnFindings = (issues: Issue[]): Map<string, Finding> => collect(issues, (i) => i.columns ?? [], (i) => i.columnMessage ?? i.message);
 
+/** Findings per property of a table, from the issues of one table. */
+export const fieldFindings = (issues: Issue[]): Map<string, Finding> => collect(issues, (i) => (i.field ? [i.field] : []));
+
 /** Findings per index of a relation, from the issues of one table. */
 export const relationFindings = (issues: Issue[]): Map<string, Finding> => collect(issues, (i) => (i.relation === undefined ? [] : [i.relation]));
 
@@ -110,11 +118,17 @@ function isSourceLayer(table: Table, model: Model): boolean {
 /** Checks the whole model and returns errors, warnings and recommendations for the UI. */
 export function validateModel(model: Model): Issue[] {
   const issues: Issue[] = [];
-  const add = (rule: CheckId, message: string, where: { table?: string; mapping?: string; words?: string[]; columns?: string[]; columnMessage?: string; relation?: number } = {}) =>
+  const add = (rule: CheckId, message: string, where: { table?: string; mapping?: string; words?: string[]; columns?: string[]; columnMessage?: string; relation?: number; field?: TableField } = {}) =>
     issues.push({ level: LEVEL[rule], rule, message, ...where });
 
   const scheme = activeScheme(model);
   for (const problem of scheme ? schemeProblems(scheme, model.standards) : []) add('layer_scheme', `Členění vrstev „${scheme!.name}“: ${problem}`);
+
+  // Descriptions of standard columns come from the table types; they are reported once, there.
+  for (const type of model.standards.tableTypes) {
+    const periods = type.mandatoryColumns.filter((c) => endsWithPeriod(c.descriptionEn) || endsWithPeriod(c.descriptionCz)).map((c) => c.code);
+    if (periods.length) add('description_period', `Typ tabulky „${type.name}“: popisy standardních sloupců končí tečkou (${periods.join(', ')}).`);
+  }
 
   const index = new GlossaryIndex(model.glossary);
   const naming = model.manifest.naming;
@@ -127,24 +141,27 @@ export function validateModel(model: Model): Issue[] {
   for (const t of model.tables) {
     const at = { table: t.code };
     const type = findTableType(model.standards, t.type);
-    if (!t.code) add('table_code', `Tabulka „${t.name}“ nemá kód.`, at);
-    if ((codes.get(t.code) ?? 0) > 1) add('table_code', `Kód tabulky ${t.code} je použit vícekrát.`, at);
-    if (t.code.length > naming.maxLength) add('code_length', `Kód ${t.code} je delší než ${naming.maxLength} znaků.`, at);
-    if (!type) add('table_type', `Neznámý typ tabulky „${t.type}“.`, at);
+    if (!t.code) add('table_code', `Tabulka „${t.name}“ nemá kód.`, { ...at, field: 'code' });
+    if ((codes.get(t.code) ?? 0) > 1) add('table_code', `Kód tabulky ${t.code} je použit vícekrát.`, { ...at, field: 'code' });
+    if (t.code.length > naming.maxLength) add('code_length', `Kód ${t.code} je delší než ${naming.maxLength} znaků.`, { ...at, field: 'code' });
+    if (!type) add('table_type', `Neznámý typ tabulky „${t.type}“.`, { ...at, field: 'type' });
     if (!t.codeLocked) {
       const unknown = index.generate(t.name, naming).unknownWords;
       if (unknown.length) add('glossary_word', `Název tabulky obsahuje slova mimo glosář: ${unknown.join(', ')}.`, { ...at, words: unknown });
     }
     for (const a of t.areas) {
-      if (!areaIds.has(a)) add('area_unknown', `Neexistující oblast „${a}“.`, at);
+      if (!areaIds.has(a)) add('area_unknown', `Neexistující oblast „${a}“.`, { ...at, field: 'areas' });
     }
-    if (t.areas.length === 0) add('table_area', 'Tabulka není v žádné oblasti.', at);
-    if (!t.descriptionEn?.trim()) add('description_en', 'Tabulka nemá anglický popis.', at);
-    if (!t.descriptionCz?.trim()) add('description_cz', 'Tabulka nemá český popis.', at);
+    if (t.areas.length === 0) add('table_area', 'Tabulka není v žádné oblasti.', { ...at, field: 'areas' });
+    if (!t.descriptionEn?.trim()) add('description_en', 'Tabulka nemá anglický popis.', { ...at, field: 'descriptionEn' });
+    if (endsWithPeriod(t.descriptionEn)) add('description_period', 'Anglický popis tabulky končí tečkou.', { ...at, field: 'descriptionEn' });
+    if (!t.descriptionCz?.trim()) add('description_cz', 'Tabulka nemá český popis.', { ...at, field: 'descriptionCz' });
+    if (endsWithPeriod(t.descriptionCz)) add('description_period', 'Český popis tabulky končí tečkou.', { ...at, field: 'descriptionCz' });
 
     const colCodes = new Set<string>();
     const noEn: string[] = [];
     const noCz: string[] = [];
+    const periods: string[] = [];
     for (const c of t.columns) {
       if (colCodes.has(c.code)) add('column_duplicate', `Sloupec ${c.code} je v tabulce vícekrát.`, { ...at, columns: [c.code] });
       colCodes.add(c.code);
@@ -157,10 +174,12 @@ export function validateModel(model: Model): Issue[] {
         }
         if (!c.descriptionEn?.trim()) noEn.push(c.code);
         if (!c.descriptionCz?.trim()) noCz.push(c.code);
+        if (endsWithPeriod(c.descriptionEn) || endsWithPeriod(c.descriptionCz)) periods.push(c.code);
       }
     }
     // One issue per table, not per column: a new table would otherwise bury everything else.
     if (noEn.length) add('description_en', `Sloupce bez anglického popisu: ${noEn.join(', ')}.`, { ...at, columns: noEn, columnMessage: 'Sloupec nemá anglický popis.' });
+    if (periods.length) add('description_period', `Popisy sloupců končí tečkou: ${periods.join(', ')}.`, { ...at, columns: periods, columnMessage: 'Popis sloupce končí tečkou.' });
     if (noCz.length) add('description_cz', `Sloupce bez českého popisu: ${noCz.join(', ')}.`, { ...at, columns: noCz, columnMessage: 'Sloupec nemá český popis.' });
 
     if (type) {

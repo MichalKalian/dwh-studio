@@ -4,11 +4,11 @@ import { createCoreExample as createExampleModel } from './example.ts';
 import { humanizeName, importTable, logicalType, parseColumnList, parseDdl, parseImport } from './importer.ts';
 import { LINEAGE_DIAGRAM, dataFlow, layoutLineage, lineageChain, lineageEdges, lineageLevels, lineageTables } from './lineage.ts';
 import { loadSql } from './sqlgen.ts';
-import { createContext, moveColumns } from './tables.ts';
+import { createContext, moveColumns, stripDescriptionPeriods } from './tables.ts';
 import { csvToGrid, defaultGridHeader, gridToCsv, pasteIntoGrid, testDataSql } from './testdata.ts';
 import { defaultModel } from './testing.ts';
 import type { Model } from './types.ts';
-import { columnFindings, relationFindings, validateModel } from './validate.ts';
+import { columnFindings, fieldFindings, relationFindings, validateModel } from './validate.ts';
 import { serializeModel } from './yamlio.ts';
 
 function exampleModel(): Model {
@@ -271,5 +271,34 @@ describe('findings of the checks by column and relation', () => {
     const unmapped = { ...model, mappings: model.mappings.map((m) => (m.id === 'CORE_CUST_MERGE' ? { ...m, columns: m.columns.filter((c) => c.target !== 'LAST_NM') } : m)) };
     const found = columnFindings(validateModel(unmapped).filter((i) => i.mapping === 'CORE_CUST_MERGE'));
     expect([...found.keys()]).toEqual(model.tables.find((t) => t.code === 'CUST')!.columns.find((c) => c.code === 'LAST_NM')!.nullable === false ? ['LAST_NM'] : []);
+  });
+});
+
+describe('descriptions without a period, findings by property', () => {
+  it('reports descriptions ending with a period and removes the periods everywhere', () => {
+    const model = exampleModel();
+    expect(validateModel(model).filter((i) => i.rule === 'description_period')).toEqual([]);
+    const tables = model.tables.map((t) =>
+      t.code !== 'CUST' ? t : { ...t, descriptionEn: 'Bank customers.', descriptionCz: 'Zákazníci atd.', areas: [], columns: t.columns.map((c) => (c.code === 'EMAIL' ? { ...c, descriptionCz: 'E-mail…', descriptionEn: 'E-mail. ' } : c)) },
+    );
+    const tableTypes = model.standards.tableTypes.map((t) => (t.id !== 'stage' ? t : { ...t, mandatoryColumns: t.mandatoryColumns.map((c) => ({ ...c, descriptionCz: `${c.descriptionCz}.` })) }));
+    const dotted = { ...model, tables, standards: { ...model.standards, tableTypes } };
+    const found = validateModel(dotted).filter((i) => i.rule === 'description_period');
+    expect(found.map((i) => `${i.table ?? '-'}: ${i.message}`)).toEqual([
+      '-: Typ tabulky „Staging“: popisy standardních sloupců končí tečkou (LOAD_TS, SRC_SYS_CD, BATCH_ID).',
+      'CUST: Anglický popis tabulky končí tečkou.',
+      'CUST: Popisy sloupců končí tečkou: EMAIL.',
+    ]);
+    const fields = fieldFindings(validateModel(dotted).filter((i) => i.table === 'CUST'));
+    expect(fields.get('descriptionEn')).toEqual({ level: 'warning', text: 'Anglický popis tabulky končí tečkou.' });
+    expect(fields.get('areas')).toEqual({ level: 'info', text: 'Tabulka není v žádné oblasti.' });
+
+    const clean = stripDescriptionPeriods(dotted);
+    expect(validateModel(clean).filter((i) => i.rule === 'description_period')).toEqual([]);
+    const cust = clean.tables.find((t) => t.code === 'CUST')!;
+    expect([cust.descriptionEn, cust.descriptionCz, cust.columns.find((c) => c.code === 'EMAIL')!.descriptionEn, cust.columns.find((c) => c.code === 'EMAIL')!.descriptionCz]).toEqual(['Bank customers', 'Zákazníci atd.', 'E-mail', 'E-mail…']);
+    // Untouched objects keep their identity (the change detection relies on it).
+    expect(clean.tables.find((t) => t.code === 'ACC')).toBe(dotted.tables.find((t) => t.code === 'ACC'));
+    expect(stripDescriptionPeriods(model)).toBe(model);
   });
 });
