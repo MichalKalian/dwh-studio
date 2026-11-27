@@ -477,14 +477,14 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                   {fixed ? (
                     <span className="muted small">{c.descriptionEn}</span>
                   ) : (
-                    <input lang="en" value={c.descriptionEn ?? ''} onChange={(e) => updateColumn(i, { descriptionEn: e.target.value || undefined })} />
+                    <textarea rows={1} lang="en" value={c.descriptionEn ?? ''} onChange={(e) => updateColumn(i, { descriptionEn: e.target.value || undefined })} />
                   )}
                 </td>
                 <td>
                   {fixed ? (
                     <span className="muted small">{c.descriptionCz}</span>
                   ) : (
-                    <input lang="cs" value={c.descriptionCz ?? ''} onChange={(e) => updateColumn(i, { descriptionCz: e.target.value || undefined })} />
+                    <textarea rows={1} lang="cs" value={c.descriptionCz ?? ''} onChange={(e) => updateColumn(i, { descriptionCz: e.target.value || undefined })} />
                   )}
                 </td>
                 <td className="actions">

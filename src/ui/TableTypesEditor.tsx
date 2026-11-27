@@ -234,7 +234,8 @@ function TypeForm({ draft, model, onChange, onSave, onCancel }: { draft: Draft; 
         </label>
       </div>
 
-      <table className="grid compact">
+      <div className="grid-scroll">
+      <table className="grid compact type-columns">
         <thead>
           <tr>
             <th>Pozice</th>
@@ -284,10 +285,10 @@ function TypeForm({ draft, model, onChange, onSave, onCancel }: { draft: Draft; 
                 </select>
               </td>
               <td>
-                <input lang="en" value={c.descriptionEn ?? ''} onChange={(e) => setColumn(i, { descriptionEn: e.target.value || undefined })} />
+                <textarea rows={1} lang="en" value={c.descriptionEn ?? ''} onChange={(e) => setColumn(i, { descriptionEn: e.target.value || undefined })} />
               </td>
               <td>
-                <input lang="cs" value={c.descriptionCz ?? ''} onChange={(e) => setColumn(i, { descriptionCz: e.target.value || undefined })} />
+                <textarea rows={1} lang="cs" value={c.descriptionCz ?? ''} onChange={(e) => setColumn(i, { descriptionCz: e.target.value || undefined })} />
               </td>
               <td className="actions">
                 <button title="Nahoru" onClick={() => moveColumn(i, -1)}>
@@ -304,6 +305,7 @@ function TypeForm({ draft, model, onChange, onSave, onCancel }: { draft: Draft; 
           ))}
         </tbody>
       </table>
+      </div>
       <div className="row">
         <button onClick={() => set({ mandatoryColumns: [...t.mandatoryColumns, { name: '', code: '', type: 'string(100)', nullable: false, position: 'end' }] })}>
           + Přidat sloupec

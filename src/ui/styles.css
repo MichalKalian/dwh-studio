@@ -2322,3 +2322,64 @@ table.columns-grid th:nth-child(7) {
 table.columns-grid th:last-child {
   width: 120px;
 }
+
+/* Widths of the other grids, by what their columns hold */
+table.type-columns {
+  table-layout: fixed;
+  min-width: 1120px;
+}
+table.type-columns th:nth-child(1) {
+  width: 96px;
+}
+table.type-columns th:nth-child(2) {
+  width: 14%;
+}
+table.type-columns th:nth-child(3) {
+  width: 12%;
+}
+table.type-columns th:nth-child(4) {
+  width: 9%;
+}
+table.type-columns th:nth-child(5),
+table.type-columns th:nth-child(6) {
+  width: 46px;
+}
+table.type-columns th:nth-child(7) {
+  width: 14%;
+}
+table.type-columns th:last-child {
+  width: 120px;
+}
+table.glossary-grid {
+  table-layout: fixed;
+}
+table.glossary-grid th:nth-child(1) {
+  width: 26%;
+}
+table.glossary-grid th:nth-child(2) {
+  width: 18%;
+}
+table.glossary-grid th:nth-child(3) {
+  width: 130px;
+}
+table.glossary-grid th:last-child {
+  width: 60px;
+}
+/* Test data: a column is as wide as its longest value. */
+.data-grid table.grid td input {
+  field-sizing: content;
+  width: auto;
+  min-width: max(110px, 100%);
+  max-width: 460px;
+}
+
+/* Descriptions in a grid are sentences: they wrap and the row grows with them. */
+table.grid td textarea {
+  display: block;
+  width: 100%;
+  field-sizing: content;
+  min-height: 0;
+  resize: none;
+  margin-left: -9px;
+  width: calc(100% + 9px);
+}

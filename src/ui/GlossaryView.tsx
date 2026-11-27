@@ -110,7 +110,7 @@ export function GlossaryView({ model, store, initialQuery = '' }: { model: Model
         {!enExists && abbrExists && <span className="warn-text small">Zkratku už používá „{abbrExists.en}“.</span>}
       </form>
 
-      <table className="grid">
+      <table className="grid glossary-grid">
         <thead>
           <tr>
             <th>Anglický pojem</th>

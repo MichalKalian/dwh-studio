@@ -3,6 +3,12 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.30.3 – 2026-11-27
+
+- Šířky i v ostatních mřížkách: v editoru typu tabulky (Standardy) mají název, kód a role šířku podle obsahu a mřížka se v úzkém okně posouvá do strany; glosář má pevné šířky pojmu, zkratky a domény a zbytek patří popisu.
+- Popisy sloupců v mřížkách (sloupce tabulky, sloupce typu tabulky) se zalamují na více řádků a řádek s nimi roste, takže delší popis je vidět celý.
+- Mřížka testovacích dat: sloupec je tak široký jako jeho nejdelší hodnota (například IBAN už není oříznutý).
+
 ## 0.30.2 – 2026-11-27
 
 - Mřížka sloupců tabulky má šířky podle obsahu: název a kód dostaly víc místa, příznaky PK, BK a Null jsou úzké, takže dlouhé názvy a kódy už nejsou oříznuté. V úzkém okně se mřížka posouvá do strany, místo aby text ořezávala.
