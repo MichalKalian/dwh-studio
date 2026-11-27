@@ -2292,3 +2292,33 @@ table.grid:not(.property-grid) td input:not([type='checkbox']):not([type='color'
   margin-left: 0;
   width: 100%;
 }
+
+/* Columns of a table: the widths follow what the columns hold (long English names, short codes and types). */
+/* In a narrow window the grid keeps its width and scrolls sideways instead of cutting the names. */
+.grid-scroll {
+  overflow-x: auto;
+}
+table.columns-grid {
+  table-layout: fixed;
+  min-width: 1100px;
+}
+table.columns-grid th.pick {
+  width: 64px;
+}
+table.columns-grid th:nth-child(2) {
+  width: 22%;
+}
+table.columns-grid th:nth-child(3) {
+  width: 17%;
+}
+table.columns-grid th:nth-child(4) {
+  width: 11%;
+}
+table.columns-grid th:nth-child(5),
+table.columns-grid th:nth-child(6),
+table.columns-grid th:nth-child(7) {
+  width: 46px;
+}
+table.columns-grid th:last-child {
+  width: 120px;
+}

@@ -361,6 +361,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
           <button onClick={() => setPicked(new Set())}>Zrušit výběr</button>
         </div>
       )}
+      <div className="grid-scroll">
       <table className="grid columns-grid">
         <thead>
           <tr>
@@ -506,6 +507,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
           })}
         </tbody>
       </table>
+      </div>
       <datalist id="logical-types">
         {LOGICAL_TYPES.map((t) => (
           <option key={t} value={t} />

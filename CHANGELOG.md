@@ -3,6 +3,10 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.30.2 – 2026-11-27
+
+- Mřížka sloupců tabulky má šířky podle obsahu: název a kód dostaly víc místa, příznaky PK, BK a Null jsou úzké, takže dlouhé názvy a kódy už nejsou oříznuté. V úzkém okně se mřížka posouvá do strany, místo aby text ořezávala.
+
 ## 0.30.1 – 2026-11-27
 
 - Mřížky (sloupce tabulky, vazby, výrazy mappingu, glosář) už nemají rámeček kolem každého pole. Hodnoty vypadají jako text; rámečky polí se ukážou na řádku pod myší a u pole, které právě upravujete.
