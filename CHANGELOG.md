@@ -3,6 +3,10 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.36.2 – 2026-11-27
+
+- Pole v mřížkách (sloupce tabulky, vazby, výrazy mappingu, glosář, testovací data) zabírají celou buňku: kliknutí kamkoli do buňky ji začne upravovat, okraj kolem pole už klikání nezmenšuje.
+
 ## 0.36.1 – 2026-11-27
 
 - Chybějící popis sloupce je v mřížce vidět jako nález: buňka je podbarvená a podtržená a stojí v ní „⚠ chybí popis“ (dřív jen nevýrazná kurzíva, která vypadala jako nápověda pole).

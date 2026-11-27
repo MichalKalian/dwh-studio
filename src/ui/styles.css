@@ -2664,3 +2664,15 @@ table.grid td textarea {
   margin-left: -9px;
   width: calc(100% + 9px);
 }
+
+/* An editable cell is a field over the whole cell: a click anywhere in the cell edits it. The text stays where it was. */
+table.grid:not(.property-grid) td input:not([type='checkbox']):not([type='color']),
+table.grid:not(.property-grid) td textarea {
+  margin: -3px -10px;
+  padding: 7px 9px;
+  width: calc(100% + 20px);
+}
+.data-grid table.grid td input {
+  width: auto;
+  min-width: max(110px, calc(100% + 20px));
+}
