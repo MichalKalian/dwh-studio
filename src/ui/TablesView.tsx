@@ -52,6 +52,7 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
     return counts;
   }, [issues]);
   const issueCount = (code: string) => issueCounts.get(code) ?? 0;
+  const withError = useMemo(() => new Set(issues.filter((i) => i.level === 'error').map((i) => i.table)), [issues]);
   const table = model.tables.find((t) => t.uid === selected);
   const tableIssues = useMemo(() => issues.filter((i) => i.table === table?.code), [issues, table?.code]);
   const selectCode = (code?: string) => onSelect(code ? model.tables.find((t) => t.code === code)?.uid : undefined);
@@ -142,7 +143,7 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
                   <span className="code">{t.code}</span>
                   <StatusDot status={t.status} />
                   <span className="name">{t.name}</span>
-                  {issueCount(t.code) > 0 && <span className="badge warn">{issueCount(t.code)}</span>}
+                  {issueCount(t.code) > 0 && <span className={`badge ${withError.has(t.code) ? 'err' : 'warn'}`}>{issueCount(t.code)}</span>}
                 </button>
                 </div>
               ))}

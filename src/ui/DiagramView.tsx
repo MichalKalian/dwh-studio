@@ -31,7 +31,7 @@ import { EXTERNAL_UID, LINEAGE_DIAGRAM, layoutLineage, lineageChain, lineageEdge
 import { HISTORY_COLOR } from '../core/palette.ts';
 import { findTableType } from '../core/tables.ts';
 import type { Area, DiagramNode, Model, Table } from '../core/types.ts';
-import type { Issue } from '../core/validate.ts';
+import { columnFindings, type Finding, type Issue } from '../core/validate.ts';
 import { useFlag, withLightTheme } from './prefs.ts';
 import type { ModelStore } from './useModelStore.ts';
 import { ViewBar } from './ViewBar.tsx';
@@ -121,6 +121,12 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
       result.set(i.table, { level: m?.level === 'error' ? 'error' : i.level, text: `${m ? `${m.text}\n` : ''}${i.message}` });
     }
     return result;
+  }, [issues]);
+  /** Columns with an error or a warning, per table; a stable map per table keeps the boxes memoized. */
+  const flagged = useMemo(() => {
+    const byTable = new Map<string, Issue[]>();
+    for (const i of issues) if (i.table && i.columns?.length && i.level !== 'info') byTable.set(i.table, [...(byTable.get(i.table) ?? []), i]);
+    return new Map([...byTable].map(([code, list]) => [code, columnFindings(list)]));
   }, [issues]);
   /** Lineage edges between the shown tables, and the tables on the flow through the selected one. */
   const flow = useMemo(() => {
@@ -596,6 +602,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
                   otherAreas={others?.get(t.code)}
                   selected={selected === box.key || multi.has(box.key)}
                   marker={markers.get(t.code)}
+                  flagged={flagged.get(t.code)}
                   boxKey={box.key}
                   onDown={boxDown}
                   onOpen={boxOpen}
@@ -687,6 +694,8 @@ const TableBox = memo(function TableBox(props: {
   dim?: boolean;
   /** Errors or warnings of the model checks for this table. */
   marker?: { level: 'error' | 'warning'; text: string };
+  /** Columns the checks complain about. */
+  flagged?: Map<string, Finding>;
   /** Why the box is drawn as external (shown in its tooltip). */
   note?: string;
   /** Areas the table also belongs to besides the one it is drawn in (diagram by areas). */
@@ -735,6 +744,11 @@ const TableBox = memo(function TableBox(props: {
         const muted = c.origin === 'standard' && !c.pk;
         return (
           <g key={i} transform={`translate(0,${ry})`}>
+            {props.flagged?.has(c.code) && (
+              <rect x={1} y={0} width={BOX_WIDTH - 2} height={ROW_HEIGHT} className={`d-flag ${props.flagged.get(c.code)!.level}`}>
+                <title>{props.flagged.get(c.code)!.text}</title>
+              </rect>
+            )}
             {tag && (
               <text x={10} y={13} fontSize={9} fontWeight={700} className={c.pk ? 'd-pk' : isFk ? 'd-fk' : 'd-bk'}>
                 {tag}

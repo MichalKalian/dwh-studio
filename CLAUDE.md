@@ -57,6 +57,8 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   bez ID a u standardních sloupců po změně šablony.
 - **Popisy:** tabulky, sloupce a šablony sloupců mají `description_en` a `description_cz`, nikdy jedno `description`.
 - **Kontroly:** každé pravidlo je v katalogu `CHECKS` ve `validate.ts` (id, úroveň error/warning/info, skupina).
+  Nález může nést `columns` (kódy sloupců) a `relation` (index vazby); podle nich UI značí řádky mřížek a sloupce v diagramu
+  (`columnFindings`, `relationFindings`, komponenta `FindingMark`). Značí se jen chyby a varování, doporučení ne.
   Nové pravidlo přidej tam; varování a doporučení jde vypnout (`disabled_checks` v manifestu), chyby ne.
 - **Ovládání (přání Michala: jednotně, ne někdy nahoře a někdy vlevo):** nahoře se ovládá, vlevo se jen vybírá objekt.
   Každý pohled dává své ovládací prvky do lišty pod záložkami přes `ViewBar` (`src/ui/ViewBar.tsx`, portál do `.bar-slot`
@@ -152,7 +154,7 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   tables.ts              tvorba tabulek, povinné sloupce, historizace, přejmenování referencí
   rebuild.ts             přegenerování modelu po změně standardů nebo glosáře, pravidla typů tabulek (rebuild.test.ts)
   sqlrewrite.ts          přepis Source SQL po přejmenování tabulek a sloupců
-  lineage.ts             datová linie z mappingů (hrany, úrovně, rozložení)
+  lineage.ts             datová linie z mappingů (hrany, úrovně, rozložení), celý tok tabulkou nebo sloupcem (`dataFlow`, kreslí `src/ui/FlowGraph.tsx`)
   importer.ts            import tabulek z DDL nebo seznamu sloupců, převod fyzických typů na logické
   xlsx.ts, workbook.ts   čtení a zápis .xlsx bez knihovny (vlastní ZIP, `DecompressionStream`), import více tabulek
                          s vazbami ze sešitu: listy se poznají podle záhlaví (`HEADERS`), šablona `importTemplate` (workbook.test.ts)
@@ -246,6 +248,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.29 – Test v DuckDB jako seznam vlevo (průběh, konzole, tabulky se stavem) a detail vpravo (data, testovací data, očekávaný výsledek, kroky)
    ✅ 0.30 – nový vzhled celé aplikace (návrh B: tmavá lišta, kompaktní řádky, tabulka vlastností v Nastavení)
    ✅ 0.31 – import více tabulek včetně vazeb ze sešitu Excelu (.xlsx), šablona sešitu ke stažení
+   ✅ 0.32 – zvýraznění nálezů kontrol v mřížkách a diagramu, graf toku dat tabulkou a sloupcem (záložka Tok dat)
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

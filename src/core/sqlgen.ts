@@ -23,6 +23,8 @@ export const PARAM_PLACEHOLDERS: SqlParams = { batchId: '{{BATCH_ID}}', loadTs: 
 export interface Problem {
   level: 'error' | 'warning';
   message: string;
+  /** Codes of the columns of the target table the problem is about. */
+  columns?: string[];
 }
 
 export interface GeneratedSql {
@@ -414,7 +416,7 @@ export function withParams(sql: string, params: SqlParams): string {
 export function loadSql(mapping: Mapping, model: Model, options: { dialect?: SqlDialect; params?: Partial<SqlParams> } = {}): GeneratedSql {
   const problems: Problem[] = [];
   const fail = (message: string): GeneratedSql => ({ sql: '', problems: [...problems, { level: 'error', message }] });
-  const warn = (message: string) => problems.push({ level: 'warning', message });
+  const warn = (message: string, columns?: string[]) => problems.push({ level: 'warning', message, ...(columns ? { columns } : {}) });
 
   const own = effectiveDialect(mapping, model);
   const dialect = options.dialect ?? own;
@@ -484,7 +486,7 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
         cols.push(c.code);
         values.push(value);
       } else if (c.nullable === false && !isGeneratedKey(c, roleOf(c))) {
-        warn(`Sloupec ${c.code} je NOT NULL a nemá výraz ani hodnotu ze vzoru plnění.`);
+        warn(`Sloupec ${c.code} je NOT NULL a nemá výraz ani hodnotu ze vzoru plnění.`, [c.code]);
       }
     }
     return { cols: cols.join(',\n'), values: values.join(',\n') };

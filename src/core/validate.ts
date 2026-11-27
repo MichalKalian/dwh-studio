@@ -69,7 +69,38 @@ export interface Issue {
   message: string;
   /** For `glossary_word`: the words missing in the glossary. */
   words?: string[];
+  /** Codes of the columns the issue is about: of `table`, or of the target table of `mapping`. */
+  columns?: string[];
+  /** What to say at one of `columns` when the message lists many of them. */
+  columnMessage?: string;
+  /** Index of the relation of `table` the issue is about. */
+  relation?: number;
 }
+
+/** What the checks found about one thing (a column, a relation): the worst level and all messages. */
+export interface Finding {
+  level: IssueLevel;
+  text: string;
+}
+
+const WORSE: Record<IssueLevel, number> = { error: 2, warning: 1, info: 0 };
+
+function collect(issues: Issue[], keys: (issue: Issue) => (string | number)[], message = (i: Issue) => i.message): Map<string, Finding> {
+  const result = new Map<string, Finding>();
+  for (const i of issues) {
+    for (const key of keys(i)) {
+      const f = result.get(String(key));
+      result.set(String(key), { level: f && WORSE[f.level] >= WORSE[i.level] ? f.level : i.level, text: f ? `${f.text}\n${message(i)}` : message(i) });
+    }
+  }
+  return result;
+}
+
+/** Findings per column code, from the issues of one table or one mapping. */
+export const columnFindings = (issues: Issue[]): Map<string, Finding> => collect(issues, (i) => i.columns ?? [], (i) => i.columnMessage ?? i.message);
+
+/** Findings per index of a relation, from the issues of one table. */
+export const relationFindings = (issues: Issue[]): Map<string, Finding> => collect(issues, (i) => (i.relation === undefined ? [] : [i.relation]));
 
 /** Layer of staging-like tables: loaded from outside, no keys or mappings expected. */
 function isSourceLayer(table: Table, model: Model): boolean {
@@ -79,7 +110,7 @@ function isSourceLayer(table: Table, model: Model): boolean {
 /** Checks the whole model and returns errors, warnings and recommendations for the UI. */
 export function validateModel(model: Model): Issue[] {
   const issues: Issue[] = [];
-  const add = (rule: CheckId, message: string, where: { table?: string; mapping?: string; words?: string[] } = {}) =>
+  const add = (rule: CheckId, message: string, where: { table?: string; mapping?: string; words?: string[]; columns?: string[]; columnMessage?: string; relation?: number } = {}) =>
     issues.push({ level: LEVEL[rule], rule, message, ...where });
 
   const scheme = activeScheme(model);
@@ -115,22 +146,22 @@ export function validateModel(model: Model): Issue[] {
     const noEn: string[] = [];
     const noCz: string[] = [];
     for (const c of t.columns) {
-      if (colCodes.has(c.code)) add('column_duplicate', `Sloupec ${c.code} je v tabulce vícekrát.`, at);
+      if (colCodes.has(c.code)) add('column_duplicate', `Sloupec ${c.code} je v tabulce vícekrát.`, { ...at, columns: [c.code] });
       colCodes.add(c.code);
-      if (c.code.length > naming.maxLength) add('code_length', `Kód sloupce ${c.code} je delší než ${naming.maxLength} znaků.`, at);
-      if (!physicalType('duckdb', c.type)) add('column_type', `Sloupec ${c.code} má neznámý datový typ „${c.type}“.`, at);
+      if (c.code.length > naming.maxLength) add('code_length', `Kód sloupce ${c.code} je delší než ${naming.maxLength} znaků.`, { ...at, columns: [c.code] });
+      if (!physicalType('duckdb', c.type)) add('column_type', `Sloupec ${c.code} má neznámý datový typ „${c.type}“.`, { ...at, columns: [c.code] });
       if (c.origin === 'user') {
         if (!c.codeLocked) {
           const unknown = index.generate(c.name, naming).unknownWords;
-          if (unknown.length) add('glossary_word', `Sloupec „${c.name}“ obsahuje slova mimo glosář: ${unknown.join(', ')}.`, { ...at, words: unknown });
+          if (unknown.length) add('glossary_word', `Sloupec „${c.name}“ obsahuje slova mimo glosář: ${unknown.join(', ')}.`, { ...at, words: unknown, columns: [c.code] });
         }
         if (!c.descriptionEn?.trim()) noEn.push(c.code);
         if (!c.descriptionCz?.trim()) noCz.push(c.code);
       }
     }
     // One issue per table, not per column: a new table would otherwise bury everything else.
-    if (noEn.length) add('description_en', `Sloupce bez anglického popisu: ${noEn.join(', ')}.`, at);
-    if (noCz.length) add('description_cz', `Sloupce bez českého popisu: ${noCz.join(', ')}.`, at);
+    if (noEn.length) add('description_en', `Sloupce bez anglického popisu: ${noEn.join(', ')}.`, { ...at, columns: noEn, columnMessage: 'Sloupec nemá anglický popis.' });
+    if (noCz.length) add('description_cz', `Sloupce bez českého popisu: ${noCz.join(', ')}.`, { ...at, columns: noCz, columnMessage: 'Sloupec nemá český popis.' });
 
     if (type) {
       const source = isSourceLayer(t, model);
@@ -147,19 +178,19 @@ export function validateModel(model: Model): Issue[] {
       if (!source && t.relations.length === 0 && !referenced.has(t.code)) add('table_relations', 'Tabulka nemá žádnou vazbu na jinou tabulku.', at);
     }
 
-    for (const r of t.relations) {
+    for (const [relation, r] of t.relations.entries()) {
       const parent = model.tables.find((p) => p.code === r.to);
       if (!parent) {
-        add('relation_broken', `Vazba odkazuje na neexistující tabulku ${r.to}.`, at);
+        add('relation_broken', `Vazba odkazuje na neexistující tabulku ${r.to}.`, { ...at, relation });
         continue;
       }
       for (const rc of r.columns) {
         const from = t.columns.find((c) => c.code === rc.from);
         const to = parent.columns.find((c) => c.code === rc.to);
-        if (!from) add('relation_broken', `Vazba na ${r.to}: sloupec ${rc.from} v tabulce neexistuje.`, at);
-        if (!to) add('relation_broken', `Vazba na ${r.to}: sloupec ${rc.to} v cílové tabulce neexistuje.`, at);
+        if (!from) add('relation_broken', `Vazba na ${r.to}: sloupec ${rc.from} v tabulce neexistuje.`, { ...at, relation });
+        if (!to) add('relation_broken', `Vazba na ${r.to}: sloupec ${rc.to} v cílové tabulce neexistuje.`, { ...at, relation, columns: from ? [rc.from] : [] });
         if (from && to && from.type.replace(/\s/g, '').toLowerCase() !== to.type.replace(/\s/g, '').toLowerCase()) {
-          add('relation_type', `Vazba na ${r.to}: ${rc.from} je ${from.type}, ale ${parent.code}.${rc.to} je ${to.type}.`, at);
+          add('relation_type', `Vazba na ${r.to}: ${rc.from} je ${from.type}, ale ${parent.code}.${rc.to} je ${to.type}.`, { ...at, relation, columns: [rc.from] });
         }
       }
     }
@@ -188,12 +219,12 @@ export function validateModel(model: Model): Issue[] {
     for (const c of orphanColumns(mp, target)) add('mapping_broken', `Sloupec ${c.target} v cílové tabulce ${target.code} neexistuje.`, at);
     const seen = new Set<string>();
     for (const c of mp.columns) {
-      if (seen.has(c.target)) add('mapping_broken', `Sloupec ${c.target} je namapován vícekrát.`, at);
+      if (seen.has(c.target)) add('mapping_broken', `Sloupec ${c.target} je namapován vícekrát.`, { ...at, columns: [c.target] });
       seen.add(c.target);
     }
     // Whatever stops or weakens the generated load SQL (missing key, columns without a value…).
     if (mp.sourceSql.trim()) {
-      for (const p of loadSql(mp, model).problems) add(p.level === 'error' ? 'mapping_sql' : 'mapping_load', p.message, at);
+      for (const p of loadSql(mp, model).problems) add(p.level === 'error' ? 'mapping_sql' : 'mapping_load', p.message, { ...at, ...(p.columns ? { columns: p.columns } : {}) });
     }
   }
 

@@ -3,6 +3,14 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.32.0 – 2026-11-27
+
+- Zvýraznění nálezů kontrol přímo tam, kde jsou: řádek sloupce nebo vazby s chybou či varováním má barevný pruh, podbarvení a značku „!“, která po najetí myší řekne, co je špatně. Záložky Sloupce a Vazby v editoru tabulky mají tečku, když v nich něco je.
+- Stejně jsou označené cílové sloupce v mappingu (například povinný sloupec bez výrazu) a sloupce v boxech diagramu. V seznamu tabulek je počet nálezů červený, pokud jde o chybu.
+- Doporučení (chybějící popisy apod.) se v řádcích neznačí, zůstávají na záložce Kontrola.
+- Tok dat: záložka „Linie sloupců“ v editoru tabulky je nově „Tok dat“ a nahoře má graf. Ukazuje vše, z čeho se tabulka přes mappingy plní (vlevo), a vše, co se z ní plní dál (vpravo), přes libovolný počet kroků.
+- Tok jednoho sloupce: ve výběru nad grafem nebo klikem na kód sloupce v tabulce pod ním se graf přepne na jeden sloupec a sleduje ho přes výrazy mappingů od stagingu až po datamart. Klik na box otevře tabulku (u sloupce rovnou s jeho tokem), klik na šipku otevře mapping.
+
 ## 0.31.0 – 2026-11-27
 
 - Import tabulek ze sešitu Excelu (.xlsx): v okně Import (záložka Tabulky) tlačítko „Načíst sešit .xlsx…“ načte více tabulek najednou včetně vazeb mezi nimi. Tlačítko „Stáhnout šablonu“ dá sešit s listy Tabulky, Sloupce a Vazby a malým příkladem.

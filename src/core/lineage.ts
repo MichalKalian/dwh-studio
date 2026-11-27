@@ -225,3 +225,101 @@ export function tableColumnLineage(table: Table, model: Pick<Model, 'tables' | '
   }
   return [...flows.values()];
 }
+
+// ---------------------------------------------------------------------------------------------
+// The whole flow through one table or one column
+
+export interface FlowNode {
+  /** Table code, or `TABLE.COLUMN` in the flow of a column. */
+  key: string;
+  table: string;
+  column?: string;
+  /** 0 = the table/column asked about, negative = what it is loaded from, positive = what it feeds. */
+  level: number;
+  /** A source table that is not in the model. */
+  external?: boolean;
+}
+
+export interface FlowEdge {
+  from: string;
+  to: string;
+  /** Ids of the mappings that carry the data along the edge. */
+  mappings: string[];
+}
+
+export interface DataFlow {
+  start: string;
+  nodes: FlowNode[];
+  edges: FlowEdge[];
+}
+
+/**
+ * Everything the table (or one of its columns) is transitively loaded from and everything it feeds,
+ * as a layered graph. Levels are the longest paths to the start, so every edge goes left to right.
+ */
+export function dataFlow(model: Pick<Model, 'tables' | 'mappings'>, table: string, column?: string): DataFlow {
+  const all = new Map<string, FlowEdge>();
+  const link = (from: string, to: string, mapping: string) => {
+    if (from === to) return;
+    const id = `${from}\n${to}`;
+    const edge = all.get(id) ?? { from, to, mappings: [] };
+    if (!edge.mappings.includes(mapping)) edge.mappings.push(mapping);
+    all.set(id, edge);
+  };
+  if (column === undefined) for (const e of lineageEdges(model)) link(e.from, e.to, e.mapping.id);
+  else {
+    for (const mapping of model.mappings) {
+      for (const [target, refs] of mappingColumnLineage(mapping, model)) for (const r of refs) link(`${r.table}.${r.column}`, `${mapping.target}.${target}`, mapping.id);
+    }
+  }
+  const start = column === undefined ? table : `${table}.${column}`;
+  const into = new Map<string, FlowEdge[]>();
+  const outOf = new Map<string, FlowEdge[]>();
+  for (const e of all.values()) {
+    into.set(e.to, [...(into.get(e.to) ?? []), e]);
+    outOf.set(e.from, [...(outOf.get(e.from) ?? []), e]);
+  }
+  const levels = new Map<string, number>([[start, 0]]);
+  const edges: FlowEdge[] = [];
+  for (const [edgesOf, far, step] of [
+    [into, (e: FlowEdge) => e.from, -1],
+    [outOf, (e: FlowEdge) => e.to, 1],
+  ] as const) {
+    // Reachable nodes first, then the longest distance of each from the start.
+    const reached = new Set<string>();
+    const queue = [start];
+    while (queue.length) {
+      for (const e of edgesOf.get(queue.pop()!) ?? []) {
+        const next = far(e);
+        if (next === start || levels.has(next) || reached.has(next)) continue;
+        reached.add(next);
+        queue.push(next);
+      }
+    }
+    const near = step < 0 ? outOf : into;
+    const nearEnd = (e: FlowEdge) => (step < 0 ? e.to : e.from);
+    const distance = new Map<string, number>([[start, 0]]);
+    const visiting = new Set<string>();
+    const measure = (key: string): number => {
+      const known = distance.get(key);
+      if (known !== undefined) return known;
+      if (visiting.has(key)) return 0; // mappings in a circle: break it here
+      visiting.add(key);
+      const value = 1 + Math.max(0, ...(near.get(key) ?? []).map(nearEnd).filter((k) => k === start || reached.has(k)).map(measure));
+      visiting.delete(key);
+      distance.set(key, value);
+      return value;
+    };
+    for (const key of reached) measure(key);
+    for (const key of reached) levels.set(key, step * distance.get(key)!);
+    for (const key of [start, ...reached]) {
+      for (const e of edgesOf.get(key) ?? []) if (reached.has(far(e)) && Math.sign(levels.get(far(e))! - levels.get(key)!) === step) edges.push(e);
+    }
+  }
+  const known = new Set(model.tables.map((t) => t.code));
+  const nodes = [...levels].map(([key, level]): FlowNode => {
+    const [t, c] = column === undefined ? [key, undefined] : [key.slice(0, key.indexOf('.')), key.slice(key.indexOf('.') + 1)];
+    return { key, table: t, ...(c ? { column: c } : {}), level, ...(known.has(t) ? {} : { external: true }) };
+  });
+  return { start, nodes: nodes.sort((a, b) => a.level - b.level || a.key.localeCompare(b.key)), edges };
+}

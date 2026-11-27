@@ -1543,6 +1543,142 @@ button.grow {
 .sections button.has-error {
   color: var(--err);
 }
+.sections button.has-error::after,
+.sections button.has-warning::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-left: 6px;
+  background: var(--err);
+}
+.sections button.has-warning::after {
+  background: var(--warn);
+}
+
+/* What the checks found, marked where it is: rows of grids, columns in the diagram */
+table.grid tr.finding-error > td:first-child {
+  box-shadow: inset 3px 0 0 var(--err);
+}
+table.grid tr.finding-warning > td:first-child {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+table.grid tr.finding-error > td {
+  background: var(--err-soft);
+}
+table.grid tr.finding-warning > td {
+  background: var(--warn-soft);
+}
+.finding-mark {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  line-height: 15px;
+  border-radius: 50%;
+  margin-left: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+  cursor: help;
+  color: var(--surface);
+  background: var(--err);
+}
+/* In the grid of columns the name is an input over the whole cell: the mark sits at its right end. */
+.columns-grid tr[class*='finding-'] > td:nth-child(2) {
+  position: relative;
+}
+.columns-grid td > .finding-mark {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  margin: -8px 0 0;
+}
+.finding-mark.warning {
+  background: var(--warn);
+}
+.d-flag {
+  stroke: none;
+}
+.d-flag.error {
+  fill: var(--err-soft);
+}
+.d-flag.warning {
+  fill: var(--warn-soft);
+}
+
+/* Flow of data through a table or a column */
+.flow-choice {
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.flow-title {
+  margin: 16px 0 4px;
+  font-size: 13px;
+}
+.flow-graph {
+  overflow: auto;
+  max-height: 420px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--canvas);
+}
+.flow-graph svg {
+  display: block;
+}
+.flow-node {
+  cursor: pointer;
+}
+.flow-node rect {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+}
+.flow-node:hover rect {
+  stroke: var(--accent);
+}
+.flow-node.start rect {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.flow-node.external {
+  cursor: default;
+}
+.flow-node.external rect {
+  stroke-dasharray: 5 3;
+}
+.flow-node text {
+  fill: var(--text);
+  font-size: 12px;
+}
+.flow-node text.table {
+  font-weight: 600;
+}
+.flow-node text.column {
+  fill: var(--muted);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+.flow-edge {
+  cursor: pointer;
+}
+.flow-edge path {
+  fill: none;
+  stroke: var(--d-line);
+  stroke-width: 1.2;
+}
+.flow-edge path.hit {
+  stroke: transparent;
+  stroke-width: 10;
+}
+.flow-edge:hover path:not(.hit) {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.flow-arrow {
+  fill: var(--d-line);
+}
 .hidden-title {
   visibility: hidden;
   margin: 0;

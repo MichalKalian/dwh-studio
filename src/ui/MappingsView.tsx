@@ -18,7 +18,8 @@ import { mappingColumnLineage } from '../core/lineage.ts';
 import { formatSql } from '../core/sqlformat.ts';
 import { loadSql, qualifiedName } from '../core/sqlgen.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS, type LoadPattern, type Mapping, type Model, type SqlDialect } from '../core/types.ts';
-import type { Issue } from '../core/validate.ts';
+import { columnFindings, type Issue } from '../core/validate.ts';
+import { FindingMark } from './TableEditor.tsx';
 import { DUCKDB_SOURCE, checkSql } from './duckdb.ts';
 import { useFlag } from './prefs.ts';
 import { SqlEditor } from './SqlEditor.tsx';
@@ -174,6 +175,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
 
   const sourceCols = useMemo(() => sourceColumns(mapping, model), [mapping, model]);
   const columnSources = useMemo(() => mappingColumnLineage(mapping, model), [mapping, model]);
+  const byColumn = useMemo(() => columnFindings(issues.filter((i) => i.level !== 'info')), [issues]);
   /** Maps target columns from source columns and says which ones the Source SQL could not take. */
   const mapSources = (pairs: Parameters<typeof mapFromSource>[1]) => {
     if (pairs.length === 0) {
@@ -451,11 +453,12 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
           </thead>
           <tbody>
             {target.columns
-              .filter((c) => !(hideStandard && c.origin === 'standard' && !expressionOf(mapping, c.code).trim()))
+              .filter((c) => !(hideStandard && c.origin === 'standard' && !expressionOf(mapping, c.code).trim() && !byColumn.has(c.code)))
               .map((c) => (
-              <tr key={c.code} className={c.origin === 'standard' ? 'fixed' : ''}>
+              <tr key={c.code} className={`${c.origin === 'standard' ? 'fixed' : ''} ${byColumn.has(c.code) ? `finding-${byColumn.get(c.code)!.level}` : ''}`}>
                 <td title={c.name}>
                   <code>{c.code}</code>
+                  <FindingMark finding={byColumn.get(c.code)} />
                   {c.pk && <span className="badge">PK</span>}
                   {c.bk && <span className="badge">BK</span>}
                   {c.origin === 'standard' && <span className="badge">standard</span>}

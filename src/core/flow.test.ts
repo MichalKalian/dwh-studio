@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { deriveTable, suggestedNextType } from './derive.ts';
 import { createCoreExample as createExampleModel } from './example.ts';
 import { humanizeName, importTable, logicalType, parseColumnList, parseDdl, parseImport } from './importer.ts';
-import { LINEAGE_DIAGRAM, layoutLineage, lineageChain, lineageEdges, lineageLevels, lineageTables } from './lineage.ts';
+import { LINEAGE_DIAGRAM, dataFlow, layoutLineage, lineageChain, lineageEdges, lineageLevels, lineageTables } from './lineage.ts';
 import { loadSql } from './sqlgen.ts';
 import { createContext, moveColumns } from './tables.ts';
 import { csvToGrid, defaultGridHeader, gridToCsv, pasteIntoGrid, testDataSql } from './testdata.ts';
 import { defaultModel } from './testing.ts';
 import type { Model } from './types.ts';
-import { validateModel } from './validate.ts';
+import { columnFindings, relationFindings, validateModel } from './validate.ts';
 import { serializeModel } from './yamlio.ts';
 
 function exampleModel(): Model {
@@ -222,5 +222,54 @@ describe('test data grid', () => {
     expect(pasteIntoGrid(grid, { row: 0, col: 0 }, 'C9,"A, B"').rows[0]).toEqual(['C9', 'A, B', '']);
     const pasted = pasteIntoGrid({ header: defaultGridHeader(stage, model), rows: [] }, { row: 0, col: 0 }, 'C1\tJan\tNovák\t1980-01-01\t\tCZ');
     expect(testDataSql(stage, model, gridToCsv(pasted)).problems).toEqual([]);
+  });
+});
+
+describe('flow of data through a table or a column', () => {
+  const model = exampleModel();
+  const show = (f: ReturnType<typeof dataFlow>) => ({ nodes: f.nodes.map((n) => `${n.level} ${n.key}${n.external ? ' ext' : ''}`), edges: f.edges.map((e) => `${e.from} → ${e.to} (${e.mappings.join(', ')})`).sort() });
+
+  it('follows the mappings both ways from a table', () => {
+    const withExternal = { ...model, mappings: [...model.mappings, { ...model.mappings[0], uid: 'x', id: 'STG_LOAD', target: 'STG_CUST', sources: [{ table: 'CRM.CUSTOMERS' }] }] };
+    expect(show(dataFlow(withExternal, 'CUST'))).toEqual({
+      nodes: ['-2 CRM.CUSTOMERS ext', '-1 REF_CNTRY', '-1 STG_CUST', '0 CUST', '1 CUST_H', '1 D_CUST'],
+      edges: ['CRM.CUSTOMERS → STG_CUST (STG_LOAD)', 'CUST → CUST_H (HIST_CUST_H_SCD2)', 'CUST → D_CUST (MART_D_CUST_SCD2)', 'REF_CNTRY → CUST (CORE_CUST_MERGE)', 'STG_CUST → CUST (CORE_CUST_MERGE)'],
+    });
+    expect(dataFlow(model, 'D_CUST').nodes.map((n) => `${n.level} ${n.key}`)).toEqual(['-2 REF_CNTRY', '-2 STG_CUST', '-1 CUST', '-1 REF_CUST_SGMT', '0 D_CUST']);
+    expect(dataFlow(model, 'NOWHERE')).toMatchObject({ start: 'NOWHERE', nodes: [{ key: 'NOWHERE', level: 0, external: true }], edges: [] });
+  });
+
+  it('follows one column through the expressions and the Source SQL', () => {
+    const flow = show(dataFlow(model, 'CUST', 'EMAIL'));
+    expect(flow.nodes[0]).toBe('-1 STG_CUST.EMAIL');
+    expect(flow.nodes).toContain('0 CUST.EMAIL');
+    expect(flow.nodes).toContain('1 CUST_H.EMAIL');
+    expect(flow.edges).toContain('STG_CUST.EMAIL → CUST.EMAIL (CORE_CUST_MERGE)');
+    expect(flow.nodes.every((n) => n.endsWith('.EMAIL'))).toBe(true);
+    // From the far end the whole chain is upstream.
+    expect(show(dataFlow(model, 'CUST_H', 'EMAIL')).nodes).toEqual(['-2 STG_CUST.EMAIL', '-1 CUST.EMAIL', '0 CUST_H.EMAIL']);
+  });
+});
+
+describe('findings of the checks by column and relation', () => {
+  it('names the columns and relations the issues are about', () => {
+    const model = exampleModel();
+    const tables = model.tables.map((t) =>
+      t.code !== 'CUST'
+        ? t
+        : {
+            ...t,
+            columns: t.columns.map((c) => (c.code === 'EMAIL' ? { ...c, type: 'nonsense', descriptionCz: '' } : c)),
+            relations: [...t.relations, { to: 'GONE', columns: [], cardinality: 'N:1' as const }],
+          },
+    );
+    const issues = validateModel({ ...model, tables }).filter((i) => i.table === 'CUST');
+    const columns = columnFindings(issues);
+    expect(columns.get('EMAIL')).toEqual({ level: 'warning', text: 'Sloupec EMAIL má neznámý datový typ „nonsense“.\nSloupec nemá anglický popis.\nSloupec nemá český popis.' });
+    expect([...relationFindings(issues)]).toEqual([[String(tables.find((t) => t.code === 'CUST')!.relations.length - 1), { level: 'error', text: 'Vazba odkazuje na neexistující tabulku GONE.' }]]);
+    // A NOT NULL column without a value is marked in its mapping.
+    const unmapped = { ...model, mappings: model.mappings.map((m) => (m.id === 'CORE_CUST_MERGE' ? { ...m, columns: m.columns.filter((c) => c.target !== 'LAST_NM') } : m)) };
+    const found = columnFindings(validateModel(unmapped).filter((i) => i.mapping === 'CORE_CUST_MERGE'));
+    expect([...found.keys()]).toEqual(model.tables.find((t) => t.code === 'CUST')!.columns.find((c) => c.code === 'LAST_NM')!.nullable === false ? ['LAST_NM'] : []);
   });
 });

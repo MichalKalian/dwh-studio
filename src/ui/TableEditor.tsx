@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { DELETE, ask } from './ask.tsx';
 import { deriveTable, suggestedNextType } from '../core/derive.ts';
-import { tableColumnLineage } from '../core/lineage.ts';
+import { dataFlow, tableColumnLineage } from '../core/lineage.ts';
 import {
   baseCodeOf,
   createContext as createModelContext,
@@ -15,7 +15,8 @@ import { mainArea } from '../core/diagram.ts';
 import { createMapping } from '../core/mappings.ts';
 import { qualifiedName, tableScript, type CommentLanguage } from '../core/sqlgen.ts';
 import { WORK_STATUSES, type Cardinality, type Column, type Model, type Relation, type Table, type WorkStatus } from '../core/types.ts';
-import type { Issue } from '../core/validate.ts';
+import { columnFindings, relationFindings, type Finding, type Issue } from '../core/validate.ts';
+import { FlowGraph } from './FlowGraph.tsx';
 import { useFlag, usePref } from './prefs.ts';
 import { SqlOutput } from './SqlOutput.tsx';
 import { StatusDot } from './StatusFields.tsx';
@@ -37,6 +38,19 @@ interface Props {
 
 const ORIGIN_LABEL: Record<string, string> = { standard: 'standard', historized: 'z domény', user: '' };
 
+/** Marker of what the checks found about a row, with the messages on hover. */
+export function FindingMark({ finding }: { finding?: Finding }) {
+  if (!finding) return null;
+  return (
+    <span className={`finding-mark ${finding.level}`} title={finding.text}>
+      !
+    </span>
+  );
+}
+
+/** The column whose flow is shown after jumping to another table from the flow graph. */
+let flowJump: { table: string; column: string } | undefined;
+
 export function TableEditor({ table, model, store, issues, onSelect, onOpenMapping, onOpenUid }: Props) {
   const ctx = useMemo(() => createModelContext(model), [model]);
   const type = findTableType(model.standards, table.type);
@@ -45,6 +59,11 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
   /** Section of the editor that is open; remembered across tables. */
   const [section, setSection] = usePref('tableSection', 'columns');
   const showDdl = section === 'ddl';
+  // Recommendations (missing descriptions…) stay on the Kontrola tab; marking them would mark every row.
+  const byColumn = useMemo(() => columnFindings(issues.filter((i) => i.level !== 'info')), [issues]);
+  const byRelation = useMemo(() => relationFindings(issues.filter((i) => i.level !== 'info')), [issues]);
+  /** Worst level of the findings shown in a section, for the mark on its tab. */
+  const sectionLevel = (found: Map<string, Finding>) => ([...found.values()].some((f) => f.level === 'error') ? 'has-error' : [...found.values()].some((f) => f.level === 'warning') ? 'has-warning' : '');
   const main = mainArea(table, model);
   const [hideStandard, setHideStandard] = useFlag('hideStandardColumns');
   const [commentPref] = usePref('ddlComments', 'en');
@@ -320,12 +339,12 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             ['columns', `Sloupce (${table.columns.length})`],
             ['relations', `Vazby (${table.relations.length})`],
             ['mappings', `Mappingy (${model.mappings.filter((m) => m.target === table.code).length})`],
-            ['lineage', 'Linie sloupců'],
+            ['lineage', 'Tok dat'],
             ['ddl', 'DDL'],
             ['checks', `Kontrola (${issues.length})`],
           ] as const
         ).map(([id, label]) => (
-          <button key={id} className={`${section === id ? 'active' : ''} ${id === 'checks' && issues.some((i) => i.level === 'error') ? 'has-error' : ''}`} onClick={() => setSection(id)}>
+          <button key={id} className={`${section === id ? 'active' : ''} ${id === 'checks' && issues.some((i) => i.level === 'error') ? 'has-error' : id === 'columns' ? sectionLevel(byColumn) : id === 'relations' ? sectionLevel(byRelation) : ''}`} onClick={() => setSection(id)}>
             {label}
           </button>
         ))}
@@ -392,7 +411,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             return (
               <tr
                 key={i}
-                className={`${fixed ? 'fixed' : ''} ${picked.has(i) ? 'picked' : ''} ${dragged !== undefined && dropAt === i ? 'drop-before' : ''} ${dragged !== undefined && dropAt === i + 1 && i === table.columns.length - 1 ? 'drop-after' : ''}`}
+                className={`${byColumn.has(c.code) ? `finding-${byColumn.get(c.code)!.level}` : ''} ${fixed ? 'fixed' : ''} ${picked.has(i) ? 'picked' : ''} ${dragged !== undefined && dropAt === i ? 'drop-before' : ''} ${dragged !== undefined && dropAt === i + 1 && i === table.columns.length - 1 ? 'drop-after' : ''}`}
                 onDragOver={(e) => {
                   if (dragged === undefined) return;
                   e.preventDefault();
@@ -439,6 +458,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                 <td>
                   {fixed ? c.name : <input value={c.name} onChange={(e) => updateColumn(i, { name: e.target.value })} />}
                   {ORIGIN_LABEL[c.origin ?? 'user'] && <span className="badge">{ORIGIN_LABEL[c.origin ?? 'user']}</span>}
+                  <FindingMark finding={byColumn.get(c.code)} />
                   {unknown.length > 0 && (
                     <div>
                       <UnknownWords words={unknown} model={model} store={store} />
@@ -530,7 +550,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
         </>
       )}
 
-      {section === 'relations' && <Relations table={table} model={model} commit={commit} onSelect={onSelect} />}
+      {section === 'relations' && <Relations table={table} model={model} commit={commit} onSelect={onSelect} findings={byRelation} />}
 
       {section === 'mappings' && (
         <>
@@ -625,7 +645,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
   );
 }
 
-function Relations({ table, model, commit, onSelect }: { table: Table; model: Model; commit: (t: Table) => void; onSelect: (c?: string) => void }) {
+function Relations({ table, model, commit, onSelect, findings }: { table: Table; model: Model; commit: (t: Table) => void; onSelect: (c?: string) => void; findings: Map<string, Finding> }) {
   const [target, setTarget] = useState('');
   const candidates = model.tables.filter((t) => t.code !== table.code && t.columns.some((c) => c.pk));
 
@@ -669,7 +689,7 @@ function Relations({ table, model, commit, onSelect }: { table: Table; model: Mo
           </thead>
           <tbody>
             {table.relations.map((r, i) => (
-              <tr key={i}>
+              <tr key={i} className={findings.has(String(i)) ? `finding-${findings.get(String(i))!.level}` : ''}>
                 <td>
                   <input value={r.name ?? ''} onChange={(e) => update(i, { ...r, name: e.target.value || undefined })} />
                 </td>
@@ -677,6 +697,7 @@ function Relations({ table, model, commit, onSelect }: { table: Table; model: Mo
                   <button className="link" onClick={() => onSelect(r.to)}>
                     {r.to}
                   </button>
+                  <FindingMark finding={findings.get(String(i))} />
                 </td>
                 <td>
                   <code className="small">{r.columns.map((c) => `${c.from} → ${c.to}`).join(', ')}</code>
@@ -715,23 +736,55 @@ function Relations({ table, model, commit, onSelect }: { table: Table; model: Mo
   );
 }
 
-/** Where the value of each column comes from and which columns of other tables are computed from it. */
+/** The flow of data through the table or one of its columns, and the direct lineage of every column. */
 function ColumnLineage({ table, model, onSelect, onOpenMapping }: { table: Table; model: Model; onSelect: (code?: string) => void; onOpenMapping: (uid?: string) => void }) {
   const flows = useMemo(() => tableColumnLineage(table, model), [table, model]);
   const used = flows.filter((f) => f.from.length || f.to.length);
+  const [chosen, setChosen] = useState(() => (flowJump?.table === table.code ? flowJump.column : ''));
+  const column = table.columns.some((c) => c.code === chosen) ? chosen : '';
+  const flow = useMemo(() => dataFlow(model, table.code, column || undefined), [model, table.code, column]);
+  const openMapping = (id: string) => onOpenMapping(model.mappings.find((m) => m.id === id)?.uid);
   const ref = (r: { table: string; column: string; mapping: string }, i: number) => (
     <span key={i} className="lineage-ref">
       <button className="link" onClick={() => onSelect(r.table)}>
         {r.table}
       </button>
       <code>.{r.column}</code>{' '}
-      <button className="link plain muted small" title="Otevřít mapping" onClick={() => onOpenMapping(model.mappings.find((m) => m.id === r.mapping)?.uid)}>
+      <button className="link plain muted small" title="Otevřít mapping" onClick={() => openMapping(r.mapping)}>
         ({r.mapping})
       </button>
     </span>
   );
   return (
     <>
+      <div className="row flow-choice">
+        <label className="inline">
+          Tok dat pro
+          <select value={column} onChange={(e) => setChosen(e.target.value)}>
+            <option value="">celou tabulku {table.code}</option>
+            {used.map((f) => (
+              <option key={f.column} value={f.column}>
+                sloupec {f.column}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="muted small">Zleva zdroje, vpravo vše, co se z {column ? 'tohoto sloupce' : 'této tabulky'} plní. Klik na box otevře tabulku, klik na šipku mapping.</span>
+      </div>
+      {flow.nodes.length > 1 ? (
+        <FlowGraph
+          flow={flow}
+          onOpenNode={(n) => {
+            flowJump = n.column ? { table: n.table, column: n.column } : undefined;
+            if (n.table === table.code) setChosen(n.column ?? '');
+            else onSelect(n.table);
+          }}
+          onOpenMapping={openMapping}
+        />
+      ) : (
+        <p className="muted">{column ? 'Tento sloupec' : 'Tuto tabulku'} zatím žádný mapping neplní ani nečte.</p>
+      )}
+      <h3 className="flow-title">Sloupce: odkud se plní a co plní</h3>
       <p className="muted small">
         Odvozeno z mappingů: výraz cílového sloupce odkazuje na výstup Source SQL a ten na sloupce zdrojových tabulek. Sloupce, které plní vzor
         plnění (klíče, auditní sloupce), a dotazy s UNION se zde neobjeví.
@@ -752,7 +805,9 @@ function ColumnLineage({ table, model, onSelect, onOpenMapping }: { table: Table
               <tr key={f.column}>
                 <td className="small">{f.from.map(ref)}</td>
                 <td>
-                  <code>{f.column}</code>
+                  <button className={`link ${f.column === column ? 'active' : ''}`} title="Zobrazit celý tok tohoto sloupce v grafu nahoře" onClick={() => setChosen(f.column)}>
+                    <code>{f.column}</code>
+                  </button>
                 </td>
                 <td className="small">{f.to.map(ref)}</td>
               </tr>

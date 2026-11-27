@@ -217,6 +217,45 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect((await app.texts('button')).filter((t) => t.startsWith('Vazby'))).toEqual(['Vazby (1)']);
   });
 
+  it('marks what the checks found where it is, and shows the flow of data through a table and a column', async () => {
+    await demo();
+    const shot = async (name: string) => process.env.SHOTS && (await app.page.screenshot({ path: join(process.env.SHOTS, `${name}.png`) }));
+    await app.openTable('CUST');
+    expect(await app.page.$$('.columns-grid tr.finding-warning, .columns-grid tr.finding-error')).toHaveLength(0);
+    // A type no dialect knows: the row, the tab of the section and the column in the diagram are marked.
+    await app.page.evaluate(() => {
+      const row = [...document.querySelectorAll('.columns-grid tbody tr')].find((r) => [...r.querySelectorAll('input')].some((i) => i.value === 'EMAIL'))!;
+      const input = [...row.querySelectorAll('input')].find((i) => i.value.startsWith('string'))!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'nonsense');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await sleep(700);
+    const message = 'Sloupec EMAIL má neznámý datový typ „nonsense“.';
+    expect(await app.page.$$eval('.columns-grid tr.finding-warning', (rows) => rows.map((r) => [...r.querySelectorAll('input')].some((i) => i.value === 'EMAIL')))).toEqual([true]);
+    expect(await app.page.$$eval('.columns-grid tr.finding-warning .finding-mark', (m) => m.map((x) => x.getAttribute('title')))).toEqual([message]);
+    expect(await app.page.$$eval('.sections button.has-warning', (b) => b.map((x) => x.textContent!.split(' (')[0]))).toEqual(['Sloupce']);
+    await shot('findings-columns');
+    await app.click('Diagram');
+    // The table may be drawn more than once (a shortcut in another area); every box marks the column.
+    expect([...new Set(await app.page.$$eval('.d-flag.warning title', (t) => t.map((x) => x.textContent)))]).toEqual([message]);
+    await shot('findings-diagram');
+
+    await app.openTable('CUST');
+    await app.click('Tok dat');
+    const labels = (selector: string) => app.page.$$eval(selector, (n) => n.map((x) => [...x.querySelectorAll('text')].map((t) => t.textContent).join('.')));
+    expect(await labels('.flow-node')).toEqual(expect.arrayContaining(['STG_CUST', 'CUST', 'CUST_H', 'D_CUST']));
+    expect(await labels('.flow-node.start')).toEqual(['CUST']);
+    await shot('flow-table');
+    await app.select('.flow-choice select', 'EMAIL');
+    expect(await labels('.flow-node')).toEqual(expect.arrayContaining(['STG_CUST.EMAIL', 'CUST.EMAIL', 'CUST_H.EMAIL']));
+    expect((await labels('.flow-node')).every((n) => n.endsWith('.EMAIL'))).toBe(true);
+    await shot('flow-column');
+    // A click on a box opens that table with the flow of the same column.
+    await app.page.evaluate(() => [...document.querySelectorAll('.flow-node')].find((n) => n.querySelector('text')!.textContent === 'CUST_H')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await sleep(400);
+    expect(await labels('.flow-node.start')).toEqual(['CUST_H.EMAIL']);
+  });
+
   it('offers to rewrite Source SQL after a rename, with a preview', async () => {
     await demo();
     await app.openTable('STG_PROD');
