@@ -1371,6 +1371,19 @@ button.grow {
 .import-options {
   margin: 10px 0;
 }
+.import-file {
+  margin-bottom: 8px;
+  align-items: center;
+}
+.import-file-name {
+  margin-left: 8px;
+}
+.import-notes {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  max-height: 110px;
+  overflow: auto;
+}
 
 /* Test data grid */
 .data-grid {

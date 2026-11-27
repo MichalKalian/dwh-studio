@@ -154,6 +154,8 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   sqlrewrite.ts          přepis Source SQL po přejmenování tabulek a sloupců
   lineage.ts             datová linie z mappingů (hrany, úrovně, rozložení)
   importer.ts            import tabulek z DDL nebo seznamu sloupců, převod fyzických typů na logické
+  xlsx.ts, workbook.ts   čtení a zápis .xlsx bez knihovny (vlastní ZIP, `DecompressionStream`), import více tabulek
+                         s vazbami ze sešitu: listy se poznají podle záhlaví (`HEADERS`), šablona `importTemplate` (workbook.test.ts)
   derive.ts              navazující tabulka s mappingem (flow.test.ts pokrývá lineage, import, derive, mřížku)
   diff.ts, search.ts     rozdíl textů po řádcích, hledání v modelu (tools.test.ts)
   sqlformat.ts, compare.ts, replace.ts  formátování SQL, porovnání verzí, najít a nahradit (batch3.test.ts)
@@ -243,6 +245,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.28 – větev gitu v horní liště, vlastní dialogy místo systémových
    ✅ 0.29 – Test v DuckDB jako seznam vlevo (průběh, konzole, tabulky se stavem) a detail vpravo (data, testovací data, očekávaný výsledek, kroky)
    ✅ 0.30 – nový vzhled celé aplikace (návrh B: tmavá lišta, kompaktní řádky, tabulka vlastností v Nastavení)
+   ✅ 0.31 – import více tabulek včetně vazeb ze sešitu Excelu (.xlsx), šablona sešitu ke stažení
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

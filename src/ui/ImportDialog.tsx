@@ -1,8 +1,11 @@
-import { useMemo, useState } from 'react';
-import { importTable, parseImport } from '../core/importer.ts';
-import { createContext, findTableType } from '../core/tables.ts';
+import { useMemo, useRef, useState } from 'react';
+import { parseImport } from '../core/importer.ts';
+import { findTableType } from '../core/tables.ts';
 import type { Model } from '../core/types.ts';
+import { importTemplate, importWorkbook, parseWorkbook, type ParsedWorkbook } from '../core/workbook.ts';
+import { readXlsx, writeXlsx } from '../core/xlsx.ts';
 import { Modal } from './Modal.tsx';
+import { downloadFile } from './SqlOutput.tsx';
 import type { ModelStore } from './useModelStore.ts';
 
 interface Props {
@@ -14,7 +17,7 @@ interface Props {
   onCreated: (uid?: string) => void;
 }
 
-/** Creates tables from pasted CREATE TABLE statements or from a pasted list of columns. */
+/** Creates tables from an Excel workbook, from pasted CREATE TABLE statements or from a pasted list of columns. */
 export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: Props) {
   const types = model.standards.tableTypes;
   const [text, setText] = useState('');
@@ -26,33 +29,83 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
   const [keep, setKeep] = useState<boolean>();
   const keepCodes = keep ?? isStage;
 
-  const parsed = useMemo(() => parseImport(text, name), [text, name]);
-  const isList = parsed.length === 1 && !/create\s+(or\s+replace\s+)?[\w\s]*table/i.test(text);
-  const imported = useMemo(() => {
-    const ctx = createContext(model);
-    return parsed.map((p) => importTable(p, { type, areas: area ? [area] : [], keepCodes }, ctx));
-  }, [parsed, type, area, keepCodes, model]);
-  const taken = (code: string, index: number) => model.tables.some((t) => t.code === code) || imported.findIndex((x) => x.table.code === code) !== index;
-  const usable = imported.filter((x, i) => !taken(x.table.code, i));
+  /** A loaded workbook replaces the pasted text. */
+  const [file, setFile] = useState<{ name: string; workbook: ParsedWorkbook }>();
+  const [fileError, setFileError] = useState('');
+  const picker = useRef<HTMLInputElement>(null);
+  const loadFile = async (picked: File | undefined) => {
+    if (!picked) return;
+    try {
+      const workbook = parseWorkbook(await readXlsx(new Uint8Array(await picked.arrayBuffer())));
+      setFile({ name: picked.name, workbook });
+      setFileError(workbook.tables.length ? '' : 'V sešitu jsem nenašel žádnou tabulku. Zkuste šablonu, ukazuje očekávané záhlaví listů.');
+    } catch (e) {
+      setFile(undefined);
+      setFileError(`Soubor ${picked.name} se nepodařilo přečíst: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+
+  const parsed = useMemo<ParsedWorkbook>(() => file?.workbook ?? { tables: parseImport(text, name), relations: [], notes: [] }, [file, text, name]);
+  const isList = !file && parsed.tables.length === 1 && !/create\s+(or\s+replace\s+)?[\w\s]*table/i.test(text);
+  // In a workbook every table may have its own type, so "keep the names" follows the type of each table unless chosen.
+  const { tables: imported, notes } = useMemo(
+    () => importWorkbook(parsed, { type, areas: area ? [area] : [], keepCodes: file ? keep : keepCodes }, model),
+    [parsed, type, area, file, keep, keepCodes, model],
+  );
+  const usable = imported.filter((x) => !x.taken);
+  const relationCount = usable.reduce((n, x) => n + x.table.relations.length, 0);
 
   return (
     <Modal title="Import tabulek" onClose={onClose} wide>
       <p className="muted small">
-        Vložte příkazy <code>CREATE TABLE</code> (i více najednou), nebo seznam sloupců zkopírovaný třeba z Excelu: název, datový typ, případně
-        NOT NULL a popis. Datové typy se převedou na logické, povinné sloupce doplní typ tabulky.
+        Načtěte sešit Excelu s více tabulkami a vazbami mezi nimi, nebo vložte příkazy <code>CREATE TABLE</code> (i více najednou) či seznam
+        sloupců zkopírovaný třeba z Excelu: název, datový typ, případně NOT NULL a popis. Datové typy se převedou na logické, povinné sloupce
+        doplní typ tabulky.
       </p>
-      <textarea
-        className="csv import-text"
-        rows={9}
-        autoFocus
-        spellCheck={false}
-        placeholder={'CREATE TABLE CRM.CUSTOMER (\n  ID NUMBER(10) NOT NULL,\n  NAME VARCHAR2(100)\n);\n\nnebo\n\nID\tNUMBER(10)\tNOT NULL\nNAME\tVARCHAR2(100)'}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
+      <div className="row import-file">
+        <button className="primary" onClick={() => picker.current?.click()}>
+          Načíst sešit .xlsx…
+        </button>
+        <input
+          ref={picker}
+          type="file"
+          accept=".xlsx"
+          hidden
+          onChange={(e) => {
+            void loadFile(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
+        <button
+          onClick={() => downloadFile('dwh-studio-import.xlsx', writeXlsx(importTemplate()), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
+          title="Sešit s listy Tabulky, Sloupce a Vazby a malým příkladem, který přepíšete svými tabulkami"
+        >
+          Stáhnout šablonu
+        </button>
+        {file && (
+          <>
+            <span className="import-file-name">
+              <b>{file.name}</b>: {parsed.tables.length} tabulek, {parsed.relations.length} vazeb
+            </span>
+            <button onClick={() => setFile(undefined)}>Zrušit soubor</button>
+          </>
+        )}
+      </div>
+      {fileError && <p className="warn-text small">{fileError}</p>}
+      {!file && (
+        <textarea
+          className="csv import-text"
+          rows={9}
+          autoFocus
+          spellCheck={false}
+          placeholder={'CREATE TABLE CRM.CUSTOMER (\n  ID NUMBER(10) NOT NULL,\n  NAME VARCHAR2(100)\n);\n\nnebo\n\nID\tNUMBER(10)\tNOT NULL\nNAME\tVARCHAR2(100)'}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      )}
       <div className="row import-options">
         <label className="inline">
-          Typ tabulek
+          {file ? 'Výchozí typ tabulek' : 'Typ tabulek'}
           <select value={type} onChange={(e) => setType(e.target.value)}>
             {types.map((t) => (
               <option key={t.id} value={t.id}>
@@ -83,7 +136,7 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
         )}
       </div>
 
-      {text.trim() && imported.length === 0 && <p className="warn-text small">V textu jsem nenašel žádnou tabulku ani sloupce.</p>}
+      {!file && text.trim() && imported.length === 0 && <p className="warn-text small">V textu jsem nenašel žádnou tabulku ani sloupce.</p>}
       {imported.length > 0 && (
         <div className="change-list">
           <table className="grid compact">
@@ -92,6 +145,7 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
                 <th>Kód</th>
                 <th>Název</th>
                 <th>Sloupce ze zdroje</th>
+                {file && <th>Vazby</th>}
                 <th />
               </tr>
             </thead>
@@ -99,7 +153,7 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
               {imported.map((x, i) => {
                 const own = x.table.columns.filter((c) => c.origin !== 'standard');
                 return (
-                  <tr key={i} className={taken(x.table.code, i) ? 'orphan' : ''}>
+                  <tr key={i} className={x.taken ? 'orphan' : ''}>
                     <td>
                       <code>{x.table.code}</code>
                     </td>
@@ -108,8 +162,9 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
                       {own.length}: {own.slice(0, 6).map((c) => `${c.code} ${c.type}`).join(', ')}
                       {own.length > 6 ? '…' : ''}
                     </td>
+                    {file && <td className="small">{x.table.relations.map((r) => `${r.columns.map((c) => c.from).join(', ')} → ${r.to}`).join('; ')}</td>}
                     <td className="small">
-                      {taken(x.table.code, i) && <span className="warn-text">kód už existuje, přeskočí se</span>}
+                      {x.taken && <span className="warn-text">kód už existuje, přeskočí se</span>}
                       {x.unknownTypes.length > 0 && <span className="warn-text"> neznámé typy: {x.unknownTypes.join(', ')}</span>}
                     </td>
                   </tr>
@@ -118,6 +173,13 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
             </tbody>
           </table>
         </div>
+      )}
+      {notes.length > 0 && (
+        <ul className="warn-text small import-notes">
+          {notes.map((n, i) => (
+            <li key={i}>{n}</li>
+          ))}
+        </ul>
       )}
       <div className="row modal-actions">
         <button
@@ -130,6 +192,7 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
           }}
         >
           Vytvořit {usable.length} {usable.length === 1 ? 'tabulku' : usable.length < 5 && usable.length > 0 ? 'tabulky' : 'tabulek'}
+          {relationCount > 0 && ` a ${relationCount} ${relationCount === 1 ? 'vazbu' : relationCount < 5 ? 'vazby' : 'vazeb'}`}
         </button>
         <button onClick={onClose}>Zrušit</button>
         {isList && !name.trim() && imported.length > 0 && <span className="muted small">Doplňte název tabulky.</span>}

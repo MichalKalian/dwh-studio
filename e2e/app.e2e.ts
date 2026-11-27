@@ -1,5 +1,10 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Browser } from 'puppeteer-core';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { importTemplate } from '../src/core/workbook.ts';
+import { writeXlsx } from '../src/core/xlsx.ts';
 import { CHROME, exampleFiles, launch, openApp, sleep, type App } from './helpers.ts';
 
 /**
@@ -193,6 +198,23 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     await app.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await app.ctrl('z', true);
     expect((await app.texts('.topbar button')).some((t) => t.startsWith('Změny'))).toBe(true);
+  });
+
+  it('imports several tables with their relations from an Excel workbook', async () => {
+    await demo();
+    await app.click('Tabulky');
+    await app.click('Import…');
+    const file = join(mkdtempSync(join(tmpdir(), 'dwh-studio-')), 'zdroj.xlsx');
+    writeFileSync(file, writeXlsx(importTemplate()));
+    await (await app.page.$('.modal input[type=file]'))!.uploadFile(file);
+    await sleep(500);
+    expect((await app.texts('.import-file-name'))[0]).toBe('zdroj.xlsx: 2 tabulek, 1 vazeb');
+    expect(await app.texts('.modal .change-list tbody code')).toEqual(['STG_CUSTOMER', 'STG_ACCOUNT']);
+    expect(await app.texts('.modal .change-list tbody tr:nth-child(2) td:nth-child(4)')).toEqual(['CUSTOMER_ID → STG_CUSTOMER']);
+    await app.click('Vytvořit 2 tabulky a 1 vazbu');
+    expect(await app.texts('.table-item .code')).toEqual(expect.arrayContaining(['STG_CUSTOMER', 'STG_ACCOUNT']));
+    await app.openTable('STG_ACCOUNT');
+    expect((await app.texts('button')).filter((t) => t.startsWith('Vazby'))).toEqual(['Vazby (1)']);
   });
 
   it('offers to rewrite Source SQL after a rename, with a preview', async () => {

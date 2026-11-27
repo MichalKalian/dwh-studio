@@ -11,13 +11,21 @@ export interface ParsedColumn {
   type: string;
   nullable: boolean;
   pk: boolean;
+  /** Description in Czech (a description of unknown language is taken as Czech). */
   description?: string;
+  descriptionEn?: string;
+  /** English name of the column when the source gives one; otherwise it is made from `name`. */
+  title?: string;
 }
 
 export interface ParsedTable {
   /** Table name as written, without the schema. */
   name: string;
   columns: ParsedColumn[];
+  /** English name of the table when the source gives one; otherwise it is made from `name`. */
+  title?: string;
+  descriptionCz?: string;
+  descriptionEn?: string;
 }
 
 const unquote = (id: string) => id.trim().replace(/^["`[]|["`\]]$/g, '');
@@ -200,13 +208,17 @@ export interface ImportedTable {
   table: Table;
   /** Source types that were not recognized (kept as written, reported by the model checks). */
   unknownTypes: string[];
+  /** Upper-case source name of a column → code of the column in the table (for relations of the source). */
+  columnCodes: Map<string, string>;
 }
 
 /** Builds a table of the given type from parsed columns; standard columns of the type are added around them. */
 export function importTable(parsed: ParsedTable, options: ImportOptions, ctx: ModelContext): ImportedTable {
   const type = findTableType(ctx.standards, options.type);
-  const name = humanizeName(parsed.name) || parsed.name;
+  const name = parsed.title?.trim() || humanizeName(parsed.name) || parsed.name;
   let table = createTable(name, options.type, ctx, options.areas ?? []);
+  if (parsed.descriptionCz) table.descriptionCz = parsed.descriptionCz;
+  if (parsed.descriptionEn) table.descriptionEn = parsed.descriptionEn;
   if (options.keepCodes) {
     const code = parsed.name.toUpperCase().replace(/[^A-Z0-9_]/g, '_');
     const prefix = type?.codePrefix ?? '';
@@ -216,9 +228,11 @@ export function importTable(parsed: ParsedTable, options: ImportOptions, ctx: Mo
   const unknownTypes: string[] = [];
   const taken = new Set(table.columns.map((c) => c.code));
   const columns: Column[] = [];
+  const columnCodes = new Map<string, string>();
   for (const c of parsed.columns) {
-    const columnName = humanizeName(c.name) || c.name;
+    const columnName = c.title?.trim() || humanizeName(c.name) || c.name;
     const code = options.keepCodes ? c.name.toUpperCase().replace(/[^A-Z0-9_]/g, '_') : ctx.glossary.generate(columnName, ctx.naming).code;
+    if (!columnCodes.has(c.name.toUpperCase())) columnCodes.set(c.name.toUpperCase(), code);
     // A column the table type already provides (audit columns, the key) is not added twice.
     if (taken.has(code)) continue;
     taken.add(code);
@@ -232,10 +246,11 @@ export function importTable(parsed: ParsedTable, options: ImportOptions, ctx: Mo
       nullable: c.nullable,
       ...(c.pk ? { bk: true } : {}),
       origin: 'user',
+      ...(c.descriptionEn ? { descriptionEn: c.descriptionEn } : {}),
       ...(c.description ? { descriptionCz: c.description } : {}),
     });
   }
-  return { table: applyStandardColumns({ ...table, columns: [...table.columns, ...columns] }, ctx), unknownTypes: [...new Set(unknownTypes)] };
+  return { table: applyStandardColumns({ ...table, columns: [...table.columns, ...columns] }, ctx), unknownTypes: [...new Set(unknownTypes)], columnCodes };
 }
 
 /** Parses pasted text: CREATE TABLE statements, or a list of columns for a table called `fallbackName`. */

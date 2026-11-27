@@ -18,8 +18,8 @@ async function copyText(text: string): Promise<void> {
 }
 
 /** Offers a text as a file to download. */
-export function downloadFile(fileName: string, text: string, type = 'text/plain'): void {
-  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
+export function downloadFile(fileName: string, content: string | Uint8Array, type = 'text/plain'): void {
+  const url = URL.createObjectURL(new Blob([content as BlobPart], { type: typeof content === 'string' ? `${type};charset=utf-8` : type }));
   const a = document.createElement('a');
   a.href = url;
   a.download = fileName;

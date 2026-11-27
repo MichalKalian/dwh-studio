@@ -76,7 +76,7 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
         <button className={picked ? 'active-toggle' : ''} onClick={() => setPicked(picked ? undefined : new Set())} title="Vybrat více tabulek a upravit je najednou">
           Hromadně
         </button>
-        <button onClick={() => setImporting(true)} title="Vytvořit tabulky z CREATE TABLE nebo ze seznamu sloupců (např. z Excelu)">
+        <button onClick={() => setImporting(true)} title="Vytvořit tabulky ze sešitu Excelu (více tabulek i s vazbami), z CREATE TABLE nebo ze seznamu sloupců">
           Import…
         </button>
         <button className={creating ? 'primary active-toggle' : 'primary'} onClick={() => setCreating(!creating)}>

@@ -3,6 +3,13 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.31.0 – 2026-11-27
+
+- Import tabulek ze sešitu Excelu (.xlsx): v okně Import (záložka Tabulky) tlačítko „Načíst sešit .xlsx…“ načte více tabulek najednou včetně vazeb mezi nimi. Tlačítko „Stáhnout šablonu“ dá sešit s listy Tabulky, Sloupce a Vazby a malým příkladem.
+- Listy se poznají podle záhlaví (česky i anglicky), ne podle názvu: seznam sloupců (tabulka, sloupec, datový typ, PK, povinný, popisy), volitelně seznam tabulek (název, typ tabulky, oblast, popisy) a seznam vazeb (tabulka, sloupec, cílová tabulka, cílový sloupec, kardinalita, název). Funguje i sešit s jedním listem na tabulku a vazba zapsaná přímo u sloupce jako `TABULKA.SLOUPEC`.
+- Vazby se převedou na kódy vzniklých tabulek a sloupců (i když je generuje glosář) a mohou vést i na tabulky, které už v modelu jsou. Co se nepodařilo přiřadit, je před vytvořením vypsané pod náhledem.
+- Sešit se čte přímo v prohlížeči, nic se nikam neposílá a aplikace kvůli tomu nepřibírá žádnou knihovnu.
+
 ## 0.30.3 – 2026-11-27
 
 - Šířky i v ostatních mřížkách: v editoru typu tabulky (Standardy) mají název, kód a role šířku podle obsahu a mřížka se v úzkém okně posouvá do strany; glosář má pevné šířky pojmu, zkratky a domény a zbytek patří popisu.
