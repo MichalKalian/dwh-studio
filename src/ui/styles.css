@@ -1,26 +1,26 @@
 :root {
-  --bg: #f6f7f9;
+  --bg: #eceef0;
   --surface: #ffffff;
-  --border: #dde1e7;
-  --text: #1c2430;
-  --muted: #6b7482;
-  --accent: #2a528a;
-  --accent-soft: #e9eef5;
+  --border: #cfd4d9;
+  --text: #1a1f24;
+  --muted: #4f5963;
+  --accent: #17667a;
+  --accent-soft: #dcecf0;
   --warn: #b45309;
   --warn-soft: #fef3c7;
   --err: #b91c1c;
   --err-soft: #fee2e2;
   --info: #0e7490;
   --info-soft: #cffafe;
-  --accent-strong: #1f3f6d;
-  --accent-border: #c5d0e0;
-  --surface-2: #f9fafb;
-  --border-strong: #b7bec9;
-  --border-soft: #eef0f3;
-  --text-soft: #4b5563;
-  --chip: #eef0f3;
+  --accent-strong: #0f4a59;
+  --accent-border: #a9cbd3;
+  --surface-2: #f4f5f6;
+  --border-strong: #b9c0c7;
+  --border-soft: #e6e9ec;
+  --text-soft: #2f3840;
+  --chip: #e3e7ea;
   --locked: #fffbeb;
-  --canvas: #f8f9fb;
+  --canvas: #f1f3f4;
   --null: #b0b6c0;
   /* Diagram */
   --d-border: #c4cad3;
@@ -35,37 +35,45 @@
   --sql-number: #116644;
   --sql-comment: #8a6d3b;
   --sql-type: #0b6e99;
-  --sql-selection: #d7e4fb;
+  --sql-selection: #cfe6ec;
+  /* Top bar (dark in both themes) and the bands of groups in lists and grids */
+  --bar: #22282e;
+  --bar-text: #e6e9ec;
+  --bar-muted: #c9d0d6;
+  --bar-border: #4a535c;
+  --bar-button: #2c343b;
+  --group: #e3e7ea;
+  --on-accent: #ffffff;
   color-scheme: light;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text);
   background: var(--bg);
 }
 
 [data-theme='dark'] {
-  --bg: #0f141b;
-  --surface: #171d26;
-  --border: #2b3441;
-  --text: #dfe5ee;
-  --muted: #8d98a8;
-  --accent: #6ea0ff;
-  --accent-soft: #1c2c4a;
+  --bg: #12161a;
+  --surface: #1a2026;
+  --border: #2f3840;
+  --text: #dfe4e8;
+  --muted: #9aa5af;
+  --accent: #4fb3c9;
+  --accent-soft: #173840;
   --warn: #f0b354;
   --warn-soft: #3d2f12;
   --err: #ff8f8f;
   --err-soft: #46201f;
   --info: #5fd0e6;
   --info-soft: #123840;
-  --accent-strong: #8fb6ff;
-  --accent-border: #2c4370;
-  --surface-2: #1d2531;
-  --border-strong: #46536a;
-  --border-soft: #222a36;
-  --text-soft: #b3bdcb;
-  --chip: #263040;
+  --accent-strong: #7fcadb;
+  --accent-border: #2a5560;
+  --surface-2: #20272e;
+  --border-strong: #4a555f;
+  --border-soft: #252c33;
+  --text-soft: #b9c2ca;
+  --chip: #2a323a;
   --locked: #33290f;
-  --canvas: #11161d;
+  --canvas: #14181c;
   --null: #5f6b7c;
   --d-border: #3b4658;
   --d-muted: #8490a2;
@@ -78,7 +86,14 @@
   --sql-number: #8fd6a8;
   --sql-comment: #8d98a8;
   --sql-type: #7cc7f0;
-  --sql-selection: #2a4472;
+  --sql-selection: #1f4853;
+  --bar: #0c0f12;
+  --bar-text: #dfe4e8;
+  --bar-muted: #aab4bd;
+  --bar-border: #3a444d;
+  --bar-button: #1a2026;
+  --group: #252d35;
+  --on-accent: #0b1220;
   color-scheme: dark;
 }
 [data-theme='dark'] button.primary {
@@ -125,7 +140,7 @@ input,
 select,
 textarea {
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 3px;
   padding: 5px 8px;
   background: var(--surface);
   min-width: 0;
@@ -151,7 +166,7 @@ input.locked {
 button {
   border: 1px solid var(--border);
   background: var(--surface);
-  border-radius: 6px;
+  border-radius: 3px;
   padding: 5px 12px;
   cursor: pointer;
   white-space: nowrap;
@@ -219,7 +234,7 @@ button.link {
   display: inline-block;
   font-size: 11px;
   padding: 1px 6px;
-  border-radius: 10px;
+  border-radius: 3px;
   background: var(--chip);
   color: var(--muted);
   margin-left: 6px;
@@ -271,7 +286,7 @@ button.link {
   padding: 5px 9px;
   border: 0;
   background: none;
-  border-radius: 6px;
+  border-radius: 3px;
 }
 .tabs button.active {
   background: var(--accent-soft);
@@ -429,7 +444,7 @@ button.link {
   gap: 6px;
 }
 .chip {
-  border-radius: 14px;
+  border-radius: 3px;
   padding: 3px 10px;
   font-size: 12px;
 }
@@ -439,7 +454,7 @@ button.link {
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 3px;
   padding: 12px 14px;
   margin: 14px 0;
 }
@@ -452,7 +467,7 @@ table.grid {
   border-collapse: collapse;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 3px;
   overflow: hidden;
 }
 table.grid th {
@@ -517,7 +532,7 @@ td.actions button {
   background: var(--surface);
   border: 1px solid var(--border);
   border-top: 4px solid var(--muted);
-  border-radius: 8px;
+  border-radius: 3px;
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -543,7 +558,7 @@ td.actions button {
 .welcome .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 4px;
   padding: 32px;
   max-width: 560px;
   width: 100%;
@@ -570,7 +585,7 @@ p.warning {
   background: var(--warn-soft);
   color: var(--warn);
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: 3px;
 }
 .version {
   font-size: 11px;
@@ -620,7 +635,7 @@ p.warning {
 }
 .modal {
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: 4px;
   padding: 24px;
   max-width: 560px;
   width: 90%;
@@ -661,7 +676,7 @@ p.warning {
   bottom: 12px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 3px;
   padding: 8px 12px;
   font-size: 12px;
   display: flex;
@@ -686,7 +701,7 @@ p.warning {
 }
 .sql-editor {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   overflow: hidden;
 }
@@ -799,7 +814,7 @@ textarea.csv {
   padding: 10px 12px;
   background: var(--err-soft);
   color: var(--err);
-  border-radius: 8px;
+  border-radius: 3px;
   font-size: 12.5px;
   white-space: pre-wrap;
 }
@@ -807,7 +822,7 @@ textarea.csv {
   overflow: auto;
   max-height: 60vh;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 3px;
 }
 table.grid.result {
   border: 0;
@@ -872,7 +887,7 @@ table.checks td.check-count {
   gap: 8px;
 }
 .level-filter {
-  border-radius: 14px;
+  border-radius: 3px;
   opacity: 0.5;
 }
 .level-filter.on {
@@ -895,7 +910,7 @@ table.checks td.check-count {
 }
 .findings {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   margin: 12px 0 20px;
 }
@@ -1157,7 +1172,7 @@ button.mini {
 }
 .change {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 3px;
   margin: 6px 0;
   overflow: hidden;
 }
@@ -1230,7 +1245,7 @@ button.mini {
   gap: 10px;
   width: 100%;
   border: 0;
-  border-radius: 6px;
+  border-radius: 3px;
   text-align: left;
   padding: 6px 8px;
   background: none;
@@ -1316,7 +1331,7 @@ kbd {
   margin-bottom: 6px;
   border: 1px solid var(--accent-border);
   background: var(--accent-soft);
-  border-radius: 8px;
+  border-radius: 3px;
 }
 .bulk-bar input {
   width: 140px;
@@ -1474,7 +1489,7 @@ button.grow {
 .subtabs button {
   border: 0;
   background: none;
-  border-radius: 6px;
+  border-radius: 3px;
   padding: 4px 10px;
   color: var(--muted);
 }
@@ -1488,7 +1503,7 @@ button.grow {
   height: calc(100vh - 330px);
   min-height: 420px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 3px;
   background: #fff;
 }
 
@@ -1502,7 +1517,7 @@ button.grow {
 .sections button {
   border: 0;
   border-bottom: 2px solid transparent;
-  border-radius: 6px 6px 0 0;
+  border-radius: 0;
   background: none;
   padding: 6px 12px;
   color: var(--muted);
@@ -1576,11 +1591,11 @@ td.from-source select {
   margin-left: -1px;
 }
 .segmented button:first-child {
-  border-radius: 6px 0 0 6px;
+  border-radius: 3px 0 0 3px;
   margin-left: 0;
 }
 .segmented button:last-child {
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 3px 3px 0;
 }
 .segmented button.active {
   background: var(--accent-soft);
@@ -1672,7 +1687,7 @@ button.active-toggle {
 .props {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 3px;
   margin-bottom: 14px;
 }
 .props-toggle {
@@ -1830,7 +1845,7 @@ table.load-plan tr.stage-start td {
   height: 26px;
   padding: 2px 6px;
   font-size: 12px;
-  border-radius: 14px;
+  border-radius: 3px;
   color: var(--muted);
 }
 
@@ -1850,7 +1865,7 @@ table.load-plan tr.stage-start td {
   bottom: 12px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 3px;
   cursor: pointer;
   touch-action: none;
 }
@@ -1896,7 +1911,7 @@ button.primary.danger-fill {
   text-overflow: ellipsis;
   padding: 1px 7px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 3px;
   font-size: 12px;
   font-weight: 500;
   color: var(--muted);
@@ -1973,4 +1988,267 @@ button.primary.danger-fill {
 }
 .test-list .table-item .badge {
   margin-left: auto;
+}
+
+/* ------------------------------------------------------------------------------------------------
+   Look of the app (design "B": dense, a tool for daily work). Dark top bar, compact rows, square
+   corners, group bands in lists and grids. Colours come from the variables at the top of this file.
+   ------------------------------------------------------------------------------------------------ */
+h2 {
+  font-size: 16px;
+}
+h3 {
+  font-size: 13.5px;
+}
+input,
+select,
+textarea {
+  border-color: var(--border-strong);
+  padding: 4px 8px;
+}
+button {
+  padding: 4px 10px;
+}
+label.inline select,
+label.inline input,
+label.inline.check,
+.props-grid input,
+.props-grid select,
+.props-grid textarea {
+  font-size: 13px;
+}
+.props-grid input,
+.props-grid select {
+  height: 28px;
+}
+
+/* Top bar */
+.topbar {
+  gap: 4px 14px;
+  padding: 0 14px;
+  background: var(--bar);
+  border-bottom: 0;
+  color: var(--bar-text);
+  align-items: stretch;
+}
+.topbar > * {
+  align-self: center;
+}
+.topbar .brand {
+  color: var(--bar-text);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.topbar .model-name {
+  font-weight: 500;
+}
+.topbar .muted {
+  color: var(--bar-muted);
+}
+.topbar .branch {
+  border-color: var(--bar-border);
+  color: var(--bar-muted);
+}
+.topbar .tabs {
+  align-self: stretch;
+  gap: 0;
+}
+.topbar .tabs button {
+  min-height: 38px;
+  padding: 0 11px;
+  border-radius: 0;
+  color: var(--bar-muted);
+}
+.topbar .tabs button:hover:not(:disabled) {
+  background: var(--bar-button);
+  color: var(--bar-text);
+}
+.topbar .tabs button.active,
+.topbar .tabs button.active:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+.topbar button:not(.primary) {
+  border-color: var(--bar-border);
+  background: var(--bar-button);
+  color: var(--bar-text);
+}
+.topbar button:not(.primary):hover:not(:disabled) {
+  border-color: var(--bar-muted);
+  background: var(--bar-button);
+}
+.topbar .tabs button:not(.active) {
+  border: 0;
+  background: none;
+}
+.topbar .search-button,
+.topbar kbd {
+  color: var(--bar-muted);
+  border-color: var(--bar-border);
+}
+.topbar .issue-summary {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+
+/* Bar of the view */
+.view-bar {
+  padding: 5px 14px;
+}
+.view-bar:has(.subtabs) {
+  padding-top: 0;
+}
+.subtabs {
+  gap: 0;
+}
+.subtabs button {
+  padding: 8px 12px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.subtabs button.active {
+  background: none;
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.view-bar:has(.subtabs) .bar-slot:not(:empty) {
+  padding: 5px 0;
+}
+
+/* Lists on the left: layers as bands, compact rows, the selected row filled */
+.sidebar {
+  background: var(--surface-2);
+}
+.table-list {
+  padding: 0 0 12px;
+}
+.layer {
+  padding: 5px 12px;
+  background: var(--group);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-soft);
+  letter-spacing: 0.04em;
+}
+button.layer:hover:not(:disabled) {
+  background: var(--group);
+}
+.table-item {
+  padding: 3px 12px;
+}
+.table-item:hover:not(:disabled) {
+  background: var(--border-soft);
+}
+.table-item.active,
+.table-item.active:hover {
+  background: var(--accent);
+}
+.table-item.active .code,
+.table-item.active .name,
+.table-item.active .name-strong,
+.table-item.active .row-count,
+.table-item.active .has-data,
+.table-item.active .step-mark {
+  color: var(--on-accent);
+}
+
+/* Grids */
+table.grid th {
+  padding: 6px 10px;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom-color: var(--border);
+}
+table.grid td {
+  padding: 3px 10px;
+}
+table.grid.compact td {
+  padding: 3px 10px;
+}
+
+/* Content */
+.content {
+  padding: 14px 18px;
+}
+.page {
+  padding: 14px 18px;
+}
+.panel,
+.props {
+  border-radius: 3px;
+}
+.badge {
+  border-radius: 3px;
+}
+.sections {
+  margin: 12px 0 10px;
+}
+.sections button {
+  padding: 6px 12px;
+}
+.sections button.active {
+  color: var(--text);
+}
+.chip,
+.area-chip,
+.props-grid select.add-area {
+  border-radius: 3px;
+}
+
+/* Settings: a grid of properties (property, value, meaning) */
+table.property-grid th[scope='row'] {
+  width: 24%;
+  padding: 5px 12px;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+table.property-grid td {
+  padding: 5px 12px;
+}
+table.property-grid td.value {
+  width: 34%;
+}
+table.property-grid td.meaning {
+  color: var(--muted);
+}
+table.property-grid tr.group th {
+  padding: 6px 12px;
+  background: var(--group);
+  color: var(--text);
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+table.property-grid input:not([type='checkbox']),
+table.property-grid select,
+table.property-grid textarea {
+  width: 100%;
+}
+table.property-grid input.short {
+  width: 80px;
+}
+input.mono {
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+}
+table.property-grid td input.short {
+  width: 80px;
+}
+@media (max-width: 1700px) {
+  .topbar {
+    gap: 4px 10px;
+  }
+  .topbar .tabs button {
+    padding: 0 9px;
+  }
+}
+@media (max-width: 1560px) {
+  .topbar .brand {
+    display: none;
+  }
 }

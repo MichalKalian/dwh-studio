@@ -88,6 +88,11 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   boxům předávej jen stabilní props (žádné nové funkce ani pole při každém renderu), jinak se při posunu překreslí vše.
 - **Historie změn:** každá změna modelu jde přes `mutate` v `useModelStore.ts`, který ukládá předchozí stav pro
   Zpět/Znovu (rychle po sobě jdoucí změny slučuje do jednoho kroku) a sbírá přejmenování. Model neměň jinak.
+- **Vzhled (návrh „B · Hustý“, vybral Michal ze tří variant na plátně https://claude.ai/artifact/CU7oDcQa21XTtYjmbbyHzA):**
+  nástroj na každodenní práci, hustý a střízlivý. Tmavá horní lišta (`--bar*`), písmo 13 px, rohy 3 px, akcent `--accent`
+  (modrozelená), skupiny v seznamech a mřížkách jako pruhy (`--group`), vybraný řádek seznamu vyplněný akcentem.
+  Formuláře nastavení piš jako tabulku vlastností (`table.grid.property-grid`: vlastnost, hodnota, význam). Písmo je
+  systémové, žádné se nestahuje ani nepřibaluje. Pravidla vzhledu jsou v bloku „Look of the app“ na konci `styles.css`.
 - **Barvy jsou tlumené** (přání Michala: žádné syté „pastelky“, má to působit jako firemní nástroj). Paleta typů tabulek
   a oblastí je v `src/core/palette.ts` a `src/defaults/table-types.yaml`; `calmColor` při načtení modelu staršího než
   formát 10 vymění dřívější syté výchozí barvy. Barvu používej střídmě (značka, tenký okraj), ne jako výplň ploch.
@@ -237,6 +242,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.27 – oddálený diagram s kódy tabulek a přehledovou mapou, sbalitelné vrstvy v seznamech, výrazy následují přejmenované výstupy SQL
    ✅ 0.28 – větev gitu v horní liště, vlastní dialogy místo systémových
    ✅ 0.29 – Test v DuckDB jako seznam vlevo (průběh, konzole, tabulky se stavem) a detail vpravo (data, testovací data, očekávaný výsledek, kroky)
+   ✅ 0.30 – nový vzhled celé aplikace (návrh B: tmavá lišta, kompaktní řádky, tabulka vlastností v Nastavení)
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

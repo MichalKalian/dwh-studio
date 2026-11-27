@@ -3,6 +3,13 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.30.0 – 2026-11-27
+
+- Nový vzhled celé aplikace (návrh „B · Hustý“ vybraný ze tří variant): tmavá horní lišta se záložkami, kompaktnější řádky a písmo, ostré rohy, modrozelený akcent. Na obrazovku se vejde víc tabulek, sloupců a kroků.
+- Seznamy vlevo mají vrstvy jako pruhy a vybraná položka je vyplněná barvou, takže je na první pohled vidět, kde jste.
+- Nastavení modelu je tabulka vlastností ve skupinách (Model, SQL a vrstvy, Pojmenování, Ukládání): vlastnost, hodnota a vysvětlení vedle sebe. Nově ukazuje i schémata zvoleného členění vrstev.
+- Tmavý režim má stejný vzhled v tmavých barvách.
+
 ## 0.29.0 – 2026-11-27
 
 - Přehlednější Test v DuckDB: záložka má stejné rozvržení jako Tabulky. Vlevo je seznam (Průběh testu, SQL konzole a tabulky po vrstvách), vpravo hned nahoře obsah vybrané položky. Data tabulky už nejsou až na konci stránky a není potřeba se vracet do seznamu kroků.
