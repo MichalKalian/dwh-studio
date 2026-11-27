@@ -46,6 +46,9 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   (`columnLimit`, `splitColumns`) a související tabulky drží u sebe (`relatedOrder`); `layoutByRelations` skládá bloky podle vazeb
   bez ohledu na vrstvy. Uložené pozice (`diagrams/<id>.yaml`) mají vždy přednost, rozložení se týká jen tabulek bez pozice nebo
   výslovného „Rozložit“. Michal nechce jeden dlouhý sloupec tabulek stejného typu.
+- **Zvýraznění v diagramu:** po výběru tabulky zůstává výrazné jen to, co s ní souvisí (`relatedTables` v `diagram.ts`, předvolba
+  `diagramHighlight`: `direct` / `all` / `off`); ostatní boxy mají `dim`, vazby třídu `d-rel dim`. Nepřímé vazby jdou zvlášť nahoru
+  (na co tabulka odkazuje) a zvlášť dolů (co odkazuje na ni), směry se nemíchají.
 - **Výřez diagramu** (`focus` v `DiagramView.tsx`): uživatel zobrazí jen vybrané tabulky, jejich tok dat nebo sousedy. Výřez má
   vlastní dočasné rozmístění (`focus.nodes`), do `model.diagrams` se z něj nic neukládá.
 - **Vrstvy = schémata v databázi (fyzický model), oblasti = jen logické celky** (upřesnění od Michala).
@@ -291,6 +294,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.38 – užití sloupců napříč modelem a sjednocení jejich popisů (pohled Sloupce)
    ✅ 0.39 – rozložení diagramu do více sloupců na vrstvu a rozložení podle vazeb
    ✅ 0.40 – odkaz na založení pull requestu z aktuální větve (GitHub, Azure DevOps), zapíná se v Nastavení
+   ✅ 0.41 – zvýraznění tabulek a vazeb souvisejících s vybranou tabulkou, výřez na vše propojené
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { columnUsage, unifyDescriptions, usageCounts } from './columnusage.ts';
 import { deriveTable, suggestedNextType } from './derive.ts';
-import { boxHeight, layoutByRelations, layoutDiagram } from './diagram.ts';
+import { boxHeight, layoutByRelations, layoutDiagram, relatedTables } from './diagram.ts';
 import { createLargeExample, createCoreExample as createExampleModel } from './example.ts';
 import { humanizeName, importTable, logicalType, parseColumnList, parseDdl, parseImport } from './importer.ts';
 import { LINEAGE_DIAGRAM, dataFlow, layoutLineage, lineageChain, lineageEdges, lineageLevels, lineageTables } from './lineage.ts';
@@ -369,5 +369,22 @@ describe('automatic layout of a diagram', () => {
     const boxes = model.tables.map((t) => ({ ...at(t.code), h: boxHeight(t, 'all') }));
     for (const a of boxes) for (const b of boxes) if (a !== b && a.x === b.x) expect(a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
     expect(layoutByRelations([], 'all').size).toBe(0);
+  });
+});
+
+describe('tables tied to a selected one', () => {
+  it('finds the direct ties, and the indirect ones without mixing the directions', () => {
+    const model = exampleModel();
+    const direct = relatedTables(model.tables, ['CUST'], false);
+    // What CUST refers to, what refers to it, and its history.
+    expect([...direct].sort()).toEqual(['ACC', 'CUST', 'CUST_H', 'REF_CNTRY', 'REF_CUST_SGMT']);
+    const all = relatedTables(model.tables, ['CUST'], true);
+    for (const code of direct) expect(all.has(code)).toBe(true);
+    // Through ACC: its history and whatever refers to accounts. Not the other tables that merely share a reference table.
+    expect(all.has('ACC_H')).toBe(true);
+    expect(all.has('REF_ACC_TP')).toBe(false);
+    expect(all.size).toBeGreaterThan(direct.size);
+    expect([...relatedTables(model.tables, ['NOWHERE'], true)]).toEqual(['NOWHERE']);
+    expect(relatedTables(model.tables, [], true).size).toBe(0);
   });
 });

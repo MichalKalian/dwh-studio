@@ -3,6 +3,12 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.41.0 – 2026-11-27
+
+- Diagram po výběru tabulky zvýrazní, s čím souvisí: vybraná tabulka, tabulky s ní svázané a vazby mezi nimi zůstanou výrazné (vazby v barvě akcentu), ostatní tabulky a vazby zesvětlají. V liště se volí „Zvýraznit: přímé vazby“ (výchozí), „i nepřímé vazby“ nebo „nic“.
+- Nepřímé vazby znamenají vše, na co tabulka odkazuje, a vše, co odkazuje na ni, přes libovolný počet kroků.
+- Výřez „Zobrazit jen…“ má novou volbu „vybrané a vše propojené (přímé i nepřímé vazby)“: na plátně zůstanou jen tabulky spojené s vybranou, rozložené znovu.
+
 ## 0.40.0 – 2026-11-27
 
 - Pull request z aplikace: po zapnutí v Nastavení (skupina Git) je v horní liště vedle větve odkaz „Pull request ↗“, který otevře stránku pro založení pull requestu z aktuální větve. Funguje pro repozitáře na GitHubu a v Azure DevOps (adresy https i ssh), adresu si aplikace přečte z `.git/config`. Aplikace sama nic neodesílá; commit a push se dál dělají v gitu.

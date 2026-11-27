@@ -1065,6 +1065,9 @@ button.mini {
 .d-rel.active {
   stroke: var(--accent);
 }
+.d-rel.dim {
+  opacity: 0.12;
+}
 .d-dot {
   fill: var(--d-dot);
 }
@@ -1626,6 +1629,9 @@ table.grid tr.finding-warning > td {
 }
 .field-finding.warning {
   color: var(--warn);
+}
+.diagram-toolbar .highlight-select {
+  width: 200px;
 }
 .diagram-toolbar .layout-select {
   width: 110px;

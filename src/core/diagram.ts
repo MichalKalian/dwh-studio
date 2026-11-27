@@ -559,3 +559,30 @@ export function layoutGrid(tables: Table[], display: ColumnDisplay | BoxDisplay)
   }
   return result;
 }
+
+/**
+ * Tables tied to the given ones by relations and historization. Directly: the tables they refer to
+ * and the tables that refer to them. Indirectly as well (`indirect`): everything they refer to
+ * through any number of steps, and everything that refers to them through any number of steps
+ * (the two directions are not mixed, otherwise a shared reference table would pull in the whole model).
+ */
+export function relatedTables(tables: Table[], codes: Iterable<string>, indirect: boolean): Set<string> {
+  const parents = new Map<string, string[]>(tables.map((t) => [t.code, tiesOfParents(t).filter((c) => c !== t.code)]));
+  const children = new Map<string, string[]>();
+  for (const [code, list] of parents) for (const p of list) children.set(p, [...(children.get(p) ?? []), code]);
+  const start = [...codes];
+  const result = new Set(start);
+  for (const next of [parents, children]) {
+    const seen = new Set(start);
+    let front = start;
+    while (front.length) {
+      const reached = front.flatMap((c) => next.get(c) ?? []).filter((c) => !seen.has(c));
+      for (const c of reached) {
+        seen.add(c);
+        result.add(c);
+      }
+      front = indirect ? [...new Set(reached)] : [];
+    }
+  }
+  return result;
+}

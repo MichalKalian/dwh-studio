@@ -18,6 +18,7 @@ import {
   keyIn,
   layoutByAreas,
   layoutByRelations,
+  relatedTables,
   layoutDiagram,
   mainArea,
   nodeKey,
@@ -33,7 +34,7 @@ import { HISTORY_COLOR } from '../core/palette.ts';
 import { findTableType } from '../core/tables.ts';
 import type { Area, DiagramNode, Model, Table } from '../core/types.ts';
 import { columnFindings, type Finding, type Issue } from '../core/validate.ts';
-import { useFlag, withLightTheme } from './prefs.ts';
+import { useFlag, usePref, withLightTheme } from './prefs.ts';
 import { isTyping, useKeys } from './shortcuts.tsx';
 import type { ModelStore } from './useModelStore.ts';
 import { ViewBar } from './ViewBar.tsx';
@@ -97,6 +98,8 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
   const [everyArea, setEveryArea] = useFlag('diagramEveryArea');
   /** The legend can be folded away; it covers a good part of a small window. */
   const [legendOpen, setLegendOpen] = useFlag('diagramLegend', true);
+  /** What stays in full colour around a selected table: nothing special (off), its direct ties, or the indirect ones as well. */
+  const [highlight, setHighlight] = usePref('diagramHighlight', 'direct');
   /** In the diagram by areas: draw a table in each of its areas (as a shortcut outside its main one). */
   const shortcuts = byAreas && everyArea;
   const drag = useRef<Drag>(undefined);
@@ -137,6 +140,13 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
     for (const i of issues) if (i.table && i.columns?.length && i.level !== 'info') byTable.set(i.table, [...(byTable.get(i.table) ?? []), i]);
     return new Map([...byTable].map(([code, list]) => [code, columnFindings(list)]));
   }, [issues]);
+  /** With a table selected: the tables tied to the selection; everything else is dimmed. */
+  const related = useMemo(() => {
+    if (lineage || highlight === 'off') return undefined;
+    const keys = multi.size ? [...multi] : selected ? [selected] : [];
+    const codes = [...new Set(keys.map((k) => boxes.find((b) => b.key === k)?.table.code).filter((c): c is string => !!c))];
+    return codes.length ? relatedTables(model.tables, codes, highlight === 'all') : undefined;
+  }, [lineage, highlight, multi, selected, boxes, model.tables]);
   /** Lineage edges between the shown tables, and the tables on the flow through the selected one. */
   const flow = useMemo(() => {
     if (!lineage) return { edges: [], focus: undefined };
@@ -313,7 +323,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
   };
 
   /** Narrows the diagram to the selected tables, their data flow (through mappings) or their neighbours (relations, historization). */
-  const focusSelection = (kind: 'selection' | 'flow' | 'neighbours') => {
+  const focusSelection = (kind: 'selection' | 'flow' | 'neighbours' | 'connected') => {
     const keys = multi.size ? [...multi] : selected ? [selected] : [];
     const picked = [...new Set(keys.map((k) => boxes.find((b) => b.key === k)?.table.code).filter((c): c is string => !!c))];
     if (picked.length === 0) return;
@@ -324,15 +334,15 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
         const chain = lineageChain(code, edges);
         for (const c of [...chain.upstream, ...chain.downstream]) codes.add(c);
       }
-    } else if (kind === 'neighbours') {
-      for (const t of model.tables) {
-        const linked = [...t.relations.map((r) => r.to), t.historizes, t.historizedTable].filter((c): c is string => !!c);
-        if (codes.has(t.code) && picked.includes(t.code)) for (const c of linked) codes.add(c);
-        if (linked.some((c) => picked.includes(c))) codes.add(t.code);
-      }
+    } else if (kind === 'neighbours' || kind === 'connected') {
+      for (const c of relatedTables(model.tables, picked, kind === 'connected')) codes.add(c);
     }
     const what = picked.length === 1 ? picked[0] : `${picked.length} ${tp(picked.length, 'tabulka', 'tabulky', 'tabulek')}`;
-    setFocus({ codes, nodes: [], label: kind === 'flow' ? t('tok dat {what}', { what }) : kind === 'neighbours' ? t('{what} a sousedé', { what }) : t('výběr {what}', { what }) });
+    setFocus({
+      codes,
+      nodes: [],
+      label: kind === 'flow' ? t('tok dat {what}', { what }) : kind === 'neighbours' ? t('{what} a sousedé', { what }) : kind === 'connected' ? t('{what} a vše propojené', { what }) : t('výběr {what}', { what }),
+    });
     setMulti(new Set());
   };
 
@@ -440,7 +450,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
           if (!source) return null;
           const p = connector(positions.get(source.key)!, source.table, HEADER_HEIGHT / 2, positions.get(box.key)!, it, HEADER_HEIGHT / 2);
           return (
-            <g key={`h-${box.key}`}>
+            <g key={`h-${box.key}`} opacity={related && !(related.has(it.code) && related.has(source.table.code)) ? 0.12 : 1}>
               <path d={p.d} fill="none" stroke={HISTORY_COLOR} strokeWidth={1.5} strokeDasharray="6 4" />
               <text x={p.mx} y={p.my - 6} fontSize={11} fill={HISTORY_COLOR} textAnchor="middle">
                 {t('historie')}
@@ -458,8 +468,10 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
             const fromCol = r.columns[0]?.from;
             const toCol = r.columns[0]?.to;
             const p = connector(positions.get(box.key)!, child, rowY(child, fromCol, display), positions.get(target.key)!, parent, rowY(parent, toCol, display));
-            const active = selected === box.key || selected === target.key;
-            const cls = active ? 'd-rel active' : 'd-rel';
+            // Lines between the tables tied to the selection stand out, the others step back.
+            const tied = !!related && related.has(child.code) && related.has(parent.code);
+            const active = tied || selected === box.key || selected === target.key;
+            const cls = active ? 'd-rel active' : related ? 'd-rel dim' : 'd-rel';
             return (
               <g key={`r-${box.key}-${i}`}>
                 <title>{`${r.name ?? ''} ${child.code} → ${parent.code} (${r.cardinality})\n${r.columns.map((c) => `${c.from} → ${c.to}`).join('\n')}`}</title>
@@ -472,7 +484,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
         })}
       </>
     );
-  }, [lineage, boxes, positions, parentBox, display, selected]);
+  }, [lineage, boxes, positions, parentBox, display, selected, related]);
 
   const colorOf = (t: Table) => findTableType(model.standards, t.type)?.color ?? FALLBACK_COLOR;
   const usedTypes = model.standards.tableTypes.filter((tt) => tables.some((t) => t.type === tt.id));
@@ -547,17 +559,30 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
           </datalist>
         </form>
         {multi.size > 1 && <span className="small muted">{t('vybráno')} {multi.size}</span>}
+        {!lineage && (
+          <select
+            className="highlight-select"
+            value={highlight}
+            onChange={(e) => setHighlight(e.target.value)}
+            title={t('Po výběru tabulky zůstanou výrazné jen tabulky a vazby, které s ní souvisejí; ostatní zesvětlají. Nepřímé vazby = vše, na co tabulka odkazuje, a vše, co odkazuje na ni, přes libovolný počet kroků.')}
+          >
+            <option value="direct">{t('Zvýraznit: přímé vazby')}</option>
+            <option value="all">{t('Zvýraznit: i nepřímé vazby')}</option>
+            <option value="off">{t('Zvýraznit: nic')}</option>
+          </select>
+        )}
         <select
           className="focus-select"
           value=""
           disabled={!selected && multi.size === 0}
-          onChange={(e) => focusSelection(e.target.value as 'selection' | 'flow' | 'neighbours')}
+          onChange={(e) => focusSelection(e.target.value as 'selection' | 'flow' | 'neighbours' | 'connected')}
           title={t('Zobrazí jen část diagramu podle vybraných tabulek (klik, Shift+klik nebo Shift+tažení). Uložené rozmístění diagramu se tím nemění.')}
         >
           <option value="">{t('Zobrazit jen…')}</option>
           <option value="selection">{t('vybrané tabulky')}</option>
           <option value="flow">{t('tok dat vybraných (mappingy)')}</option>
           <option value="neighbours">{t('vybrané a jejich sousedy (vazby)')}</option>
+          <option value="connected">{t('vybrané a vše propojené (přímé i nepřímé vazby)')}</option>
         </select>
         {focus && (
           <span className="focus-chip" title={t('Diagram ukazuje jen část modelu')}>
@@ -696,7 +721,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
                   display={display}
                   compact={compact}
                   external={external.has(it.code) || !!box.area}
-                  dim={!!flow.focus && !flow.focus.has(it.code)}
+                  dim={(!!flow.focus && !flow.focus.has(it.code)) || (!!related && !related.has(it.code))}
                   note={box.area ? t('Zástupce; hlavní oblast: {p0}', { p0: mainArea(it, model)?.name ?? '' }) : !external.has(it.code) ? undefined : lineage ? 'Zdroj mimo model' : t('Tabulka z jiné oblasti')}
                   otherAreas={others?.get(it.code)}
                   selected={selected === box.key || multi.has(box.key)}

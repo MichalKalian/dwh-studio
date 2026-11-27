@@ -395,6 +395,31 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(folded).toBeLessThan(14);
   });
 
+  it('makes the tables tied to the selected one stand out, and shows only the connected ones', async () => {
+    await demo();
+    const dimmed = () => app.page.$$eval('.diagram svg g[opacity="0.25"]', (g) => g.length);
+    const full = async () => 26 - (await dimmed());
+    expect(await dimmed()).toBe(0);
+    // CUST is selected: itself, what it refers to, what refers to it and its history stay; the rest fades.
+    await app.setValue('.find-table', 'CUST');
+    expect(await full()).toBe(5);
+    expect(await app.page.$$eval('.diagram svg path.d-rel.active', (p) => p.length)).toBeGreaterThan(2);
+    expect(await app.page.$$eval('.diagram svg path.d-rel.dim', (p) => p.length)).toBeGreaterThan(5);
+    if (process.env.SHOTS) await app.page.screenshot({ path: join(process.env.SHOTS, 'highlight.png') });
+    await app.select('.highlight-select', 'all');
+    const indirect = await full();
+    expect(indirect).toBeGreaterThan(5);
+    expect(indirect).toBeLessThan(26);
+    await app.select('.highlight-select', 'off');
+    expect(await dimmed()).toBe(0);
+    // The same set alone on the canvas.
+    await app.select('.focus-select', 'connected');
+    await sleep(300);
+    expect(await app.page.$$eval('.d-box', (b) => b.length)).toBe(indirect);
+    expect((await app.texts('.focus-chip'))[0]).toMatch(/^Jen CUST a vše propojené/);
+    if (process.env.SHOTS) await app.page.screenshot({ path: join(process.env.SHOTS, 'focus-connected.png') });
+  });
+
   it('narrows the diagram to a chosen part and marks the properties of a table', async () => {
     await demo();
     const shot = async (name: string) => process.env.SHOTS && (await app.page.screenshot({ path: join(process.env.SHOTS, `${name}.png`) }));

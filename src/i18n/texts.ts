@@ -2141,4 +2141,18 @@ export const TEXTS: Record<string, Row> = {
     'En la barra superior, junto a la rama, habrá un enlace que abre la página para crear un pull request desde la rama actual (GitHub, Azure DevOps). La aplicación no envía nada por sí misma; el commit y el push se hacen en git. La opción vale para este navegador.',
     'La barre supérieure affiche, à côté de la branche, un lien qui ouvre la page de création d’une pull request à partir de la branche courante (GitHub, Azure DevOps). L’application n’envoie rien elle-même ; le commit et le push se font dans git. Le choix vaut pour ce navigateur.',
   ],
+  '{what} a vše propojené': ['{what} and everything connected', '{what} y todo lo conectado', '{what} et tout ce qui y est relié'],
+  'Po výběru tabulky zůstanou výrazné jen tabulky a vazby, které s ní souvisejí; ostatní zesvětlají. Nepřímé vazby = vše, na co tabulka odkazuje, a vše, co odkazuje na ni, přes libovolný počet kroků.': [
+    'After a table is selected, only the tables and relations tied to it stay in full colour; the others fade. Indirect relations = everything the table refers to and everything that refers to it, through any number of steps.',
+    'Al seleccionar una tabla solo quedan resaltadas las tablas y relaciones vinculadas a ella; las demás se atenúan. Relaciones indirectas = todo aquello a lo que la tabla hace referencia y todo lo que hace referencia a ella, a través de cualquier número de pasos.',
+    'Après la sélection d’une table, seules les tables et relations qui lui sont liées restent en pleine couleur ; les autres s’estompent. Relations indirectes = tout ce à quoi la table renvoie et tout ce qui renvoie à elle, à travers un nombre quelconque d’étapes.',
+  ],
+  'Zvýraznit: přímé vazby': ['Highlight: direct relations', 'Resaltar: relaciones directas', 'Surligner : relations directes'],
+  'Zvýraznit: i nepřímé vazby': ['Highlight: indirect relations too', 'Resaltar: también indirectas', 'Surligner : indirectes aussi'],
+  'Zvýraznit: nic': ['Highlight: nothing', 'Resaltar: nada', 'Surligner : rien'],
+  'vybrané a vše propojené (přímé i nepřímé vazby)': [
+    'the selected and everything connected (direct and indirect relations)',
+    'las seleccionadas y todo lo conectado (relaciones directas e indirectas)',
+    'la sélection et tout ce qui y est relié (relations directes et indirectes)',
+  ],
 };
