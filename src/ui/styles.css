@@ -857,7 +857,18 @@ table.grid.result td.null {
 .theme-toggle {
   padding: 5px 9px;
 }
+.language-select {
+  width: auto;
+  padding: 4px 4px;
+}
+.topbar .language-select {
+  background: var(--bar-button);
+  color: var(--bar-text);
+  border-color: var(--bar-border);
+}
 .welcome-tools {
+  display: flex;
+  gap: 6px;
   position: absolute;
   top: 12px;
   right: 16px;

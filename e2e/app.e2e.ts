@@ -256,6 +256,24 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(await labels('.flow-node.start')).toEqual(['CUST_H.EMAIL']);
   });
 
+  it('switches the language of the application and remembers it', async () => {
+    app = await openApp(browser);
+    expect(await app.page.$eval('.language-select', (s) => (s as HTMLSelectElement).value)).toBe('cs');
+    await app.select('.language-select', 'en');
+    expect(await app.page.$eval('html', (h) => h.lang)).toBe('en');
+    await app.click('Try the demo model');
+    expect(await app.texts('.tabs button')).toEqual(['Diagram', 'Tables', 'Mappings', 'Outputs', 'Checks', 'Areas', 'Settings']);
+    expect((await app.texts('.topbar .muted.small')).at(-1)).toBe('Demo – changes are not saved');
+    if (process.env.SHOTS) await app.page.screenshot({ path: join(process.env.SHOTS, 'language-en.png') });
+    await app.select('.language-select', 'de');
+    expect(await app.texts('.tabs button')).toEqual(['Diagramm', 'Tabellen', 'Mappings', 'Ausgaben', 'Prüfung', 'Bereiche', 'Einstellungen']);
+    // The choice is a preference of the browser: it survives a reload.
+    await app.page.reload();
+    await sleep(500);
+    expect(await app.page.$eval('.language-select', (s) => (s as HTMLSelectElement).value)).toBe('de');
+    expect((await app.texts('.welcome button')).some((b) => b.startsWith('Demo-Modell ausprobieren'))).toBe(true);
+  });
+
   it('narrows the diagram to a chosen part and marks the properties of a table', async () => {
     await demo();
     const shot = async (name: string) => process.env.SHOTS && (await app.page.screenshot({ path: join(process.env.SHOTS, `${name}.png`) }));

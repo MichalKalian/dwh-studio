@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import { isLanguage, setLanguage, type Language } from '../core/i18n.ts';
 
 /**
  * Preferences of this browser (not of the model): colour theme, hidden standard columns…
@@ -80,4 +81,27 @@ export function withLightTheme<T>(fn: () => T): T {
   } finally {
     root.dataset.theme = before;
   }
+}
+
+function currentLanguage(): Language {
+  const stored = read('language');
+  return isLanguage(stored) ? stored : 'cs';
+}
+
+/** Applies the stored language (Czech by default) to the texts and the page; call once at startup. */
+export function applyLanguage(): void {
+  setLanguage(currentLanguage());
+  document.documentElement.lang = currentLanguage();
+}
+
+/** Language of the application; the component that reads it re-renders (and with it everything under it) when it changes. */
+export function useLanguage(): [Language, (language: Language) => void] {
+  const value = useSyncExternalStore(subscribe, currentLanguage);
+  const set = useCallback((next: Language) => {
+    // The texts must already be in the new language when the listeners re-render.
+    setLanguage(next);
+    document.documentElement.lang = next;
+    write('language', next);
+  }, []);
+  return [value, set];
 }

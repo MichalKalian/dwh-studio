@@ -3,6 +3,11 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.34.0 – 2026-11-27
+
+- Jazyk aplikace: v horní liště a na úvodní obrazovce je přepínač CZ / SK / EN / DE / FR / ES / IT. Volba se pamatuje v prohlížeči, výchozí je čeština.
+- První přeložená část je horní lišta se záložkami, hlášky o změnách na disku, obnově práce a přejmenování a úvodní obrazovka. Ostatní pohledy zatím zůstávají česky a budou následovat; text bez překladu se vždy zobrazí česky.
+
 ## 0.33.0 – 2026-11-27
 
 - Výřez diagramu: vyberte jednu nebo více tabulek a v liště zvolte „Zobrazit jen…“ – vybrané tabulky, jejich tok dat (vše, z čeho se přes mappingy plní a co se z nich plní dál), nebo vybrané a jejich sousedy podle vazeb. Výřez se rozloží sám, jde v něm posouvat tabulky i exportovat SVG a uložené rozmístění diagramu se nemění. Křížek ve štítku výřezu vrátí celý diagram.

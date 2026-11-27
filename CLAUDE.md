@@ -103,6 +103,14 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
 - **Barvy jsou tlumené** (přání Michala: žádné syté „pastelky“, má to působit jako firemní nástroj). Paleta typů tabulek
   a oblastí je v `src/core/palette.ts` a `src/defaults/table-types.yaml`; `calmColor` při načtení modelu staršího než
   formát 10 vymění dřívější syté výchozí barvy. Barvu používej střídmě (značka, tenký okraj), ne jako výplň ploch.
+- **Jazyk aplikace (CZ/SK/EN/DE/FR/ES/IT):** texty v kódu se píšou česky a obalují se `t('Český text', { param })` z
+  `src/core/i18n.ts`; český text je klíč do tabulky `src/i18n/texts.ts` (řádek = překlady v pořadí SK, EN, DE, FR, ES, IT).
+  Konstanty mimo render značí `tx('…')` a přeloží se až při zobrazení (`t(x.label)`), tvary podle počtu dává
+  `tp(n, 'tabulka', 'tabulky', 'tabulek')`. Větu neskládej z kousků, dej ji celou s `{parametry}`. `i18n.test.ts` hlídá,
+  že každý použitý text má všech šest překladů, že tabulka nemá nepoužité řádky a že sedí `{parametry}`. Jazyk je
+  předvolba prohlížeče (`useLanguage` v `prefs.ts`, čte ji `App.tsx`, takže se po změně překreslí vše), výchozí čeština.
+  **Převedeno je zatím jen `App.tsx` a `Welcome.tsx`**; při úpravě jiného pohledu jeho texty převeď také. Obsah modelu
+  (názvy, popisy EN/CZ), generované SQL, dokumentace a `CHANGELOG.md` se nepřekládají.
 - **Předvolby prohlížeče** (tmavý režim, skrytí standardních sloupců, sbalená karta vlastností tabulky) jsou v localStorage (`src/ui/prefs.ts`),
   ne v modelu. Barvy piš jen přes CSS proměnné ve `styles.css`, jinak se rozbije tmavý režim; diagram je
   barví třídami `d-*` a export do SVG je převádí na atributy.
@@ -255,6 +263,8 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.31 – import více tabulek včetně vazeb ze sešitu Excelu (.xlsx), šablona sešitu ke stažení
    ✅ 0.32 – zvýraznění nálezů kontrol v mřížkách a diagramu, graf toku dat tabulkou a sloupcem (záložka Tok dat)
    ✅ 0.33 – výřez diagramu (výběr, tok dat, sousedé), zvýraznění polí v kartě vlastností, popisy bez tečky na konci
+   ✅ 0.34 – základ vícejazyčnosti (CZ/SK/EN/DE/FR/ES/IT): přepínač jazyka, přeložená horní lišta a úvodní obrazovka
+   ⏳ překlad zbylých pohledů (asi 1 300 textů ve 30 souborech UI a v hláškách jádra)
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

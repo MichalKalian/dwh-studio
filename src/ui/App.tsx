@@ -5,6 +5,7 @@ import type { SearchHit } from '../core/search.ts';
 import { pendingSqlChanges, renameLabel } from '../core/sqlrewrite.ts';
 import { MemoryStorage } from '../storage/memoryStorage.ts';
 import { countIssues } from '../core/validate.ts';
+import { LANGUAGES, locale, t, tp, tx, type Language } from '../core/i18n.ts';
 import { AreasView } from './AreasView.tsx';
 import { ChecksView } from './ChecksView.tsx';
 import { ChangesDialog, RenamesDialog, ReplaceDialog, SearchPalette } from './Dialogs.tsx';
@@ -14,7 +15,7 @@ import { MigrationView } from './MigrationView.tsx';
 import { GlossaryView } from './GlossaryView.tsx';
 import { MappingsView } from './MappingsView.tsx';
 import { SettingsView, StandardsView } from './StandardsView.tsx';
-import { useTheme } from './prefs.ts';
+import { useLanguage, useTheme } from './prefs.ts';
 import { SqlView } from './SqlView.tsx';
 import { EMPTY_TEST_SESSION, TestView } from './TestView.tsx';
 import { TablesView } from './TablesView.tsx';
@@ -27,29 +28,29 @@ type View = 'diagram' | 'tables' | 'mappings' | 'sql' | 'migration' | 'test' | '
 
 /** Every view with its full name (search, sub-tabs). */
 const VIEWS: { id: View; label: string }[] = [
-  { id: 'diagram', label: 'Diagram' },
-  { id: 'tables', label: 'Tabulky' },
-  { id: 'mappings', label: 'Mappingy' },
-  { id: 'sql', label: 'Generované SQL' },
-  { id: 'migration', label: 'Porovnání verzí' },
-  { id: 'test', label: 'Test v DuckDB' },
-  { id: 'docs', label: 'Dokumentace' },
-  { id: 'checks', label: 'Kontrola' },
-  { id: 'areas', label: 'Oblasti' },
-  { id: 'settings', label: 'Nastavení modelu' },
-  { id: 'glossary', label: 'Glosář' },
-  { id: 'standards', label: 'Standardy' },
+  { id: 'diagram', label: tx('Diagram') },
+  { id: 'tables', label: tx('Tabulky') },
+  { id: 'mappings', label: tx('Mappingy') },
+  { id: 'sql', label: tx('Generované SQL') },
+  { id: 'migration', label: tx('Porovnání verzí') },
+  { id: 'test', label: tx('Test v DuckDB') },
+  { id: 'docs', label: tx('Dokumentace') },
+  { id: 'checks', label: tx('Kontrola') },
+  { id: 'areas', label: tx('Oblasti') },
+  { id: 'settings', label: tx('Nastavení modelu') },
+  { id: 'glossary', label: tx('Glosář') },
+  { id: 'standards', label: tx('Standardy') },
 ];
 
 /** Top-level tabs; a tab with several views shows them as sub-tabs. */
 const TABS: { label: string; views: View[] }[] = [
-  { label: 'Diagram', views: ['diagram'] },
-  { label: 'Tabulky', views: ['tables'] },
-  { label: 'Mappingy', views: ['mappings'] },
-  { label: 'Výstupy', views: ['sql', 'migration', 'test', 'docs'] },
-  { label: 'Kontrola', views: ['checks'] },
-  { label: 'Oblasti', views: ['areas'] },
-  { label: 'Nastavení', views: ['settings', 'glossary', 'standards'] },
+  { label: tx('Diagram'), views: ['diagram'] },
+  { label: tx('Tabulky'), views: ['tables'] },
+  { label: tx('Mappingy'), views: ['mappings'] },
+  { label: tx('Výstupy'), views: ['sql', 'migration', 'test', 'docs'] },
+  { label: tx('Kontrola'), views: ['checks'] },
+  { label: tx('Oblasti'), views: ['areas'] },
+  { label: tx('Nastavení'), views: ['settings', 'glossary', 'standards'] },
 ];
 
 /** Where the user is: the view and what is selected in the two list views. */
@@ -62,7 +63,7 @@ interface Location {
 /** Two locations that look the same on screen are one step of the navigation history. */
 const sameScreen = (a: Location, b: Location) => a.view === b.view && (a.view !== 'tables' || a.table === b.table) && (a.view !== 'mappings' || a.mapping === b.mapping);
 
-const DISK_KIND = { changed: 'změněný', removed: 'smazaný', added: 'nový' } as const;
+const DISK_KIND = { changed: tx('změněný'), removed: tx('smazaný'), added: tx('nový') } as const;
 
 const START: { at: Location; back: Location[]; forward: Location[] } = { at: { view: 'diagram' }, back: [], forward: [] };
 
@@ -93,6 +94,8 @@ export function App() {
   const [glossaryQuery, setGlossaryQuery] = useState('');
   const [error, setError] = useState<string>();
   const [theme, setTheme] = useTheme();
+  // Reading the language here re-renders the whole application when it changes.
+  const [language, setLanguage] = useLanguage();
   const isDemo = session?.storage instanceof MemoryStorage;
   const dirty = dirtyFiles.length > 0 && !isDemo;
 
@@ -165,9 +168,10 @@ export function App() {
       .save()
       .then(async (changes) => {
         if (changes.length === 0) return;
-        const list = changes.slice(0, 8).map((c) => `  ${c.path} (${DISK_KIND[c.kind]})`).join('\n');
-        const more = changes.length > 8 ? `\n  …a dalších ${changes.length - 8}` : '';
-        if (await ask.confirm(`Ve složce se mezitím změnily soubory modelu:\n${list}${more}\n\nUložením je přepíšete svou verzí (nové soubory zůstanou). Uložit přesto?`, { ok: 'Uložit přesto' })) return store.save(true);
+        const list = changes.slice(0, 8).map((c) => `  ${c.path} (${t(DISK_KIND[c.kind])})`).join('\n');
+        const more = changes.length > 8 ? `\n  ${t('…a dalších {n}', { n: changes.length - 8 })}` : '';
+        const question = t('Ve složce se mezitím změnily soubory modelu:\n{list}\n\nUložením je přepíšete svou verzí (nové soubory zůstanou). Uložit přesto?', { list: list + more });
+        if (await ask.confirm(question, { ok: t('Uložit přesto') })) return store.save(true);
       })
       .catch(report);
   }, [store]);
@@ -198,9 +202,18 @@ export function App() {
     }
   };
   const themeButton = (
-    <button className="theme-toggle" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? 'Přepnout na světlý režim' : 'Přepnout na tmavý režim'}>
+    <button className="theme-toggle" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? t('Přepnout na světlý režim') : t('Přepnout na tmavý režim')}>
       {theme === 'dark' ? '☀' : '☾'}
     </button>
+  );
+  const languageSelect = (
+    <select className="language-select" value={language} onChange={(e) => setLanguage(e.target.value as Language)} title={t('Jazyk aplikace')}>
+      {LANGUAGES.map((l) => (
+        <option key={l.id} value={l.id} title={l.label}>
+          {l.code}
+        </option>
+      ))}
+    </select>
   );
 
   return (
@@ -214,17 +227,20 @@ export function App() {
       )}
       {!session || !model ? (
         <>
-          <div className="welcome-tools">{themeButton}</div>
+          <div className="welcome-tools">
+            {languageSelect}
+            {themeButton}
+          </div>
           <Welcome store={store} onError={report} />
         </>
       ) : (
         <>
           <header className="topbar" ref={topbar}>
             <span className="nav-buttons">
-              <button disabled={!nav.back.length} onClick={goBack} title="Zpět na předchozí pohled (Alt+←)">
+              <button disabled={!nav.back.length} onClick={goBack} title={t('Zpět na předchozí pohled (Alt+←)')}>
                 ←
               </button>
-              <button disabled={!nav.forward.length} onClick={goForward} title="Vpřed (Alt+→)">
+              <button disabled={!nav.forward.length} onClick={goForward} title={t('Vpřed (Alt+→)')}>
                 →
               </button>
             </span>
@@ -234,110 +250,127 @@ export function App() {
               <span className="muted small"> · {session.storage.label}</span>
             </div>
             {session.branch && (
-              <span className="branch" title="Větev gitu ve složce modelu. Přepnete ji v gitu (například ve VS Code); aplikace si změny všimne po návratu do okna.">
+              <span className="branch" title={t('Větev gitu ve složce modelu. Přepnete ji v gitu (například ve VS Code); aplikace si změny všimne po návratu do okna.')}>
                 ⎇ {session.branch}
               </span>
             )}
             <nav className="tabs">
-              {TABS.map((t) => (
-                <button key={t.label} className={t === tab ? 'active' : ''} onClick={() => t !== tab && setView(lastView[t.label] ?? t.views[0])}>
-                  {t.label}
+              {TABS.map((tabItem) => (
+                <button key={tabItem.label} className={tabItem === tab ? 'active' : ''} onClick={() => tabItem !== tab && setView(lastView[tabItem.label] ?? tabItem.views[0])}>
+                  {t(tabItem.label)}
                 </button>
               ))}
             </nav>
             <div className="spacer" />
-            <button className="search-button" onClick={() => setDialog('search')} title="Hledat v modelu (Ctrl+K)">
-              Hledat <kbd>Ctrl K</kbd>
+            <button className="search-button" onClick={() => setDialog('search')} title={t('Hledat v modelu (Ctrl+K)')}>
+              {t('Hledat')} <kbd>Ctrl K</kbd>
             </button>
-            <button className="issue-summary" onClick={() => setView('checks')} title="Otevřít kontrolu modelu">
-              {counts.error > 0 && <span className="badge err">{counts.error} chyb</span>}
-              {counts.warning > 0 && <span className="badge warn">{counts.warning} varování</span>}
-              {counts.info > 0 && <span className="badge info">{counts.info} doporučení</span>}
+            <button className="issue-summary" onClick={() => setView('checks')} title={t('Otevřít kontrolu modelu')}>
+              {counts.error > 0 && (
+                <span className="badge err">
+                  {counts.error} {tp(counts.error, 'chyba', 'chyby', 'chyb')}
+                </span>
+              )}
+              {counts.warning > 0 && (
+                <span className="badge warn">
+                  {counts.warning} {t('varování')}
+                </span>
+              )}
+              {counts.info > 0 && (
+                <span className="badge info">
+                  {counts.info} {t('doporučení')}
+                </span>
+              )}
             </button>
+            {languageSelect}
             {themeButton}
             <span className="undo-buttons">
-              <button disabled={!session.past.length} onClick={store.undo} title={`Zpět (Ctrl+Z) · ${session.past.length} kroků`}>
+              <button disabled={!session.past.length} onClick={store.undo} title={t('Zpět (Ctrl+Z) · {n} kroků', { n: session.past.length })}>
                 ↶
               </button>
-              <button disabled={!session.future.length} onClick={store.redo} title={`Znovu (Ctrl+Shift+Z) · ${session.future.length} kroků`}>
+              <button disabled={!session.future.length} onClick={store.redo} title={t('Znovu (Ctrl+Shift+Z) · {n} kroků', { n: session.future.length })}>
                 ↷
               </button>
             </span>
             {dirtyFiles.length > 0 && (
-              <button onClick={() => setDialog('changes')} title="Zobrazit, co se uložením změní v souborech modelu">
-                Změny ({dirtyFiles.length})
+              <button onClick={() => setDialog('changes')} title={t('Zobrazit, co se uložením změní v souborech modelu')}>
+                {t('Změny ({n})', { n: dirtyFiles.length })}
               </button>
             )}
             {isDemo ? (
-              <span className="muted small">Demo – změny se neukládají</span>
+              <span className="muted small">{t('Demo – změny se neukládají')}</span>
             ) : (
               <>
                 <button
                   onClick={async () => {
-                    if (!dirty || (await ask.confirm('Zahodit neuložené změny a načíst model znovu ze složky?', { ok: 'Zahodit a načíst', danger: true }))) store.reload().catch(report);
+                    if (!dirty || (await ask.confirm(t('Zahodit neuložené změny a načíst model znovu ze složky?'), { ok: t('Zahodit a načíst'), danger: true }))) store.reload().catch(report);
                   }}
-                  title="Načíst model znovu ze složky (např. po přepnutí větve v gitu)"
+                  title={t('Načíst model znovu ze složky (např. po přepnutí větve v gitu)')}
                 >
-                  Znovu načíst
+                  {t('Znovu načíst')}
                 </button>
                 <button className="primary" disabled={!dirty || busy} onClick={saveModel} title={dirtyFiles.join('\n')}>
-                  {dirty ? `Uložit (${dirtyFiles.length})` : 'Uloženo'}
+                  {dirty ? t('Uložit ({n})', { n: dirtyFiles.length }) : t('Uloženo')}
                 </button>
               </>
             )}
             <button
               onClick={async () => {
-                if (!dirty || (await ask.confirm('Model má neuložené změny. Opravdu zavřít?', { ok: 'Zavřít bez uložení', danger: true }))) {
+                if (!dirty || (await ask.confirm(t('Model má neuložené změny. Opravdu zavřít?'), { ok: t('Zavřít bez uložení'), danger: true }))) {
                   store.close();
                   setNav(START);
                   setTestSession(EMPTY_TEST_SESSION);
                 }
               }}
             >
-              Zavřít
+              {t('Zavřít')}
             </button>
           </header>
           {session.disk && (
             <div className="rename-banner">
               <span>
-                Ve složce se změnily soubory modelu ({session.disk.length}): {session.disk.slice(0, 4).map((c) => c.path).join(', ')}
-                {session.disk.length > 4 ? '…' : ''}. Například po přepnutí větve nebo úpravě v jiném editoru.
+                {t('Ve složce se změnily soubory modelu ({n}): {files}. Například po přepnutí větve nebo úpravě v jiném editoru.', {
+                  n: session.disk.length,
+                  files: session.disk.slice(0, 4).map((c) => c.path).join(', ') + (session.disk.length > 4 ? '…' : ''),
+                })}
               </span>
               <button
                 className="primary"
                 onClick={async () => {
-                  if (!dirty || (await ask.confirm('Načtením ze složky zahodíte své neuložené změny. Pokračovat?', { ok: 'Zahodit a načíst', danger: true }))) store.reload().catch(report);
+                  if (!dirty || (await ask.confirm(t('Načtením ze složky zahodíte své neuložené změny. Pokračovat?'), { ok: t('Zahodit a načíst'), danger: true }))) store.reload().catch(report);
                 }}
               >
-                Načíst ze složky
+                {t('Načíst ze složky')}
               </button>
-              <span className="small">Uložením je přepíšete svou verzí.</span>
+              <span className="small">{t('Uložením je přepíšete svou verzí.')}</span>
             </div>
           )}
           {session.recovery && (
             <div className="rename-banner">
               <span>
-                V prohlížeči zůstala neuložená práce na tomto modelu z {new Date(session.recovery.savedAt).toLocaleString('cs-CZ')}.
-                {!draftIsCurrent(session.recovery, session.snapshot) && ' Model ve složce se od té doby změnil (například přepnutím větve), obnovení ho přepíše stavem ze zálohy.'}
+                {t('V prohlížeči zůstala neuložená práce na tomto modelu z {when}.', { when: new Date(session.recovery.savedAt).toLocaleString(locale()) })}
+                {!draftIsCurrent(session.recovery, session.snapshot) && ` ${t('Model ve složce se od té doby změnil (například přepnutím větve), obnovení ho přepíše stavem ze zálohy.')}`}
               </span>
-              <button className="primary" onClick={() => store.resolveRecovery(true).catch(report)} title="Načte zálohu jako neuložené změny; krok lze vrátit tlačítkem Zpět">
-                Obnovit
+              <button className="primary" onClick={() => store.resolveRecovery(true).catch(report)} title={t('Načte zálohu jako neuložené změny; krok lze vrátit tlačítkem Zpět')}>
+                {t('Obnovit')}
               </button>
-              <button onClick={() => store.resolveRecovery(false).catch(report)}>Zahodit zálohu</button>
+              <button onClick={() => store.resolveRecovery(false).catch(report)}>{t('Zahodit zálohu')}</button>
             </div>
           )}
           {staleSql.length > 0 && (
             <div className="rename-banner">
               <span>
-                Po přejmenování ({renames.slice(0, 3).map(renameLabel).join(', ')}
-                {renames.length > 3 ? ` a dalších ${renames.length - 3}` : ''}) odkazuje Source SQL {staleSql.length}{' '}
-                {staleSql.length === 1 ? 'mappingu' : 'mappingů'} na staré názvy.
+                {t('Po přejmenování ({renames}) odkazuje Source SQL {n} {mappings} na staré názvy.', {
+                  renames: renames.slice(0, 3).map(renameLabel).join(', ') + (renames.length > 3 ? t(' a dalších {n}', { n: renames.length - 3 }) : ''),
+                  n: staleSql.length,
+                  mappings: tp(staleSql.length, 'mappingu', 'mappingů', 'mappingů'),
+                })}
               </span>
               <button className="primary" onClick={() => setDialog('renames')}>
-                Zobrazit a přepsat SQL
+                {t('Zobrazit a přepsat SQL')}
               </button>
-              <button onClick={() => store.resolveRenames(false)} title="SQL zůstane, jak je">
-                Nepřepisovat
+              <button onClick={() => store.resolveRenames(false)} title={t('SQL zůstane, jak je')}>
+                {t('Nepřepisovat')}
               </button>
             </div>
           )}
@@ -360,7 +393,7 @@ export function App() {
                       setView(v);
                     }}
                   >
-                    {VIEWS.find((x) => x.id === v)?.label}
+                    {t(VIEWS.find((x) => x.id === v)?.label ?? '')}
                   </button>
                 ))}
               </nav>
