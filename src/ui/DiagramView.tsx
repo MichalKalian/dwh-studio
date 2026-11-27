@@ -17,6 +17,7 @@ import {
   groupFrame,
   keyIn,
   layoutByAreas,
+  layoutByRelations,
   layoutDiagram,
   mainArea,
   nodeKey,
@@ -354,14 +355,22 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
     e.preventDefault();
   });
 
-  const autoLayout = async () => {
+  /** Lays the shown tables out again: by layers (columns), or by relations (blocks of related tables) whatever the layers. */
+  const autoLayout = async (by: 'layers' | 'relations' = 'layers') => {
     if (focus) {
-      setFocus({ ...focus, nodes: [] });
+      setFocus({ ...focus, nodes: by === 'relations' ? [...layoutByRelations(tables, display).values()] : [] });
       lastFit.current = '';
       return;
     }
     if (stored?.length && !(await ask.confirm(t('Zahodit ruční rozmístění zobrazených tabulek a rozložit je automaticky?'), { ok: t('Rozložit') }))) return;
-    const fresh = lineage ? layoutLineage(model, tables, [], display) : byAreas ? layoutByAreas(model, tables, [], display, shortcuts) : layoutDiagram(model, tables, [], display);
+    const fresh =
+      by === 'relations'
+        ? layoutByRelations(tables, display)
+        : lineage
+          ? layoutLineage(model, tables, [], display)
+          : byAreas
+            ? layoutByAreas(model, tables, [], display, shortcuts)
+            : layoutDiagram(model, tables, [], display);
     store.actions.setDiagramNodes(diagramId, [...fresh.values(), ...hiddenNodes()]);
     lastFit.current = '';
   };
@@ -568,9 +577,22 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
           +
         </button>
         <button onClick={fit}>{t('Přizpůsobit')}</button>
-        <button onClick={autoLayout} title={t('Automaticky rozložit zobrazené tabulky')}>
-          {t('Rozložit')}
-        </button>
+        {lineage || byAreas ? (
+          <button onClick={() => void autoLayout()} title={t('Automaticky rozložit zobrazené tabulky')}>
+            {t('Rozložit')}
+          </button>
+        ) : (
+          <select
+            className="layout-select"
+            value=""
+            onChange={(e) => void autoLayout(e.target.value as 'layers' | 'relations')}
+            title={t('Automaticky rozloží zobrazené tabulky. Rozmístění se ukládá s modelem; tabulku pak můžete kamkoli přesunout a zůstane tam.')}
+          >
+            <option value="">{t('Rozložit…')}</option>
+            <option value="layers">{t('podle vrstev (sloupce)')}</option>
+            <option value="relations">{t('podle vazeb (související tabulky u sebe)')}</option>
+          </select>
+        )}
         <button onClick={exportSvg} title={t('Stáhnout diagram jako obrázek SVG')}>
           {t('Export SVG')}
         </button>

@@ -42,6 +42,10 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   „tabulku v každé její oblasti“ (předvolba prohlížeče) i jako zástupce v ostatních. Diagram proto pracuje
   s boxy (`DiagramBox`, klíč `boxKey` = kód tabulky, u zástupce `KÓD@oblast`), ne přímo s tabulkami; uzel
   zástupce má v YAML navíc `area`.
+- **Automatické rozložení diagramu** (`diagram.ts`): `layoutDiagram` řadí vrstvy zleva doprava, dlouhou vrstvu láme do více sloupců
+  (`columnLimit`, `splitColumns`) a související tabulky drží u sebe (`relatedOrder`); `layoutByRelations` skládá bloky podle vazeb
+  bez ohledu na vrstvy. Uložené pozice (`diagrams/<id>.yaml`) mají vždy přednost, rozložení se týká jen tabulek bez pozice nebo
+  výslovného „Rozložit“. Michal nechce jeden dlouhý sloupec tabulek stejného typu.
 - **Výřez diagramu** (`focus` v `DiagramView.tsx`): uživatel zobrazí jen vybrané tabulky, jejich tok dat nebo sousedy. Výřez má
   vlastní dočasné rozmístění (`focus.nodes`), do `model.diagrams` se z něj nic neukládá.
 - **Vrstvy = schémata v databázi (fyzický model), oblasti = jen logické celky** (upřesnění od Michala).
@@ -281,6 +285,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.35 – nálezy kontrol přímo v buňkách mřížky sloupců, klávesové zkratky s přehledem (`src/ui/shortcuts.tsx`), jazyky zúžené na CZ, EN, ES, FR
    ✅ 0.36 – celá aplikace přeložená do EN, ES a FR (1 026 textů), včetně hlášek kontrol
    ✅ 0.38 – užití sloupců napříč modelem a sjednocení jejich popisů (pohled Sloupce)
+   ✅ 0.39 – rozložení diagramu do více sloupců na vrstvu a rozložení podle vazeb
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { columnUsage, unifyDescriptions, usageCounts } from './columnusage.ts';
 import { deriveTable, suggestedNextType } from './derive.ts';
-import { createCoreExample as createExampleModel } from './example.ts';
+import { boxHeight, layoutByRelations, layoutDiagram } from './diagram.ts';
+import { createLargeExample, createCoreExample as createExampleModel } from './example.ts';
 import { humanizeName, importTable, logicalType, parseColumnList, parseDdl, parseImport } from './importer.ts';
 import { LINEAGE_DIAGRAM, dataFlow, layoutLineage, lineageChain, lineageEdges, lineageLevels, lineageTables } from './lineage.ts';
 import { loadSql } from './sqlgen.ts';
@@ -324,5 +325,49 @@ describe('usage of columns across the model', () => {
     expect(changed[0].columns.find((c) => c.code === 'EMAIL')).toMatchObject({ descriptionEn: 'E-mail of the customer', descriptionCz: 'E-mail zákazníka' });
     expect(unifyDescriptions({ tables: described }, 'BATCH_ID', { descriptionEn: 'x' })).toEqual([]);
     expect(unifyDescriptions({ tables: described }, 'EMAIL', {}).map((t) => t.code)).toEqual(['CUST']);
+  });
+});
+
+describe('automatic layout of a diagram', () => {
+  const files = serializeModel(defaultModel());
+  const large = createLargeExample({ tableTypes: files['standards/table-types.yaml'], glossary: files['glossary/glossary.yaml'] });
+  const columnsOf = (positions: Map<string, { x: number; y: number }>) => {
+    const byX = new Map<number, number>();
+    for (const n of positions.values()) byX.set(n.x, (byX.get(n.x) ?? 0) + 1);
+    return byX;
+  };
+
+  it('gives a layer with many tables several columns and keeps related tables together', () => {
+    const positions = layoutDiagram(large, large.tables, [], 'all');
+    expect(positions.size).toBe(large.tables.length);
+    const columns = columnsOf(positions);
+    // 104 tables in 5 layers: far more than one column per layer, and no column of dozens of tables.
+    expect(columns.size).toBeGreaterThan(8);
+    expect(Math.max(...columns.values())).toBeLessThan(16);
+    // The layers still go from left to right.
+    const x = (code: string) => positions.get(code)!.x;
+    const first = (prefix: string) => Math.min(...large.tables.filter((t) => t.code.startsWith(prefix)).map((t) => x(t.code)));
+    const last = (prefix: string) => Math.max(...large.tables.filter((t) => t.code.startsWith(prefix)).map((t) => x(t.code)));
+    expect(last('STG_')).toBeLessThan(first('REF_'));
+    // No two boxes overlap.
+    const boxes = large.tables.map((t) => ({ ...positions.get(t.code)!, h: boxHeight(t, 'all') }));
+    for (const a of boxes) for (const b of boxes) if (a !== b && a.x === b.x) expect(a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
+    // A small model keeps one column per layer when it fits.
+    const small = exampleModel();
+    expect(columnsOf(layoutDiagram(small, small.tables.filter((t) => t.code.startsWith('REF_')), [], 'all')).size).toBe(1);
+    // Stored positions win: a moved table stays where the user put it.
+    expect(layoutDiagram(large, large.tables, [{ table: 'CUST', x: 5000, y: 77 }], 'all').get('CUST')).toEqual({ table: 'CUST', x: 5000, y: 77 });
+  });
+
+  it('lays tables out by their relations, whatever the layers', () => {
+    const model = exampleModel();
+    const positions = layoutByRelations(model.tables, 'all');
+    expect(positions.size).toBe(model.tables.length);
+    const at = (code: string) => positions.get(code)!;
+    // A referenced table is to the left of the table that refers to it.
+    for (const t of model.tables) for (const r of t.relations) if (r.to !== t.code) expect(at(r.to).x, `${t.code} → ${r.to}`).toBeLessThan(at(t.code).x);
+    const boxes = model.tables.map((t) => ({ ...at(t.code), h: boxHeight(t, 'all') }));
+    for (const a of boxes) for (const b of boxes) if (a !== b && a.x === b.x) expect(a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
+    expect(layoutByRelations([], 'all').size).toBe(0);
   });
 });

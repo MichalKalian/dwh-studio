@@ -87,19 +87,191 @@ export function layoutDiagram(model: Model, tables: Table[], stored: DiagramNode
   let offsetX = 0;
   for (const n of result.values()) offsetX = Math.max(offsetX, n.x + BOX_WIDTH + GAP_X);
 
-  const columns = new Map<number, Table[]>();
-  for (const t of missing) columns.set(layerOf(t), [...(columns.get(layerOf(t)) ?? []), t]);
+  const byLayer = new Map<number, Table[]>();
+  for (const t of missing) byLayer.set(layerOf(t), [...(byLayer.get(layerOf(t)) ?? []), t]);
+  // A layer with many tables takes several columns, so that the diagram keeps the shape of a screen
+  // instead of growing into one endless column.
+  const limit = columnLimit(missing, display);
+  const placed = new Map<string, number>();
   let col = 0;
-  for (const key of [...columns.keys()].sort((a, b) => a - b)) {
-    let y = 0;
-    for (const t of columns.get(key)!.sort((a, b) => a.code.localeCompare(b.code))) {
-      result.set(t.code, { table: t.code, x: offsetX + col * (BOX_WIDTH + GAP_X), y });
-      y += boxHeight(t, display) + GAP_Y;
+  for (const key of [...byLayer.keys()].sort((a, b) => a - b)) {
+    for (const column of splitColumns(relatedOrder(byLayer.get(key)!, placed), display, limit)) {
+      let y = 0;
+      for (const t of column) {
+        result.set(t.code, { table: t.code, x: offsetX + col * (BOX_WIDTH + GAP_X), y });
+        placed.set(t.code, y);
+        y += boxHeight(t, display) + GAP_Y;
+      }
+      col += 1;
     }
-    col += 1;
   }
   return result;
 }
+
+/** Height of a column that gives a set of tables roughly the shape of a wide screen. */
+function columnLimit(tables: Table[], display: ColumnDisplay | BoxDisplay): number {
+  const total = tables.reduce((n, t) => n + boxHeight(t, display) + GAP_Y, 0);
+  return Math.max(1100, Math.sqrt((total * (BOX_WIDTH + GAP_X)) / 1.6));
+}
+
+/** Splits an ordered list of tables into columns of similar height, none (much) higher than the limit. */
+function splitColumns(tables: Table[], display: ColumnDisplay | BoxDisplay, limit: number): Table[][] {
+  const height = (t: Table) => boxHeight(t, display) + GAP_Y;
+  const total = tables.reduce((n, t) => n + height(t), 0);
+  const count = Math.max(1, Math.ceil(total / limit));
+  const target = total / count;
+  const columns: Table[][] = [[]];
+  let used = 0;
+  for (const t of tables) {
+    // A column is closed when the next table would take it further from the target than leaving it out.
+    if (columns.at(-1)!.length > 0 && columns.length < count && used + height(t) / 2 > target) {
+      columns.push([]);
+      used = 0;
+    }
+    columns.at(-1)!.push(t);
+    used += height(t);
+  }
+  return columns;
+}
+
+/** Codes of the tables a table is tied to: by its relations and by historization. */
+const tiesOf = (t: Table): string[] => [...t.relations.map((r) => r.to), t.historizes, t.historizedTable].filter((c): c is string => !!c);
+
+/**
+ * Tables in an order that keeps related ones together: groups tied by relations stay in one run
+ * (walked from table to table), and the groups follow the tables they are related to among those
+ * already placed (`placed`: code → y), so that the lines to the previous columns stay short.
+ */
+function relatedOrder(tables: Table[], placed: Map<string, number>): Table[] {
+  const byCode = new Map(tables.map((t) => [t.code, t]));
+  const ties = new Map<string, Set<string>>(tables.map((t) => [t.code, new Set()]));
+  for (const t of tables) {
+    for (const other of tiesOf(t)) {
+      if (other !== t.code && byCode.has(other)) {
+        ties.get(t.code)!.add(other);
+        ties.get(other)!.add(t.code);
+      }
+    }
+  }
+  /** Where the table would like to be: the middle of the placed tables it is related to. */
+  const anchors = new Map<string, number[]>();
+  for (const t of tables) anchors.set(t.code, tiesOf(t).map((c) => placed.get(c)).filter((y): y is number => y !== undefined));
+  const seen = new Set<string>();
+  const groups: { tables: Table[]; anchor: number }[] = [];
+  for (const start of [...tables].sort((a, b) => a.code.localeCompare(b.code))) {
+    if (seen.has(start.code)) continue;
+    const group: Table[] = [];
+    const stack = [start.code];
+    while (stack.length) {
+      const code = stack.pop()!;
+      if (seen.has(code)) continue;
+      seen.add(code);
+      group.push(byCode.get(code)!);
+      stack.push(...[...ties.get(code)!].sort((a, b) => b.localeCompare(a)));
+    }
+    const ys = group.flatMap((t) => anchors.get(t.code)!);
+    groups.push({ tables: group, anchor: ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : Number.POSITIVE_INFINITY });
+  }
+  // Groups without a tie to anything placed keep the order of their codes, after the anchored ones.
+  return groups.sort((a, b) => a.anchor - b.anchor).flatMap((g) => g.tables);
+}
+
+/**
+ * Layout by relations, whatever the layers: every group of tables tied by relations is one block,
+ * referenced tables on the left and the tables that refer to them to the right; the blocks are
+ * packed into rows. Tables without any relation come last, in a grid. Good for models that are not
+ * built layer by layer.
+ */
+export function layoutByRelations(tables: Table[], display: ColumnDisplay | BoxDisplay): Map<string, DiagramNode> {
+  const byCode = new Map(tables.map((t) => [t.code, t]));
+  const parents = new Map<string, string[]>(tables.map((t) => [t.code, [...new Set(tiesOfParents(t))].filter((c) => c !== t.code && byCode.has(c))]));
+  const ties = new Map<string, Set<string>>(tables.map((t) => [t.code, new Set()]));
+  for (const [code, list] of parents) {
+    for (const p of list) {
+      ties.get(code)!.add(p);
+      ties.get(p)!.add(code);
+    }
+  }
+  // Depth of a table: how far it is from a table that refers to nothing (those go to the left).
+  const depth = new Map<string, number>();
+  const visiting = new Set<string>();
+  const depthOf = (code: string): number => {
+    const known = depth.get(code);
+    if (known !== undefined) return known;
+    if (visiting.has(code)) return 0; // relations in a circle: break it here
+    visiting.add(code);
+    const value = Math.max(-1, ...parents.get(code)!.map(depthOf)) + 1;
+    visiting.delete(code);
+    depth.set(code, value);
+    return value;
+  };
+  const seen = new Set<string>();
+  const blocks: Table[][] = [];
+  const alone: Table[] = [];
+  for (const start of [...tables].sort((a, b) => a.code.localeCompare(b.code))) {
+    if (seen.has(start.code)) continue;
+    const block: Table[] = [];
+    const stack = [start.code];
+    while (stack.length) {
+      const code = stack.pop()!;
+      if (seen.has(code)) continue;
+      seen.add(code);
+      block.push(byCode.get(code)!);
+      stack.push(...ties.get(code)!);
+    }
+    if (block.length === 1) alone.push(block[0]);
+    else blocks.push(block);
+  }
+  const result = new Map<string, DiagramNode>();
+  let x = 0;
+  let y = 0;
+  let rowHeight = 0;
+  // Blocks are laid out first and packed into rows afterwards, when the size of the whole is known.
+  const laid: { local: Map<string, DiagramNode>; width: number; height: number }[] = [];
+  const put = (local: Map<string, DiagramNode>, size: { width: number; height: number }) => laid.push({ local, ...size });
+  for (const block of blocks.sort((a, b) => b.length - a.length || a[0].code.localeCompare(b[0].code))) {
+    const local = new Map<string, DiagramNode>();
+    const placed = new Map<string, number>();
+    const limit = columnLimit(block, display);
+    let col = 0;
+    let height = 0;
+    for (const level of [...new Set(block.map((t) => depthOf(t.code)))].sort((a, b) => a - b)) {
+      for (const column of splitColumns(relatedOrder(block.filter((t) => depthOf(t.code) === level), placed), display, limit)) {
+        let top = 0;
+        for (const t of column) {
+          local.set(t.code, { table: t.code, x: col * (BOX_WIDTH + GAP_X), y: top });
+          placed.set(t.code, top);
+          top += boxHeight(t, display) + GAP_Y;
+        }
+        height = Math.max(height, top - GAP_Y);
+        col += 1;
+      }
+    }
+    put(local, { width: col * (BOX_WIDTH + GAP_X) - GAP_X, height });
+  }
+  if (alone.length) {
+    const local = layoutGrid(alone, display);
+    const nodes = [...local.values()];
+    put(local, { width: Math.max(...nodes.map((n) => n.x)) + BOX_WIDTH, height: Math.max(...nodes.map((n) => n.y + boxHeight(byCode.get(n.table)!, display))) });
+  }
+  // Rows as wide as it takes for the whole to have the shape of a wide screen.
+  const area = laid.reduce((n, b) => n + (b.width + GROUP_GAP) * (b.height + GROUP_GAP), 0);
+  const rowWidth = Math.max(ROW_WIDTH, Math.sqrt(area * 1.8), ...laid.map((b) => b.width));
+  for (const block of laid) {
+    if (x > 0 && x + block.width > rowWidth) {
+      x = 0;
+      y += rowHeight + GROUP_GAP;
+      rowHeight = 0;
+    }
+    for (const n of block.local.values()) result.set(n.table, { ...n, x: n.x + x, y: n.y + y });
+    x += block.width + GROUP_GAP + GAP_X / 2;
+    rowHeight = Math.max(rowHeight, block.height);
+  }
+  return result;
+}
+
+/** Tables a table refers to (the "one" side of its relations, the table it historizes). */
+const tiesOfParents = (t: Table): string[] => [...t.relations.map((r) => r.to), t.historizes].filter((c): c is string => !!c);
 
 /** Replaces the stored nodes of one diagram. */
 export function setDiagramNodes(diagrams: Diagram[], id: string, nodes: DiagramNode[]): Diagram[] {

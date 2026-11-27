@@ -3,6 +3,12 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.39.0 – 2026-11-27
+
+- Automatické rozložení diagramu už nedělá jeden nekonečný sloupec na vrstvu: vrstva s mnoha tabulkami se rozdělí do více sloupců tak, aby celý diagram měl tvar obrazovky (velký ukázkový model se 104 tabulkami má 13 sloupců po nejvýše deseti tabulkách). Tabulky svázané vazbami jsou ve sloupci u sebe.
+- Nové rozložení „podle vazeb“ (Rozložit… v liště diagramu): tabulky propojené vazbami tvoří bloky bez ohledu na vrstvy, odkazované tabulky vlevo a ty, které na ně odkazují, vpravo; tabulky bez vazeb jsou na konci v mřížce. Hodí se pro modely, které nejsou stavěné po vrstvách.
+- Rozmístění se dál ukládá s modelem (soubory `diagrams/`): tabulku lze po rozložení přesunout kamkoli a zůstane tam, i pro ostatní, kdo si model otevřou.
+
 ## 0.38.0 – 2026-11-27
 
 - Užití sloupců: v mřížce sloupců tabulky je u každého sloupce vidět, v kolika tabulkách modelu je sloupec se stejným kódem (například „3×“). Najetím myší se vypíšou tabulky, kliknutím se otevře nový pohled Sloupce s tímto sloupcem.

@@ -1627,6 +1627,9 @@ table.grid tr.finding-warning > td {
 .field-finding.warning {
   color: var(--warn);
 }
+.diagram-toolbar .layout-select {
+  width: 110px;
+}
 .diagram-toolbar .focus-select {
   width: 130px;
 }

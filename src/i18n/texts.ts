@@ -2121,4 +2121,12 @@ export const TEXTS: Record<string, Row> = {
     'La columna {code} está en {n} tablas: {tables}. Haga clic para ver cómo está descrita en cada una.',
     'La colonne {code} figure dans {n} tables : {tables}. Cliquez pour voir comment elle y est décrite.',
   ],
+  'Automaticky rozloží zobrazené tabulky. Rozmístění se ukládá s modelem; tabulku pak můžete kamkoli přesunout a zůstane tam.': [
+    'Lays the shown tables out automatically. The layout is saved with the model; you can then move a table anywhere and it stays there.',
+    'Distribuye automáticamente las tablas mostradas. La distribución se guarda con el modelo; después puede mover una tabla a cualquier sitio y se queda allí.',
+    'Dispose automatiquement les tables affichées. La disposition est enregistrée avec le modèle ; vous pouvez ensuite déplacer une table où vous voulez, elle y reste.',
+  ],
+  'Rozložit…': ['Lay out…', 'Distribuir…', 'Disposer…'],
+  'podle vrstev (sloupce)': ['by layers (columns)', 'por capas (columnas)', 'par couches (colonnes)'],
+  'podle vazeb (související tabulky u sebe)': ['by relations (related tables together)', 'por relaciones (tablas relacionadas juntas)', 'par relations (tables liées côte à côte)'],
 };
