@@ -2252,3 +2252,43 @@ table.property-grid td input.short {
     display: none;
   }
 }
+
+/* Editable cells of a grid read as text: the frame of a field shows on hover and while editing. */
+table.grid:not(.property-grid) td input:not([type='checkbox']):not([type='color']),
+table.grid:not(.property-grid) td select,
+table.grid:not(.property-grid) td textarea {
+  border-color: transparent;
+  background-color: transparent;
+  border-radius: 2px;
+}
+table.grid:not(.property-grid) td input.locked {
+  background-color: var(--locked);
+}
+table.grid:not(.property-grid) tr:hover td input:not([type='checkbox']):not([type='color']),
+table.grid:not(.property-grid) tr:hover td select,
+table.grid:not(.property-grid) tr:hover td textarea {
+  border-color: var(--border);
+}
+table.grid:not(.property-grid) td input:not([type='checkbox']):not([type='color']):hover,
+table.grid:not(.property-grid) td select:hover,
+table.grid:not(.property-grid) td textarea:hover {
+  border-color: var(--border-strong);
+}
+table.grid:not(.property-grid) td input:not([type='checkbox']):not([type='color']):focus,
+table.grid:not(.property-grid) td select:focus,
+table.grid:not(.property-grid) td textarea:focus {
+  border-color: var(--accent);
+  background-color: var(--surface);
+}
+table.grid tbody tr:hover td {
+  background-color: var(--surface-2);
+}
+/* The text of an editable cell starts where the text of a read-only cell does. */
+table.grid:not(.property-grid) td input:not([type='checkbox']):not([type='color']) {
+  margin-left: -9px;
+  width: calc(100% + 9px);
+}
+.data-grid table.grid td input {
+  margin-left: 0;
+  width: 100%;
+}

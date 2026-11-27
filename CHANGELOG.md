@@ -3,6 +3,10 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.30.1 – 2026-11-27
+
+- Mřížky (sloupce tabulky, vazby, výrazy mappingu, glosář) už nemají rámeček kolem každého pole. Hodnoty vypadají jako text; rámečky polí se ukážou na řádku pod myší a u pole, které právě upravujete.
+
 ## 0.30.0 – 2026-11-27
 
 - Nový vzhled celé aplikace (návrh „B · Hustý“ vybraný ze tří variant): tmavá horní lišta se záložkami, kompaktnější řádky a písmo, ostré rohy, modrozelený akcent. Na obrazovku se vejde víc tabulek, sloupců a kroků.
