@@ -6,6 +6,7 @@ import { WORK_STATUSES, type WorkStatus } from '../core/types.ts';
 import type { Model } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
 import { ImportDialog } from './ImportDialog.tsx';
+import { useKeys } from './shortcuts.tsx';
 import { LayerHeading, listKeyDown, useFolded } from './LayerList.tsx';
 import { StatusDot, StatusFilter, matchesStatus } from './StatusFields.tsx';
 import { TableEditor } from './TableEditor.tsx';
@@ -56,6 +57,17 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
   const table = model.tables.find((t) => t.uid === selected);
   const tableIssues = useMemo(() => issues.filter((i) => i.table === table?.code), [issues, table?.code]);
   const selectCode = (code?: string) => onSelect(code ? model.tables.find((t) => t.code === code)?.uid : undefined);
+
+  useKeys((e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.code === 'KeyN') {
+      e.preventDefault();
+      setCreating(true);
+    } else if (e.code === 'KeyI') {
+      e.preventDefault();
+      setImporting(true);
+    }
+  });
 
   return (
     <div className="split">

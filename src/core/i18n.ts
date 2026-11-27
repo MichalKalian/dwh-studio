@@ -6,20 +6,17 @@ import { TEXTS } from '../i18n/texts.ts';
  * The language is a preference of the browser, not a part of the model.
  */
 
-export type Language = 'cs' | 'sk' | 'en' | 'de' | 'fr' | 'es' | 'it';
+export type Language = 'cs' | 'en' | 'es' | 'fr';
 
 export const LANGUAGES: { id: Language; code: string; label: string; locale: string }[] = [
   { id: 'cs', code: 'CZ', label: 'Čeština', locale: 'cs-CZ' },
-  { id: 'sk', code: 'SK', label: 'Slovenčina', locale: 'sk-SK' },
   { id: 'en', code: 'EN', label: 'English', locale: 'en-GB' },
-  { id: 'de', code: 'DE', label: 'Deutsch', locale: 'de-DE' },
-  { id: 'fr', code: 'FR', label: 'Français', locale: 'fr-FR' },
   { id: 'es', code: 'ES', label: 'Español', locale: 'es-ES' },
-  { id: 'it', code: 'IT', label: 'Italiano', locale: 'it-IT' },
+  { id: 'fr', code: 'FR', label: 'Français', locale: 'fr-FR' },
 ];
 
 /** Position of each language in a row of `TEXTS`; Czech is the key itself. */
-const COLUMN: Record<Exclude<Language, 'cs'>, number> = { sk: 0, en: 1, de: 2, fr: 3, es: 4, it: 5 };
+const COLUMN: Record<Exclude<Language, 'cs'>, number> = { en: 0, es: 1, fr: 2 };
 
 let current: Language = 'cs';
 
@@ -44,10 +41,10 @@ export function t(text: string, params?: Record<string, string | number>): strin
 export const tx = (text: string): string => text;
 
 /**
- * A noun in the form for a number: Czech and Slovak have three forms (1 tabulka, 2 tabulky,
- * 5 tabulek), the other languages two; they translate the first and the last one.
+ * A noun in the form for a number: Czech has three forms (1 tabulka, 2 tabulky, 5 tabulek),
+ * the other languages two; they translate the first and the last one.
  */
 export function tp(n: number, one: string, few: string, many: string): string {
   if (n === 1) return t(one);
-  return t((current === 'cs' || current === 'sk') && n >= 2 && n <= 4 ? few : many);
+  return t(current === 'cs' && n >= 2 && n <= 4 ? few : many);
 }

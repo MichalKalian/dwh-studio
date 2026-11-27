@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Browser } from 'puppeteer-core';
+import type { Browser, KeyInput } from 'puppeteer-core';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { importTemplate } from '../src/core/workbook.ts';
 import { writeXlsx } from '../src/core/xlsx.ts';
@@ -232,7 +232,8 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     await sleep(700);
     const message = 'Sloupec EMAIL má neznámý datový typ „nonsense“.';
     expect(await app.page.$$eval('.columns-grid tr.finding-warning', (rows) => rows.map((r) => [...r.querySelectorAll('input')].some((i) => i.value === 'EMAIL')))).toEqual([true]);
-    expect(await app.page.$$eval('.columns-grid tr.finding-warning .finding-mark', (m) => m.map((x) => x.getAttribute('title')))).toEqual([message]);
+    // The reason is written in the cell itself, under the value.
+    expect(await app.texts('.columns-grid tr.finding-warning td.cell-finding.warning .cell-note')).toEqual([message]);
     expect(await app.page.$$eval('.sections button.has-warning', (b) => b.map((x) => x.textContent!.split(' (')[0]))).toEqual(['Sloupce']);
     await shot('findings-columns');
     await app.click('Diagram');
@@ -265,13 +266,68 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(await app.texts('.tabs button')).toEqual(['Diagram', 'Tables', 'Mappings', 'Outputs', 'Checks', 'Areas', 'Settings']);
     expect((await app.texts('.topbar .muted.small')).at(-1)).toBe('Demo – changes are not saved');
     if (process.env.SHOTS) await app.page.screenshot({ path: join(process.env.SHOTS, 'language-en.png') });
-    await app.select('.language-select', 'de');
-    expect(await app.texts('.tabs button')).toEqual(['Diagramm', 'Tabellen', 'Mappings', 'Ausgaben', 'Prüfung', 'Bereiche', 'Einstellungen']);
+    await app.select('.language-select', 'es');
+    expect(await app.texts('.tabs button')).toEqual(['Diagrama', 'Tablas', 'Mapeos', 'Salidas', 'Comprobación', 'Áreas', 'Ajustes']);
     // The choice is a preference of the browser: it survives a reload.
     await app.page.reload();
     await sleep(500);
-    expect(await app.page.$eval('.language-select', (s) => (s as HTMLSelectElement).value)).toBe('de');
-    expect((await app.texts('.welcome button')).some((b) => b.startsWith('Demo-Modell ausprobieren'))).toBe(true);
+    expect(await app.page.$eval('.language-select', (s) => (s as HTMLSelectElement).value)).toBe('es');
+    expect((await app.texts('.welcome button')).some((b) => b.startsWith('Probar el modelo de demostración'))).toBe(true);
+  });
+
+  it('says in the cell what is wrong with it, and is driven from the keyboard', async () => {
+    await demo();
+    const shot = async (name: string) => process.env.SHOTS && (await app.page.screenshot({ path: join(process.env.SHOTS, `${name}.png`) }));
+    const key = async (k: KeyInput, ...modifiers: KeyInput[]) => {
+      for (const m of modifiers) await app.page.keyboard.down(m);
+      await app.page.keyboard.press(k);
+      for (const m of modifiers.reverse()) await app.page.keyboard.up(m);
+      await sleep(250);
+    };
+    // Alt+2 is the second tab; the list of shortcuts opens with F1.
+    await key('2', 'Alt');
+    expect(await app.texts('.tabs button.active')).toEqual(['Tabulky']);
+    await key('F1');
+    expect((await app.texts('.shortcuts h3')).length).toBe(4);
+    await shot('shortcuts');
+    await key('Escape');
+    await app.openTable('CUST');
+
+    // An empty description says so in the field; a description ending with a period has the reason under it.
+    const placeholders = () => app.page.$$eval('.columns-grid td.cell-finding.info textarea', (a) => [...new Set(a.map((x) => (x as HTMLTextAreaElement).placeholder))]);
+    expect(await placeholders()).toEqual(['chybí anglický popis', 'chybí český popis']);
+    await app.page.focus('.columns-grid tbody tr[data-index="1"] td:nth-child(8) textarea');
+    await app.page.keyboard.type('Customer number.');
+    await sleep(500);
+    expect(await app.texts('.columns-grid td.cell-finding.warning .cell-note')).toEqual(['Popis končí tečkou.']);
+    await shot('findings-cells');
+
+    // Enter walks down the grid column, Alt+arrow moves the row with the cursor in it.
+    await key('Enter');
+    const focused = () => app.page.evaluate(() => [(document.activeElement!.closest('tr') as HTMLElement).dataset.index, document.activeElement!.tagName]);
+    expect(await focused()).toEqual(['2', 'TEXTAREA']);
+    const codes = () => app.page.$$eval('.columns-grid tbody tr td:nth-child(3)', (c) => c.map((x) => x.querySelector('input')?.value ?? x.textContent).slice(1, 4));
+    expect(await codes()).toEqual(['CUST_NUM', 'FRST_NM', 'LAST_NM']);
+    await key('ArrowDown', 'Alt');
+    expect(await codes()).toEqual(['CUST_NUM', 'LAST_NM', 'FRST_NM']);
+    expect(await focused()).toEqual(['3', 'TEXTAREA']);
+    // Alt+C goes to the new column, Alt+PageDown to the next section.
+    await key('c', 'Alt');
+    expect(await app.page.evaluate(() => !!document.activeElement!.closest('.add-row'))).toBe(true);
+    await key('PageDown', 'Alt');
+    expect((await app.texts('.sections button.active'))[0]).toMatch(/^Vazby/);
+
+    // The slash goes to the filter of the view; in the diagram F narrows it to the data flow and Escape brings it back.
+    await app.page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await key('/');
+    expect(await app.page.evaluate(() => (document.activeElement as HTMLInputElement).placeholder)).toBe('Hledat tabulku…');
+    await key('1', 'Alt');
+    await app.setValue('.find-table', 'D_CUST');
+    await app.page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await key('f');
+    expect((await app.texts('.focus-chip'))[0]).toMatch(/^Jen tok dat D_CUST/);
+    await key('Escape');
+    expect(await app.texts('.focus-chip')).toEqual([]);
   });
 
   it('narrows the diagram to a chosen part and marks the properties of a table', async () => {

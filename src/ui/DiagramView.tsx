@@ -33,6 +33,7 @@ import { findTableType } from '../core/tables.ts';
 import type { Area, DiagramNode, Model, Table } from '../core/types.ts';
 import { columnFindings, type Finding, type Issue } from '../core/validate.ts';
 import { useFlag, withLightTheme } from './prefs.ts';
+import { isTyping, useKeys } from './shortcuts.tsx';
 import type { ModelStore } from './useModelStore.ts';
 import { ViewBar } from './ViewBar.tsx';
 
@@ -332,6 +333,25 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
     setFocus({ codes, nodes: [], label: kind === 'flow' ? `tok dat ${what}` : kind === 'neighbours' ? `${what} a sousedé` : `výběr ${what}` });
     setMulti(new Set());
   };
+
+  useKeys((e) => {
+    if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === '+' || e.key === '=') zoomBy(1.2);
+    else if (e.key === '-') zoomBy(1 / 1.2);
+    else if (e.key === '0') fit();
+    else if (e.key.toLowerCase() === 'f') focusSelection('flow');
+    else if (e.key === 'Enter') {
+      const box = boxes.find((b) => b.key === selected);
+      if (box && !box.table.uid?.startsWith(EXTERNAL_UID)) onOpenTable(box.table.uid!);
+    } else if (e.key === 'Escape') {
+      if (focus) setFocus(undefined);
+      else {
+        setMulti(new Set());
+        setSelected(undefined);
+      }
+    } else return;
+    e.preventDefault();
+  });
 
   const autoLayout = async () => {
     if (focus) {

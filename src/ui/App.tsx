@@ -16,6 +16,7 @@ import { GlossaryView } from './GlossaryView.tsx';
 import { MappingsView } from './MappingsView.tsx';
 import { SettingsView, StandardsView } from './StandardsView.tsx';
 import { useLanguage, useTheme } from './prefs.ts';
+import { ShortcutsDialog, isTyping } from './shortcuts.tsx';
 import { SqlView } from './SqlView.tsx';
 import { EMPTY_TEST_SESSION, TestView } from './TestView.tsx';
 import { TablesView } from './TablesView.tsx';
@@ -89,7 +90,7 @@ export function App() {
   const [lastView, setLastView] = useState<Partial<Record<string, View>>>({});
   const tab = TABS.find((t) => t.views.includes(view)) ?? TABS[0];
   const [testSession, setTestSession] = useState(EMPTY_TEST_SESSION);
-  const [dialog, setDialog] = useState<'changes' | 'search' | 'renames' | 'replace'>();
+  const [dialog, setDialog] = useState<'changes' | 'search' | 'renames' | 'replace' | 'shortcuts'>();
   /** Glossary filter set by the search; changing it remounts the glossary view. */
   const [glossaryQuery, setGlossaryQuery] = useState('');
   const [error, setError] = useState<string>();
@@ -132,6 +133,29 @@ export function App() {
         else goForward();
         return;
       }
+      if (session && !e.ctrlKey && !e.metaKey && !document.querySelector('.modal-backdrop, .ask-dialog')) {
+        const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
+        if (e.altKey && digit && TABS[Number(digit) - 1]) {
+          e.preventDefault();
+          const target = TABS[Number(digit) - 1];
+          if (target !== tab) setView(lastView[target.label] ?? target.views[0]);
+          return;
+        }
+        if (!e.altKey && (e.key === 'F1' || (e.key === '?' && !isTyping(e)))) {
+          e.preventDefault();
+          setDialog('shortcuts');
+          return;
+        }
+        if (!e.altKey && e.key === '/' && !isTyping(e)) {
+          const field = document.querySelector<HTMLInputElement>('.view-bar input:not([type=checkbox])');
+          if (field) {
+            e.preventDefault();
+            field.focus();
+            field.select();
+          }
+          return;
+        }
+      }
       if (!(e.ctrlKey || e.metaKey) || !session) return;
       const key = e.key.toLowerCase();
       if (key === 's') {
@@ -160,7 +184,7 @@ export function App() {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('beforeunload', onUnload);
     };
-  }, [dirty, store, session, goBack, goForward]);
+  }, [dirty, store, session, goBack, goForward, tab, lastView]);
 
   /** Saves; when files changed on disk meanwhile, asks before overwriting them. */
   const saveModel = useCallback(() => {
@@ -282,6 +306,9 @@ export function App() {
                 </span>
               )}
             </button>
+            <button className="shortcuts-button" onClick={() => setDialog('shortcuts')} title={t('Klávesové zkratky (? nebo F1)')}>
+              ?
+            </button>
             {languageSelect}
             {themeButton}
             <span className="undo-buttons">
@@ -374,6 +401,7 @@ export function App() {
               </button>
             </div>
           )}
+          {dialog === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(undefined)} />}
           {dialog === 'changes' && (
             <ChangesDialog model={model} snapshot={session.snapshot} canSave={!isDemo} onSave={saveModel} onClose={() => setDialog(undefined)} />
           )}

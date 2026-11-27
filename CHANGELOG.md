@@ -3,9 +3,16 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.35.0 – 2026-11-27
+
+- Nálezy kontrol jsou vidět přímo v buňce mřížky sloupců: prázdný popis říká „chybí anglický popis“ / „chybí český popis“, popis končící tečkou, neznámý datový typ nebo příliš dlouhý kód mají buňku podtrženou a důvod napsaný hned pod hodnotou. Platí i pro standardní sloupce, jejichž popis z typu tabulky končí tečkou.
+- Klávesové zkratky: Alt+1 až Alt+7 přepínají záložky, lomítko skočí do hledání v liště pohledu, Alt+N založí tabulku nebo mapping, Alt+I otevře import, Alt+C skočí na nový sloupec. V mřížce sloupců Enter přejde na stejné pole o řádek níž (Shift+Enter výš), Alt+↑/↓ posune sloupec a Alt+Delete ho odebere. V diagramu +, −, 0, Enter, F (tok dat vybraných) a Esc.
+- Přehled všech zkratek se otevře klávesou ? nebo F1, případně tlačítkem „?“ v horní liště.
+- Jazyky aplikace jsou čeština, angličtina, španělština a francouzština (místo původních sedmi). Nic, co vkládá uživatel, se nepřekládá.
+
 ## 0.34.0 – 2026-11-27
 
-- Jazyk aplikace: v horní liště a na úvodní obrazovce je přepínač CZ / SK / EN / DE / FR / ES / IT. Volba se pamatuje v prohlížeči, výchozí je čeština.
+- Jazyk aplikace: v horní liště a na úvodní obrazovce je přepínač jazyka (od verze 0.35 CZ / EN / ES / FR). Volba se pamatuje v prohlížeči, výchozí je čeština.
 - První přeložená část je horní lišta se záložkami, hlášky o změnách na disku, obnově práce a přejmenování a úvodní obrazovka. Ostatní pohledy zatím zůstávají česky a budou následovat; text bez překladu se vždy zobrazí česky.
 
 ## 0.33.0 – 2026-11-27

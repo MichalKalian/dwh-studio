@@ -64,12 +64,17 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   Nález může nést `columns` (kódy sloupců) a `relation` (index vazby); podle nich UI značí řádky mřížek a sloupce v diagramu
   (`columnFindings`, `relationFindings`, komponenta `FindingMark`). Značí se jen chyby a varování, doporučení ne.
   Nález s `field` (`TableField`) zvýrazní pole v kartě vlastností tabulky (`fieldFindings`), tam včetně doporučení.
+  Nález s `columnField` patří jedné buňce mřížky sloupců (`cellFindings`): buňka je podtržená a důvod je napsaný pod hodnotou,
+  chybějící popis jako text v prázdném poli. Michal chce vidět rovnou, co je špatně, ne jen značku s nápovědou.
   Nové pravidlo přidej tam; varování a doporučení jde vypnout (`disabled_checks` v manifestu), chyby ne.
 - **Ovládání (přání Michala: jednotně, ne někdy nahoře a někdy vlevo):** nahoře se ovládá, vlevo se jen vybírá objekt.
   Každý pohled dává své ovládací prvky do lišty pod záložkami přes `ViewBar` (`src/ui/ViewBar.tsx`, portál do `.bar-slot`
   v `App.tsx`, kde jsou i podzáložky): filtry, hledání a volby vlevo, akce `align="right"`, formulář otevřený z lišty jako
   `className="wide"` (druhý řádek). Do levého panelu (`.sidebar`) ani do panelů na stránce nové ovládání nepřidávej.
   Akce nad jedním otevřeným objektem (Duplikovat, Smazat) jsou v záhlaví jeho editoru vpravo nahoře.
+- **Klávesové zkratky:** globální řeší `onKey` v `App.tsx`, zkratky pohledu hook `useKeys` ze `src/ui/shortcuts.tsx` (nespouští se,
+  když je otevřený dialog; písmena a číslice bez modifikátoru jen mimo pole, viz `isTyping`). Každou novou zkratku zapiš do
+  `SHORTCUTS` tamtéž, z toho se kreslí přehled (klávesa ? nebo F1). Používej `e.code` u kombinací s Alt (na Macu Alt mění znak).
 - **Dialogy:** nepoužívej `confirm`, `prompt` ani `alert`. Otázky a hlášky jdou přes `ask` v `src/ui/ask.tsx`
   (`await ask.confirm(text, DELETE)`, `ask.prompt`, `ask.alert`; zobrazuje je `AskHost` v `App.tsx`). Testy v prohlížeči
   na ně odpovídají samy (`__asked` v `e2e/helpers.ts`) a zapisují je do `app.dialogs`.
@@ -103,14 +108,15 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
 - **Barvy jsou tlumené** (přání Michala: žádné syté „pastelky“, má to působit jako firemní nástroj). Paleta typů tabulek
   a oblastí je v `src/core/palette.ts` a `src/defaults/table-types.yaml`; `calmColor` při načtení modelu staršího než
   formát 10 vymění dřívější syté výchozí barvy. Barvu používej střídmě (značka, tenký okraj), ne jako výplň ploch.
-- **Jazyk aplikace (CZ/SK/EN/DE/FR/ES/IT):** texty v kódu se píšou česky a obalují se `t('Český text', { param })` z
-  `src/core/i18n.ts`; český text je klíč do tabulky `src/i18n/texts.ts` (řádek = překlady v pořadí SK, EN, DE, FR, ES, IT).
+- **Jazyk aplikace (CZ + EN, ES, FR; rozhodnutí Michala: jen čeština a tři nejpoužívanější jazyky):** texty v kódu se píšou česky a obalují se `t('Český text', { param })` z
+  `src/core/i18n.ts`; český text je klíč do tabulky `src/i18n/texts.ts` (řádek = překlady v pořadí EN, ES, FR).
   Konstanty mimo render značí `tx('…')` a přeloží se až při zobrazení (`t(x.label)`), tvary podle počtu dává
   `tp(n, 'tabulka', 'tabulky', 'tabulek')`. Větu neskládej z kousků, dej ji celou s `{parametry}`. `i18n.test.ts` hlídá,
-  že každý použitý text má všech šest překladů, že tabulka nemá nepoužité řádky a že sedí `{parametry}`. Jazyk je
+  že každý použitý text má všechny tři překlady, že tabulka nemá nepoužité řádky a že sedí `{parametry}`. Jazyk je
   předvolba prohlížeče (`useLanguage` v `prefs.ts`, čte ji `App.tsx`, takže se po změně překreslí vše), výchozí čeština.
-  **Převedeno je zatím jen `App.tsx` a `Welcome.tsx`**; při úpravě jiného pohledu jeho texty převeď také. Obsah modelu
-  (názvy, popisy EN/CZ), generované SQL, dokumentace a `CHANGELOG.md` se nepřekládají.
+  **Převedeno je zatím jen `App.tsx`, `Welcome.tsx` a `shortcuts.tsx`**; při úpravě jiného pohledu jeho texty převeď také.
+  **Nepřekládá se nic, co vkládá nebo může vložit uživatel** (přání Michala): názvy a popisy v modelu, názvy typů tabulek,
+  vrstev, oblastí a pojmů glosáře, SQL. Nepřekládá se ani generované SQL, dokumentace a `CHANGELOG.md`.
 - **Předvolby prohlížeče** (tmavý režim, skrytí standardních sloupců, sbalená karta vlastností tabulky) jsou v localStorage (`src/ui/prefs.ts`),
   ne v modelu. Barvy piš jen přes CSS proměnné ve `styles.css`, jinak se rozbije tmavý režim; diagram je
   barví třídami `d-*` a export do SVG je převádí na atributy.
@@ -263,7 +269,8 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.31 – import více tabulek včetně vazeb ze sešitu Excelu (.xlsx), šablona sešitu ke stažení
    ✅ 0.32 – zvýraznění nálezů kontrol v mřížkách a diagramu, graf toku dat tabulkou a sloupcem (záložka Tok dat)
    ✅ 0.33 – výřez diagramu (výběr, tok dat, sousedé), zvýraznění polí v kartě vlastností, popisy bez tečky na konci
-   ✅ 0.34 – základ vícejazyčnosti (CZ/SK/EN/DE/FR/ES/IT): přepínač jazyka, přeložená horní lišta a úvodní obrazovka
+   ✅ 0.34 – základ vícejazyčnosti: přepínač jazyka, přeložená horní lišta a úvodní obrazovka
+   ✅ 0.35 – nálezy kontrol přímo v buňkách mřížky sloupců, klávesové zkratky s přehledem (`src/ui/shortcuts.tsx`), jazyky zúžené na CZ, EN, ES, FR
    ⏳ překlad zbylých pohledů (asi 1 300 textů ve 30 souborech UI a v hláškách jádra)
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.

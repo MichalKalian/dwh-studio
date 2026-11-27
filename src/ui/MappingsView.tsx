@@ -20,6 +20,7 @@ import { loadSql, qualifiedName } from '../core/sqlgen.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS, type LoadPattern, type Mapping, type Model, type SqlDialect } from '../core/types.ts';
 import { columnFindings, type Issue } from '../core/validate.ts';
 import { FindingMark } from './TableEditor.tsx';
+import { useKeys } from './shortcuts.tsx';
 import { DUCKDB_SOURCE, checkSql } from './duckdb.ts';
 import { useFlag } from './prefs.ts';
 import { SqlEditor } from './SqlEditor.tsx';
@@ -73,6 +74,13 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
     setNewTarget('');
     onSelect(m.uid);
   };
+  useKeys((e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.code !== 'KeyN') return;
+    e.preventDefault();
+    // Without a target table there is nothing to create yet: go and choose one.
+    if (newTarget) create();
+    else document.querySelector<HTMLSelectElement>('.view-bar select')?.focus();
+  });
 
   return (
     <div className="split">
@@ -91,7 +99,7 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
             </option>
           ))}
         </select>
-        <button className="primary" disabled={!newTarget} onClick={create} title={newTarget ? undefined : 'Nejdřív vyberte cílovou tabulku'}>
+        <button className="primary" disabled={!newTarget} onClick={create} title={newTarget ? 'Alt+N' : 'Nejdřív vyberte cílovou tabulku'}>
           + Nový mapping
         </button>
       </ViewBar>

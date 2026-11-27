@@ -287,7 +287,7 @@ describe('descriptions without a period, findings by property', () => {
     expect(found.map((i) => `${i.table ?? '-'}: ${i.message}`)).toEqual([
       '-: Typ tabulky „Staging“: popisy standardních sloupců končí tečkou (LOAD_TS, SRC_SYS_CD, BATCH_ID).',
       'CUST: Anglický popis tabulky končí tečkou.',
-      'CUST: Popisy sloupců končí tečkou: EMAIL.',
+      'CUST: Anglické popisy sloupců končí tečkou: EMAIL.',
     ]);
     const fields = fieldFindings(validateModel(dotted).filter((i) => i.table === 'CUST'));
     expect(fields.get('descriptionEn')).toEqual({ level: 'warning', text: 'Anglický popis tabulky končí tečkou.' });

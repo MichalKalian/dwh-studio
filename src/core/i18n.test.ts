@@ -58,9 +58,9 @@ describe('translations', () => {
     expect([1, 3, 7].map((n) => tp(n, 'chyba', 'chyby', 'chyb'))).toEqual(['error', 'errors', 'errors']);
     expect(t('Text, který v tabulce není')).toBe('Text, který v tabulce není');
     expect(locale()).toBe('en-GB');
-    setLanguage('sk');
-    expect([1, 3, 7].map((n) => tp(n, 'chyba', 'chyby', 'chyb'))).toEqual(['chyba', 'chyby', 'chýb']);
-    setLanguage('de');
-    expect(t('Zavřít')).toBe('Schließen');
+    setLanguage('es');
+    expect(t('Zavřít')).toBe('Cerrar');
+    setLanguage('fr');
+    expect(t('Uložit ({n})', { n: 2 })).toBe('Enregistrer (2)');
   });
 });

@@ -78,7 +78,14 @@ export interface Issue {
   relation?: number;
   /** Property of `table` the issue is about. */
   field?: TableField;
+  /** Property of each of `columns` the issue is about (a cell of the grid of columns). */
+  columnField?: ColumnField;
 }
+
+export type ColumnField = 'name' | 'code' | 'type' | 'descriptionEn' | 'descriptionCz';
+
+/** Key of a cell in `cellFindings`. */
+export const cellKey = (column: string, field: ColumnField): string => `${column}\n${field}`;
 
 export type TableField = 'name' | 'code' | 'type' | 'areas' | 'descriptionEn' | 'descriptionCz';
 
@@ -104,6 +111,10 @@ function collect(issues: Issue[], keys: (issue: Issue) => (string | number)[], m
 /** Findings per column code, from the issues of one table or one mapping. */
 export const columnFindings = (issues: Issue[]): Map<string, Finding> => collect(issues, (i) => i.columns ?? [], (i) => i.columnMessage ?? i.message);
 
+/** Findings per cell of the grid of columns (`cellKey`), from the issues of one table. */
+export const cellFindings = (issues: Issue[]): Map<string, Finding> =>
+  collect(issues, (i) => (i.columnField ? (i.columns ?? []).map((c) => cellKey(c, i.columnField!)) : []), (i) => i.columnMessage ?? i.message);
+
 /** Findings per property of a table, from the issues of one table. */
 export const fieldFindings = (issues: Issue[]): Map<string, Finding> => collect(issues, (i) => (i.field ? [i.field] : []));
 
@@ -118,7 +129,7 @@ function isSourceLayer(table: Table, model: Model): boolean {
 /** Checks the whole model and returns errors, warnings and recommendations for the UI. */
 export function validateModel(model: Model): Issue[] {
   const issues: Issue[] = [];
-  const add = (rule: CheckId, message: string, where: { table?: string; mapping?: string; words?: string[]; columns?: string[]; columnMessage?: string; relation?: number; field?: TableField } = {}) =>
+  const add = (rule: CheckId, message: string, where: { table?: string; mapping?: string; words?: string[]; columns?: string[]; columnMessage?: string; relation?: number; field?: TableField; columnField?: ColumnField } = {}) =>
     issues.push({ level: LEVEL[rule], rule, message, ...where });
 
   const scheme = activeScheme(model);
@@ -161,26 +172,29 @@ export function validateModel(model: Model): Issue[] {
     const colCodes = new Set<string>();
     const noEn: string[] = [];
     const noCz: string[] = [];
-    const periods: string[] = [];
+    const periodsEn: string[] = [];
+    const periodsCz: string[] = [];
     for (const c of t.columns) {
-      if (colCodes.has(c.code)) add('column_duplicate', `Sloupec ${c.code} je v tabulce vícekrát.`, { ...at, columns: [c.code] });
+      if (colCodes.has(c.code)) add('column_duplicate', `Sloupec ${c.code} je v tabulce vícekrát.`, { ...at, columns: [c.code], columnField: 'code' });
       colCodes.add(c.code);
-      if (c.code.length > naming.maxLength) add('code_length', `Kód sloupce ${c.code} je delší než ${naming.maxLength} znaků.`, { ...at, columns: [c.code] });
-      if (!physicalType('duckdb', c.type)) add('column_type', `Sloupec ${c.code} má neznámý datový typ „${c.type}“.`, { ...at, columns: [c.code] });
+      if (c.code.length > naming.maxLength) add('code_length', `Kód sloupce ${c.code} je delší než ${naming.maxLength} znaků.`, { ...at, columns: [c.code], columnField: 'code' });
+      if (!physicalType('duckdb', c.type)) add('column_type', `Sloupec ${c.code} má neznámý datový typ „${c.type}“.`, { ...at, columns: [c.code], columnField: 'type' });
       if (c.origin === 'user') {
         if (!c.codeLocked) {
           const unknown = index.generate(c.name, naming).unknownWords;
-          if (unknown.length) add('glossary_word', `Sloupec „${c.name}“ obsahuje slova mimo glosář: ${unknown.join(', ')}.`, { ...at, words: unknown, columns: [c.code] });
+          if (unknown.length) add('glossary_word', `Sloupec „${c.name}“ obsahuje slova mimo glosář: ${unknown.join(', ')}.`, { ...at, words: unknown, columns: [c.code], columnField: 'name' });
         }
         if (!c.descriptionEn?.trim()) noEn.push(c.code);
         if (!c.descriptionCz?.trim()) noCz.push(c.code);
-        if (endsWithPeriod(c.descriptionEn) || endsWithPeriod(c.descriptionCz)) periods.push(c.code);
+        if (endsWithPeriod(c.descriptionEn)) periodsEn.push(c.code);
+        if (endsWithPeriod(c.descriptionCz)) periodsCz.push(c.code);
       }
     }
     // One issue per table, not per column: a new table would otherwise bury everything else.
-    if (noEn.length) add('description_en', `Sloupce bez anglického popisu: ${noEn.join(', ')}.`, { ...at, columns: noEn, columnMessage: 'Sloupec nemá anglický popis.' });
-    if (periods.length) add('description_period', `Popisy sloupců končí tečkou: ${periods.join(', ')}.`, { ...at, columns: periods, columnMessage: 'Popis sloupce končí tečkou.' });
-    if (noCz.length) add('description_cz', `Sloupce bez českého popisu: ${noCz.join(', ')}.`, { ...at, columns: noCz, columnMessage: 'Sloupec nemá český popis.' });
+    if (noEn.length) add('description_en', `Sloupce bez anglického popisu: ${noEn.join(', ')}.`, { ...at, columns: noEn, columnMessage: 'Sloupec nemá anglický popis.', columnField: 'descriptionEn' });
+    if (periodsEn.length) add('description_period', `Anglické popisy sloupců končí tečkou: ${periodsEn.join(', ')}.`, { ...at, columns: periodsEn, columnMessage: 'Popis končí tečkou.', columnField: 'descriptionEn' });
+    if (periodsCz.length) add('description_period', `České popisy sloupců končí tečkou: ${periodsCz.join(', ')}.`, { ...at, columns: periodsCz, columnMessage: 'Popis končí tečkou.', columnField: 'descriptionCz' });
+    if (noCz.length) add('description_cz', `Sloupce bez českého popisu: ${noCz.join(', ')}.`, { ...at, columns: noCz, columnMessage: 'Sloupec nemá český popis.', columnField: 'descriptionCz' });
 
     if (type) {
       const source = isSourceLayer(t, model);

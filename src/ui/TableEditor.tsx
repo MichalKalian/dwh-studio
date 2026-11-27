@@ -5,6 +5,7 @@ import { dataFlow, tableColumnLineage } from '../core/lineage.ts';
 import {
   baseCodeOf,
   createContext as createModelContext,
+  endsWithPeriod,
   findTableType,
   duplicateTable,
   moveColumns,
@@ -15,8 +16,9 @@ import { mainArea } from '../core/diagram.ts';
 import { createMapping } from '../core/mappings.ts';
 import { qualifiedName, tableScript, type CommentLanguage } from '../core/sqlgen.ts';
 import { WORK_STATUSES, type Cardinality, type Column, type Model, type Relation, type Table, type WorkStatus } from '../core/types.ts';
-import { columnFindings, fieldFindings, relationFindings, type Finding, type Issue, type TableField } from '../core/validate.ts';
+import { cellFindings, cellKey, columnFindings, fieldFindings, relationFindings, type ColumnField, type Finding, type Issue, type TableField } from '../core/validate.ts';
 import { FlowGraph } from './FlowGraph.tsx';
+import { useKeys } from './shortcuts.tsx';
 import { useFlag, usePref } from './prefs.ts';
 import { SqlOutput } from './SqlOutput.tsx';
 import { StatusDot } from './StatusFields.tsx';
@@ -62,6 +64,18 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
   // Recommendations (missing descriptions…) stay on the Kontrola tab; marking them would mark every row.
   const byColumn = useMemo(() => columnFindings(issues.filter((i) => i.level !== 'info')), [issues]);
   const byRelation = useMemo(() => relationFindings(issues.filter((i) => i.level !== 'info')), [issues]);
+  /** What was found about one cell of the grid; recommendations (a missing description) included. */
+  const byCell = useMemo(() => cellFindings(issues), [issues]);
+  /** Rows with a finding that belongs to no single cell get the mark at the name. */
+  const byRow = useMemo(() => columnFindings(issues.filter((i) => i.level !== 'info' && !i.columnField)), [issues]);
+  const cellOf = (c: Column, field: ColumnField): Finding | undefined => {
+    const found = byCell.get(cellKey(c.code, field));
+    if (found || c.origin === 'user' || (field !== 'descriptionEn' && field !== 'descriptionCz')) return found;
+    // Descriptions of standard columns come from the table type; the check reports them once, for the type.
+    return endsWithPeriod(c[field]) ? { level: 'warning', text: 'Popis končí tečkou. Opravíte ho v typu tabulky (Standardy), nebo všechny najednou tlačítkem „Odebrat tečky z popisů“ na záložce Kontrola.' } : undefined;
+  };
+  const cellClass = (f: Finding | undefined) => (f ? `cell-finding ${f.level}` : undefined);
+  const cellNote = (f: Finding | undefined) => f && <span className={`cell-note ${f.level}`}>{f.text}</span>;
   // The few properties of a table are marked with everything found, recommendations included.
   const byField = useMemo(() => fieldFindings(issues), [issues]);
   const marked = (field: TableField) => (byField.has(field) ? ` has-finding ${byField.get(field)!.level}` : '');
@@ -93,6 +107,47 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
   /** Indices of the columns ticked for a bulk action. */
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [bulkType, setBulkType] = useState('');
+  const SECTIONS = ['columns', 'relations', 'mappings', 'lineage', 'ddl', 'checks'];
+  useKeys((e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.code === 'KeyC') {
+      e.preventDefault();
+      setSection('columns');
+      // The field exists once the section is drawn.
+      setTimeout(() => document.querySelector<HTMLInputElement>('.editor .add-row input')?.focus(), 0);
+    } else if (e.key === 'PageDown' || e.key === 'PageUp') {
+      e.preventDefault();
+      const at = Math.max(0, SECTIONS.indexOf(section));
+      setSection(SECTIONS[(at + (e.key === 'PageDown' ? 1 : SECTIONS.length - 1)) % SECTIONS.length]);
+    }
+  });
+  /** Keys inside the grid of columns: Enter walks down a grid column, Alt+arrows move the row, Alt+Delete removes it. */
+  const gridKey = (e: React.KeyboardEvent) => {
+    const td = (e.target as HTMLElement).closest('td');
+    const tr = td?.closest('tr');
+    if (!td || !tr || e.ctrlKey || e.metaKey) return;
+    const cell = [...tr.children].indexOf(td);
+    const index = Number(tr.dataset.index);
+    const fieldOf = (row: Element | null | undefined) => row?.children[cell]?.querySelector<HTMLElement>('input:not([disabled]), textarea');
+    const focusColumn = (i: number) => setTimeout(() => fieldOf(tr.parentElement?.querySelector(`tr[data-index="${i}"]`))?.focus(), 0);
+    if (e.key === 'Enter' && !e.altKey) {
+      e.preventDefault();
+      let row = e.shiftKey ? tr.previousElementSibling : tr.nextElementSibling;
+      while (row && !fieldOf(row)) row = e.shiftKey ? row.previousElementSibling : row.nextElementSibling;
+      // After the last column the next thing to do is to add one.
+      (fieldOf(row) ?? (e.shiftKey ? null : document.querySelector<HTMLInputElement>('.editor .add-row input')))?.focus();
+    } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      const to = index + (e.key === 'ArrowUp' ? -1 : 1);
+      if (table.columns[to]?.origin !== 'user') return;
+      moveColumn(index, to - index);
+      focusColumn(to);
+    } else if (e.altKey && e.key === 'Delete') {
+      e.preventDefault();
+      setColumns(table.columns.filter((_, j) => j !== index));
+      focusColumn(Math.min(index, table.columns.length - 2));
+    }
+  };
   /** Drag and drop of rows: the dragged row and where it would land (index to insert before). */
   const [dragged, setDragged] = useState<number>();
   const [dropAt, setDropAt] = useState<number>();
@@ -412,7 +467,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             <th />
           </tr>
         </thead>
-        <tbody>
+        <tbody onKeyDown={gridKey}>
           {table.columns.map((c, i) => {
             const fixed = c.origin === 'standard' || c.origin === 'historized';
             if (hideStandard && c.origin === 'standard') return null;
@@ -420,6 +475,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             return (
               <tr
                 key={i}
+                data-index={i}
                 className={`${byColumn.has(c.code) ? `finding-${byColumn.get(c.code)!.level}` : ''} ${fixed ? 'fixed' : ''} ${picked.has(i) ? 'picked' : ''} ${dragged !== undefined && dropAt === i ? 'drop-before' : ''} ${dragged !== undefined && dropAt === i + 1 && i === table.columns.length - 1 ? 'drop-after' : ''}`}
                 onDragOver={(e) => {
                   if (dragged === undefined) return;
@@ -467,14 +523,15 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                 <td>
                   {fixed ? c.name : <input value={c.name} onChange={(e) => updateColumn(i, { name: e.target.value })} />}
                   {ORIGIN_LABEL[c.origin ?? 'user'] && <span className="badge">{ORIGIN_LABEL[c.origin ?? 'user']}</span>}
-                  <FindingMark finding={byColumn.get(c.code)} />
+                  <FindingMark finding={byRow.get(c.code)} />
+                  {!unknown.length && cellNote(cellOf(c, 'name'))}
                   {unknown.length > 0 && (
                     <div>
                       <UnknownWords words={unknown} model={model} store={store} />
                     </div>
                   )}
                 </td>
-                <td>
+                <td className={cellClass(cellOf(c, 'code'))}>
                   {fixed ? (
                     <code>{c.code}</code>
                   ) : (
@@ -485,13 +542,15 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                       onChange={(e) => updateColumn(i, { code: e.target.value.toUpperCase() })}
                     />
                   )}
+                  {cellNote(cellOf(c, 'code'))}
                 </td>
-                <td>
+                <td className={cellClass(cellOf(c, 'type'))}>
                   {fixed ? (
                     c.type
                   ) : (
                     <input list="logical-types" value={c.type} onChange={(e) => updateColumn(i, { type: e.target.value })} />
                   )}
+                  {cellNote(cellOf(c, 'type'))}
                 </td>
                 <td className="center">
                   <input type="checkbox" disabled={fixed} checked={!!c.pk} onChange={(e) => updateColumn(i, { pk: e.target.checked || undefined })} />
@@ -502,19 +561,23 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                 <td className="center">
                   <input type="checkbox" disabled={fixed} checked={c.nullable !== false} onChange={(e) => updateColumn(i, { nullable: e.target.checked })} />
                 </td>
-                <td>
+                <td className={cellClass(cellOf(c, 'descriptionEn'))}>
                   {fixed ? (
                     <span className="muted small">{c.descriptionEn}</span>
                   ) : (
-                    <textarea rows={1} lang="en" value={c.descriptionEn ?? ''} onChange={(e) => updateColumn(i, { descriptionEn: e.target.value || undefined })} />
+                    <textarea rows={1} lang="en" placeholder={c.descriptionEn ? undefined : 'chybí anglický popis'} value={c.descriptionEn ?? ''} onChange={(e) => updateColumn(i, { descriptionEn: e.target.value || undefined })} />
                   )}
+                  {/* An empty description says so in the field itself; anything else is written under it. */}
+                  {c.descriptionEn ? cellNote(cellOf(c, 'descriptionEn')) : null}
                 </td>
-                <td>
+                <td className={cellClass(cellOf(c, 'descriptionCz'))}>
                   {fixed ? (
                     <span className="muted small">{c.descriptionCz}</span>
                   ) : (
-                    <textarea rows={1} lang="cs" value={c.descriptionCz ?? ''} onChange={(e) => updateColumn(i, { descriptionCz: e.target.value || undefined })} />
+                    <textarea rows={1} lang="cs" placeholder={c.descriptionCz ? undefined : 'chybí český popis'} value={c.descriptionCz ?? ''} onChange={(e) => updateColumn(i, { descriptionCz: e.target.value || undefined })} />
                   )}
+                  {/* An empty description says so in the field itself; anything else is written under it. */}
+                  {c.descriptionCz ? cellNote(cellOf(c, 'descriptionCz')) : null}
                 </td>
                 <td className="actions">
                   {!fixed && (
