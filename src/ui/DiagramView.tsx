@@ -37,7 +37,7 @@ import { columnFindings, type Finding, type Issue } from '../core/validate.ts';
 import { useFlag, usePref, withLightTheme } from './prefs.ts';
 import { isTyping, useKeys } from './shortcuts.tsx';
 import type { ModelStore } from './useModelStore.ts';
-import { ViewBar } from './ViewBar.tsx';
+import { BarMenu, ViewBar } from './ViewBar.tsx';
 import { t, tp } from '../core/i18n.ts';
 
 const FALLBACK_COLOR = '#475569';
@@ -511,29 +511,6 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
             </option>
           ))}
         </select>
-        <select value={columnDisplay} onChange={(e) => setColumnDisplay(e.target.value as ColumnDisplay)} title={t('Zobrazení sloupců')}>
-          <option value="all">{t('Všechny sloupce')}</option>
-          <option value="keys">{t('Jen klíče (PK, BK, FK)')}</option>
-          <option value="none">{t('Jen tabulky')}</option>
-        </select>
-        {columnDisplay !== 'none' && (
-          <label className="check" title={t('Skryje sloupce dané typem tabulky (auditní sloupce); klíče zůstanou')}>
-            <input type="checkbox" checked={hideStandard} onChange={(e) => setHideStandard(e.target.checked)} />
-            {t('skrýt standardní sloupce')}
-          </label>
-        )}
-        {byAreas && (
-          <label className="check" title={t('Tabulka ve více oblastech se zakreslí v každé z nich; mimo svou hlavní oblast jako zástupce (čárkovaný rámeček).')}>
-            <input type="checkbox" checked={everyArea} onChange={(e) => setEveryArea(e.target.checked)} />
-            {t('tabulku v každé její oblasti')}
-          </label>
-        )}
-        {diagramId !== ALL_DIAGRAM && !byAreas && !lineage && (
-          <label className="check">
-            <input type="checkbox" checked={includeRelated} onChange={(e) => setIncludeRelated(e.target.checked)} />
-            {t('navázané tabulky z jiných oblastí')}
-          </label>
-        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -558,19 +535,45 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
             ))}
           </datalist>
         </form>
+        <BarMenu label={t('Zobrazení')} title={t('Jak diagram vypadá: sloupce v tabulkách, tabulky z jiných oblastí, zvýraznění po výběru tabulky')}>
+          <label>
+            {t('Sloupce v tabulkách')}
+            <select className="column-display" value={columnDisplay} onChange={(e) => setColumnDisplay(e.target.value as ColumnDisplay)}>
+              <option value="all">{t('Všechny sloupce')}</option>
+              <option value="keys">{t('Jen klíče (PK, BK, FK)')}</option>
+              <option value="none">{t('Jen tabulky')}</option>
+            </select>
+          </label>
+          {columnDisplay !== 'none' && (
+            <label className="check" title={t('Skryje sloupce dané typem tabulky (auditní sloupce); klíče zůstanou')}>
+              <input type="checkbox" checked={hideStandard} onChange={(e) => setHideStandard(e.target.checked)} />
+              {t('skrýt standardní sloupce')}
+            </label>
+          )}
+          {byAreas && (
+            <label className="check" title={t('Tabulka ve více oblastech se zakreslí v každé z nich; mimo svou hlavní oblast jako zástupce (čárkovaný rámeček).')}>
+              <input type="checkbox" checked={everyArea} onChange={(e) => setEveryArea(e.target.checked)} />
+              {t('tabulku v každé její oblasti')}
+            </label>
+          )}
+          {diagramId !== ALL_DIAGRAM && !byAreas && !lineage && (
+            <label className="check">
+              <input type="checkbox" checked={includeRelated} onChange={(e) => setIncludeRelated(e.target.checked)} />
+              {t('navázané tabulky z jiných oblastí')}
+            </label>
+          )}
+          {!lineage && (
+            <label title={t('Po výběru tabulky zůstanou výrazné jen tabulky a vazby, které s ní souvisejí; ostatní zesvětlají. Nepřímé vazby = vše, na co tabulka odkazuje, a vše, co odkazuje na ni, přes libovolný počet kroků.')}>
+              {t('Po výběru tabulky zvýraznit')}
+              <select className="highlight-select" value={highlight} onChange={(e) => setHighlight(e.target.value)}>
+                <option value="direct">{t('přímé vazby')}</option>
+                <option value="all">{t('i nepřímé vazby')}</option>
+                <option value="off">{t('nic')}</option>
+              </select>
+            </label>
+          )}
+        </BarMenu>
         {multi.size > 1 && <span className="small muted">{t('vybráno')} {multi.size}</span>}
-        {!lineage && (
-          <select
-            className="highlight-select"
-            value={highlight}
-            onChange={(e) => setHighlight(e.target.value)}
-            title={t('Po výběru tabulky zůstanou výrazné jen tabulky a vazby, které s ní souvisejí; ostatní zesvětlají. Nepřímé vazby = vše, na co tabulka odkazuje, a vše, co odkazuje na ni, přes libovolný počet kroků.')}
-          >
-            <option value="direct">{t('Zvýraznit: přímé vazby')}</option>
-            <option value="all">{t('Zvýraznit: i nepřímé vazby')}</option>
-            <option value="off">{t('Zvýraznit: nic')}</option>
-          </select>
-        )}
         <select
           className="focus-select"
           value=""

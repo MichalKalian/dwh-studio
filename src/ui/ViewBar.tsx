@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 /**
@@ -20,4 +20,39 @@ interface Props {
 export function ViewBar({ children, align = 'left', className = '' }: Props) {
   const slot = useContext(BarSlot);
   return slot ? createPortal(<div className={`view-tools ${align === 'right' ? 'right' : ''} ${className}`}>{children}</div>, slot) : null;
+}
+
+/**
+ * A button of the bar that opens a small panel under it: options that are set once in a while
+ * (how a view looks) live there, so that the bar itself stays one row of selects and buttons.
+ * The panel closes with Escape or a click elsewhere; its controls stay in the page while closed.
+ */
+export function BarMenu({ label, title, children }: { label: string; title?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  return (
+    <div className="bar-menu" ref={root}>
+      <button className={open ? 'active-toggle' : ''} aria-expanded={open} title={title} onClick={() => setOpen(!open)}>
+        {label} ▾
+      </button>
+      <div className="bar-menu-panel" hidden={!open}>
+        {children}
+      </div>
+    </div>
+  );
 }

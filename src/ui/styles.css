@@ -1630,9 +1630,6 @@ table.grid tr.finding-warning > td {
 .field-finding.warning {
   color: var(--warn);
 }
-.diagram-toolbar .highlight-select {
-  width: 200px;
-}
 .diagram-toolbar .layout-select {
   width: 110px;
 }
@@ -2772,4 +2769,40 @@ table.usage-grid tr.usage-use td:first-child {
 }
 .topbar a.pull-request:hover {
   border-color: var(--bar-muted);
+}
+
+/* A menu of the view bar: a button with a small panel of options under it */
+.bar-menu {
+  position: relative;
+}
+.bar-menu-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  min-width: 290px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+}
+.bar-menu-panel[hidden] {
+  display: none;
+}
+.bar-menu-panel label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  white-space: nowrap;
+}
+.bar-menu-panel label.check {
+  justify-content: flex-start;
+  gap: 6px;
+}
+.bar-menu-panel select {
+  width: 170px;
 }

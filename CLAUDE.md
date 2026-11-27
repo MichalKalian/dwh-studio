@@ -78,6 +78,9 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   Každý pohled dává své ovládací prvky do lišty pod záložkami přes `ViewBar` (`src/ui/ViewBar.tsx`, portál do `.bar-slot`
   v `App.tsx`, kde jsou i podzáložky): filtry, hledání a volby vlevo, akce `align="right"`, formulář otevřený z lišty jako
   `className="wide"` (druhý řádek). Do levého panelu (`.sidebar`) ani do panelů na stránce nové ovládání nepřidávej.
+  **Lišta musí zůstat jeden řádek stejných prvků** (výběry a tlačítka; Michalovi vadila lišta na tři řádky s mixem zaškrtávátek):
+  volby, které se nastavují jen občas (jak pohled vypadá), dávej do nabídky `BarMenu` z `ViewBar.tsx` (v diagramu „Zobrazení“),
+  ne jako další zaškrtávátka do lišty.
   Akce nad jedním otevřeným objektem (Duplikovat, Smazat) jsou v záhlaví jeho editoru vpravo nahoře.
 - **Klávesové zkratky:** globální řeší `onKey` v `App.tsx`, zkratky pohledu hook `useKeys` ze `src/ui/shortcuts.tsx` (nespouští se,
   když je otevřený dialog; písmena a číslice bez modifikátoru jen mimo pole, viz `isTyping`). Každou novou zkratku zapiš do

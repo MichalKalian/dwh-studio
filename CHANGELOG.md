@@ -3,6 +3,10 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.41.1 – 2026-11-27
+
+- Lišta diagramu je zase jeden řádek: volby vzhledu (sloupce v tabulkách, skrytí standardních sloupců, tabulka v každé oblasti, navázané tabulky z jiných oblastí, zvýraznění po výběru) se přestěhovaly do jedné nabídky „Zobrazení“. V liště zůstal výběr diagramu a vrstvy, hledání tabulky, „Zobrazit jen…“ a vpravo přiblížení, rozložení a export.
+
 ## 0.41.0 – 2026-11-27
 
 - Diagram po výběru tabulky zvýrazní, s čím souvisí: vybraná tabulka, tabulky s ní svázané a vazby mezi nimi zůstanou výrazné (vazby v barvě akcentu), ostatní tabulky a vazby zesvětlají. V liště se volí „Zvýraznit: přímé vazby“ (výchozí), „i nepřímé vazby“ nebo „nic“.
