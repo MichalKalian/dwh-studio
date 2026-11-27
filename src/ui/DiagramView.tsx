@@ -87,6 +87,8 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
   /** Data lineage: tables connected by the mappings that load them, instead of by relations. */
   const lineage = diagramId === LINEAGE_DIAGRAM;
   const [everyArea, setEveryArea] = useFlag('diagramEveryArea');
+  /** The legend can be folded away; it covers a good part of a small window. */
+  const [legendOpen, setLegendOpen] = useFlag('diagramLegend', true);
   /** In the diagram by areas: draw a table in each of its areas (as a shortcut outside its main one). */
   const shortcuts = byAreas && everyArea;
   const drag = useRef<Drag>(undefined);
@@ -616,6 +618,11 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
           <Minimap boxes={boxes} positions={positions} display={display} colorOf={colorOf} view={view} size={size} onMove={(x, y) => setView((v) => ({ ...v, x: size.w / 2 - x * v.k, y: size.h / 2 - y * v.k }))} />
         )}
         <div className="legend">
+          <button className="legend-toggle" aria-expanded={legendOpen} title={legendOpen ? 'Sbalit legendu' : 'Rozbalit legendu'} onClick={() => setLegendOpen(!legendOpen)}>
+            <span className="caret">{legendOpen ? '▾' : '▸'}</span> Legenda
+          </button>
+          {legendOpen && (
+            <>
           {usedTypes.map((tt) => (
             <div key={tt.id}>
               <span className="swatch" style={{ background: tt.color ?? FALLBACK_COLOR }} />
@@ -630,6 +637,8 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
           </div>
           {lineage && <div className="muted small">Šipka = mapping (zdroj → cíl). Klik na tabulku zvýrazní její tok.</div>}
           <div className="muted small">Dvojklik otevře tabulku · Shift+klik nebo Shift+tažení vybere více</div>
+            </>
+          )}
         </div>
       </div>
     </div>

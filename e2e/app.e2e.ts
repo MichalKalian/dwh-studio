@@ -135,6 +135,11 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     await app.page.mouse.click(map.x + map.width * 0.8, map.y + map.height * 0.8);
     await sleep(200);
     expect((await drawn()).view).not.toBe(far.view);
+    // The legend folds away (it covers a good part of a small window).
+    expect((await app.page.$$('.legend .swatch')).length).toBe(6);
+    await app.click('▾ Legenda');
+    expect((await app.page.$$('.legend .swatch')).length).toBe(0);
+    await app.click('▸ Legenda');
     // Zoomed in, the boxes list their columns again.
     for (let i = 0; i < 6; i++) await app.click('+');
     const near = await drawn();

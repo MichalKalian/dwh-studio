@@ -3,6 +3,10 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.28.1 – 2026-11-27
+
+- Legendu diagramu lze sbalit kliknutím na „Legenda“ (pamatuje se v prohlížeči); v menším okně zakrývala velkou část diagramu.
+
 ## 0.28.0 – 2026-11-27
 
 - Větev gitu v horní liště: když je otevřená složka kořenem repozitáře, ukazuje se vedle názvu modelu aktuální větev (čte se z `.git/HEAD`). Po přepnutí větve v gitu se údaj obnoví při návratu do okna.
