@@ -3,6 +3,10 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.37.0 – 2026-11-27
+
+- Standardní sloupce se v mřížce sloupců tabulky i v mřížce mappingu sbalují tenkým řádkem na prvním místě: „▸ Standardní sloupce (6 skryto, kliknutím zobrazíte)“. Kliknutím se rozbalí, dalším kliknutím zase schovají. Zaškrtávátko „Skrýt standardní sloupce“ nad mřížkou zmizelo; volba se dál pamatuje a platí i pro diagram.
+
 ## 0.36.2 – 2026-11-27
 
 - Pole v mřížkách (sloupce tabulky, vazby, výrazy mappingu, glosář, testovací data) zabírají celou buňku: kliknutí kamkoli do buňky ji začne upravovat, okraj kolem pole už klikání nezmenšuje.

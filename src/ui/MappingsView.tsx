@@ -17,10 +17,11 @@ import { groupByLayer } from '../core/layers.ts';
 import { mappingColumnLineage } from '../core/lineage.ts';
 import { formatSql } from '../core/sqlformat.ts';
 import { loadSql, qualifiedName } from '../core/sqlgen.ts';
-import { LOAD_PATTERNS, SQL_DIALECTS, type LoadPattern, type Mapping, type Model, type SqlDialect } from '../core/types.ts';
+import { LOAD_PATTERNS, SQL_DIALECTS, type Column, type LoadPattern, type Mapping, type Model, type SqlDialect } from '../core/types.ts';
 import { columnFindings, type Issue } from '../core/validate.ts';
 import { FindingMark } from './TableEditor.tsx';
 import { useKeys } from './shortcuts.tsx';
+import { StandardRow } from './StandardRow.tsx';
 import { DUCKDB_SOURCE, checkSql } from './duckdb.ts';
 import { useFlag } from './prefs.ts';
 import { SqlEditor } from './SqlEditor.tsx';
@@ -184,6 +185,8 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
   const sourceCols = useMemo(() => sourceColumns(mapping, model), [mapping, model]);
   const columnSources = useMemo(() => mappingColumnLineage(mapping, model), [mapping, model]);
   const byColumn = useMemo(() => columnFindings(issues.filter((i) => i.level !== 'info')), [issues]);
+  /** Standard columns the load pattern fills by itself: nothing to see or do there, so they can be folded away. */
+  const foldable = (c: Column) => c.origin === 'standard' && !expressionOf(mapping, c.code).trim() && !byColumn.has(c.code);
   /** Maps target columns from source columns and says which ones the Source SQL could not take. */
   const mapSources = (pairs: Parameters<typeof mapFromSource>[1]) => {
     if (pairs.length === 0) {
@@ -428,9 +431,6 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
               {t('namapováno {mapped} z {all}', { mapped: mappedCount, all: target.columns.length })}
             </span>
           )}
-          <label className="inline check small" title={t('Skryje standardní sloupce bez výrazu (doplní je vzor plnění)')}>
-            <input type="checkbox" checked={hideStandard} onChange={(e) => setHideStandard(e.target.checked)} /> {t('Skrýt standardní sloupce')}
-          </label>
           <button
             disabled={!target || sourceCols.length === 0}
             onClick={() => target && mapSources(matchByName(mapping, target, model))}
@@ -458,8 +458,15 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
             </tr>
           </thead>
           <tbody>
+            <StandardRow
+              count={target.columns.filter(foldable).length}
+              hidden={hideStandard}
+              onToggle={setHideStandard}
+              colSpan={sourceCols.length > 0 ? 4 : 3}
+              title={t('Skryje standardní sloupce bez výrazu (doplní je vzor plnění)')}
+            />
             {target.columns
-              .filter((c) => !(hideStandard && c.origin === 'standard' && !expressionOf(mapping, c.code).trim() && !byColumn.has(c.code)))
+              .filter((c) => !(hideStandard && foldable(c)))
               .map((c) => (
               <tr key={c.code} className={`${c.origin === 'standard' ? 'fixed' : ''} ${byColumn.has(c.code) ? `finding-${byColumn.get(c.code)!.level}` : ''}`}>
                 <td title={c.name}>

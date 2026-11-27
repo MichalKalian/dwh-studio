@@ -224,7 +224,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(await app.page.$$('.columns-grid tr.finding-warning, .columns-grid tr.finding-error')).toHaveLength(0);
     // A type no dialect knows: the row, the tab of the section and the column in the diagram are marked.
     await app.page.evaluate(() => {
-      const row = [...document.querySelectorAll('.columns-grid tbody tr')].find((r) => [...r.querySelectorAll('input')].some((i) => i.value === 'EMAIL'))!;
+      const row = [...document.querySelectorAll('.columns-grid tbody tr:not(.fold-row)')].find((r) => [...r.querySelectorAll('input')].some((i) => i.value === 'EMAIL'))!;
       const input = [...row.querySelectorAll('input')].find((i) => i.value.startsWith('string'))!;
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'nonsense');
       input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -340,6 +340,30 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(await app.texts('.focus-chip')).toEqual([]);
   });
 
+  it('folds the standard columns behind the first row of a grid', async () => {
+    await demo();
+    const rows = (grid: string) => app.page.$$eval(`${grid} tbody tr:not(.fold-row)`, (r) => r.length);
+    const fold = async () => {
+      await app.page.$eval('.fold-toggle', (b) => (b as HTMLElement).click());
+      await sleep(250);
+    };
+    await app.openTable('CUST');
+    expect((await app.texts('.columns-grid .fold-toggle'))[0]).toBe('▾ Standardní sloupce (6)');
+    expect(await rows('.columns-grid')).toBe(14);
+    await fold();
+    expect((await app.texts('.columns-grid .fold-toggle'))[0]).toBe('▸ Standardní sloupce (6 skryto, kliknutím zobrazíte)');
+    expect(await rows('.columns-grid')).toBe(8);
+    if (process.env.SHOTS) await app.page.screenshot({ path: join(process.env.SHOTS, 'fold-table.png') });
+    // The same choice holds in the mapping: standard columns the load pattern fills are folded, mapped ones stay.
+    await app.openMapping('CORE_CUST_MERGE');
+    expect((await app.texts('.fold-toggle'))[0]).toMatch(/^▸ Standardní sloupce \(\d skryto/);
+    const folded = await rows('table.grid:has(.fold-toggle)');
+    if (process.env.SHOTS) await app.page.screenshot({ path: join(process.env.SHOTS, 'fold-mapping.png') });
+    await fold();
+    expect(await rows('table.grid:has(.fold-toggle)')).toBe(14);
+    expect(folded).toBeLessThan(14);
+  });
+
   it('narrows the diagram to a chosen part and marks the properties of a table', async () => {
     await demo();
     const shot = async (name: string) => process.env.SHOTS && (await app.page.screenshot({ path: join(process.env.SHOTS, `${name}.png`) }));
@@ -379,7 +403,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
   it('offers to rewrite Source SQL after a rename, with a preview', async () => {
     await demo();
     await app.openTable('STG_PROD');
-    const code = await app.page.evaluateHandle(() => [...document.querySelectorAll('table.columns-grid tbody tr')].find((r) => (r.children[1].querySelector('input') as HTMLInputElement | null)?.value === 'Product Name')!.children[2].querySelector('input')!);
+    const code = await app.page.evaluateHandle(() => [...document.querySelectorAll('table.columns-grid tbody tr:not(.fold-row)')].find((r) => (r.children[1].querySelector('input') as HTMLInputElement | null)?.value === 'Product Name')!.children[2].querySelector('input')!);
     await (code as unknown as { focus(): Promise<void> }).focus();
     await app.page.keyboard.type('_TXT', { delay: 20 });
     await sleep(900);
@@ -397,7 +421,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     const before = (await app.file('repo', 'tables/STG_PROD.yaml'))!;
     expect(idOf(before, 'PROD_NM')).toMatch(/^c\w+$/);
     await app.openTable('STG_PROD');
-    const code = await app.page.evaluateHandle(() => [...document.querySelectorAll('table.columns-grid tbody tr')].find((r) => (r.children[1].querySelector('input') as HTMLInputElement | null)?.value === 'Product Name')!.children[2].querySelector('input')!);
+    const code = await app.page.evaluateHandle(() => [...document.querySelectorAll('table.columns-grid tbody tr:not(.fold-row)')].find((r) => (r.children[1].querySelector('input') as HTMLInputElement | null)?.value === 'Product Name')!.children[2].querySelector('input')!);
     await (code as unknown as { focus(): Promise<void> }).focus();
     await app.page.keyboard.type('_TXT', { delay: 20 });
     await app.setValue('.add-row input', 'Product Group');

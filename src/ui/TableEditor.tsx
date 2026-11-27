@@ -19,6 +19,7 @@ import { WORK_STATUSES, type Cardinality, type Column, type Model, type Relation
 import { cellFindings, cellKey, columnFindings, fieldFindings, relationFindings, type ColumnField, type Finding, type Issue, type TableField } from '../core/validate.ts';
 import { FlowGraph } from './FlowGraph.tsx';
 import { useKeys } from './shortcuts.tsx';
+import { StandardRow } from './StandardRow.tsx';
 import { useFlag, usePref } from './prefs.ts';
 import { SqlOutput } from './SqlOutput.tsx';
 import { StatusDot } from './StatusFields.tsx';
@@ -419,10 +420,6 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
         <>
       <div className="row spread">
         <h3 className="hidden-title">{t('Sloupce')}</h3>
-        <label className="inline check small" title={t('Skryje sloupce, které tabulce dává její typ (klíč, auditní sloupce). Platí i pro diagram a mappingy.')}>
-          <input type="checkbox" checked={hideStandard} onChange={(e) => setHideStandard(e.target.checked)} /> {t('Skrýt standardní sloupce')}
-          {hideStandard && <span className="muted"> ({table.columns.filter((c) => c.origin === 'standard').length} {t('skryto)')}</span>}
-        </label>
       </div>
       {pickedList.length > 0 && (
         <div className="bulk-bar row">
@@ -469,6 +466,13 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
           </tr>
         </thead>
         <tbody onKeyDown={gridKey}>
+          <StandardRow
+            count={table.columns.filter((c) => c.origin === 'standard').length}
+            hidden={hideStandard}
+            onToggle={setHideStandard}
+            colSpan={10}
+            title={t('Skryje sloupce, které tabulce dává její typ (klíč, auditní sloupce). Platí i pro diagram a mappingy.')}
+          />
           {table.columns.map((c, i) => {
             const fixed = c.origin === 'standard' || c.origin === 'historized';
             if (hideStandard && c.origin === 'standard') return null;

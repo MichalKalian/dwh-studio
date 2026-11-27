@@ -812,7 +812,6 @@ export const TEXTS: Record<string, Row> = {
     'Oculta las columnas que la tabla recibe de su tipo (clave, columnas de auditoría). También se aplica al diagrama y a los mapeos.',
     'Masque les colonnes que la table reçoit de son type (clé, colonnes d’audit). S’applique aussi au diagramme et aux mappings.',
   ],
-  'skryto)': ['hidden)', 'ocultas)', 'masquées)'],
   'Vybráno': ['Selected', 'Seleccionadas:', 'Sélection :'],
   'Nastavit typ': ['Set the type', 'Fijar el tipo', 'Définir le type'],
   'Povolit NULL': ['Allow NULL', 'Permitir NULL', 'Autoriser NULL'],
@@ -1128,7 +1127,6 @@ export const TEXTS: Record<string, Row> = {
     'Oculta las columnas estándar sin expresión (las rellena el patrón de carga)',
     'Masque les colonnes standard sans expression (le modèle de chargement les remplit)',
   ],
-  'Skrýt standardní sloupce': ['Hide standard columns', 'Ocultar columnas estándar', 'Masquer les colonnes standard'],
   'Nenamapovaným sloupcům najde ve zdrojových tabulkách sloupec se stejným kódem nebo názvem, doplní ho do Source SQL a nastaví výraz.': [
     'For unmapped columns it finds a column with the same code or name in the source tables, adds it to the Source SQL and sets the expression.',
     'Para las columnas sin mapear busca en las tablas de origen una columna con el mismo código o nombre, la añade al Source SQL y fija la expresión.',
@@ -2071,4 +2069,6 @@ export const TEXTS: Record<string, Row> = {
   rozbalit: ['unfold', 'desplegar', 'déplier'],
   sbalit: ['fold', 'plegar', 'replier'],
   '{failed} selhalo': ['{failed} failed', '{failed} fallaron', '{failed} en échec'],
+  'Standardní sloupce': ['Standard columns', 'Columnas estándar', 'Colonnes standard'],
+  '({n} skryto, kliknutím zobrazíte)': ['({n} hidden, click to show)', '({n} ocultas; haga clic para mostrarlas)', '({n} masquées, cliquez pour les afficher)'],
 };

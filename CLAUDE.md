@@ -120,6 +120,8 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   **Nepřekládá se nic, co vkládá nebo může vložit uživatel** (přání Michala): názvy a popisy v modelu, názvy typů tabulek,
   vrstev, oblastí a pojmů glosáře, SQL. Nepřekládá se ani generované SQL včetně komentářů v něm, kostra Source SQL,
   dokumentace (`docs.ts`), změnový skript, šablona importu (`importTemplate`) a `CHANGELOG.md`. Testy (jednotkové i v prohlížeči) běží česky.
+- **Sbalení standardních sloupců:** v mřížkách sloupců (tabulka, mapping) je to první tenký řádek `StandardRow`
+  (`src/ui/StandardRow.tsx`), ne zaškrtávátko nad mřížkou (přání Michala). Předvolba je společná (`hideStandardColumns`).
 - **Předvolby prohlížeče** (tmavý režim, skrytí standardních sloupců, sbalená karta vlastností tabulky) jsou v localStorage (`src/ui/prefs.ts`),
   ne v modelu. Barvy piš jen přes CSS proměnné ve `styles.css`, jinak se rozbije tmavý režim; diagram je
   barví třídami `d-*` a export do SVG je převádí na atributy.
