@@ -271,7 +271,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     await app.page.evaluate(() => ([...document.querySelectorAll('.table-item')].find((x) => x.querySelector('.code')!.textContent === 'CUST') as HTMLElement).click());
     await sleep(300);
     expect((await app.texts('.sections button')).map((b) => b.replace(/ \(.*/, ''))).toEqual(['Columns', 'Relations', 'Mappings', 'Data flow', 'DDL', 'Checks']);
-    expect(await app.page.$$eval('.columns-grid td.cell-finding.info textarea', (a) => [...new Set(a.map((x) => (x as HTMLTextAreaElement).placeholder))])).toEqual(['English description missing', 'Czech description missing']);
+    expect(await app.page.$$eval('.columns-grid td.cell-finding.info textarea', (a) => [...new Set(a.map((x) => (x as HTMLTextAreaElement).placeholder))])).toEqual(['⚠ description missing']);
     expect(await app.page.$eval('.props textarea', (a) => (a as HTMLTextAreaElement).value)).toBe('Bank customers');
     expect(await app.texts('.chip.area-chip')).toEqual(expect.arrayContaining([expect.stringContaining('Zákazník')]));
     await app.click('Checks');
@@ -305,7 +305,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
 
     // An empty description says so in the field; a description ending with a period has the reason under it.
     const placeholders = () => app.page.$$eval('.columns-grid td.cell-finding.info textarea', (a) => [...new Set(a.map((x) => (x as HTMLTextAreaElement).placeholder))]);
-    expect(await placeholders()).toEqual(['chybí anglický popis', 'chybí český popis']);
+    expect(await placeholders()).toEqual(['⚠ chybí popis']);
     await app.page.focus('.columns-grid tbody tr[data-index="1"] td:nth-child(8) textarea');
     await app.page.keyboard.type('Customer number.');
     await sleep(500);

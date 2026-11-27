@@ -832,8 +832,7 @@ export const TEXTS: Record<string, Row> = {
   ],
   'Zadáno ručně': ['Typed by hand', 'Escrito a mano', 'Saisi à la main'],
   'Generováno z glosáře': ['Generated from the glossary', 'Generado a partir del glosario', 'Généré à partir du glossaire'],
-  'chybí anglický popis': ['English description missing', 'falta la descripción en inglés', 'description anglaise manquante'],
-  'chybí český popis': ['Czech description missing', 'falta la descripción en checo', 'description tchèque manquante'],
+  '⚠ chybí popis': ['⚠ description missing', '⚠ falta la descripción', '⚠ description manquante'],
   'Nahoru (nebo přetáhněte za úchyt vlevo)': ['Up (or drag by the handle on the left)', 'Arriba (o arrastre por el asa de la izquierda)', 'Monter (ou faites glisser par la poignée à gauche)'],
   'Nový sloupec – anglický název, např. Opening Date': [
     'New column – English name, e.g. Opening Date',

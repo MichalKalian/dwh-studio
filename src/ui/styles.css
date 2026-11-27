@@ -1705,10 +1705,15 @@ table.grid td.cell-finding.warning {
 .cell-note.warning {
   color: var(--warn);
 }
-.columns-grid td.cell-finding.info textarea::placeholder {
+/* A recommendation (a missing description) is marked like the other findings, in its own colour */
+table.grid td.cell-finding.info {
+  background: color-mix(in srgb, var(--info) 9%, transparent);
+  box-shadow: inset 0 -2px 0 var(--info);
+}
+.columns-grid td.cell-finding textarea::placeholder {
   color: var(--info);
-  opacity: 0.85;
-  font-style: italic;
+  opacity: 1;
+  font-weight: 600;
 }
 
 /* In the grid of columns the name is an input over the whole cell: the mark sits at its right end. */

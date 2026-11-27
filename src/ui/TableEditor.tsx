@@ -566,7 +566,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                   {fixed ? (
                     <span className="muted small">{c.descriptionEn}</span>
                   ) : (
-                    <textarea rows={1} lang="en" placeholder={c.descriptionEn ? undefined : t('chybí anglický popis')} value={c.descriptionEn ?? ''} onChange={(e) => updateColumn(i, { descriptionEn: e.target.value || undefined })} />
+                    <textarea rows={1} lang="en" placeholder={c.descriptionEn ? undefined : t('⚠ chybí popis')} value={c.descriptionEn ?? ''} onChange={(e) => updateColumn(i, { descriptionEn: e.target.value || undefined })} />
                   )}
                   {/* An empty description says so in the field itself; anything else is written under it. */}
                   {c.descriptionEn ? cellNote(cellOf(c, 'descriptionEn')) : null}
@@ -575,7 +575,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                   {fixed ? (
                     <span className="muted small">{c.descriptionCz}</span>
                   ) : (
-                    <textarea rows={1} lang="cs" placeholder={c.descriptionCz ? undefined : t('chybí český popis')} value={c.descriptionCz ?? ''} onChange={(e) => updateColumn(i, { descriptionCz: e.target.value || undefined })} />
+                    <textarea rows={1} lang="cs" placeholder={c.descriptionCz ? undefined : t('⚠ chybí popis')} value={c.descriptionCz ?? ''} onChange={(e) => updateColumn(i, { descriptionCz: e.target.value || undefined })} />
                   )}
                   {/* An empty description says so in the field itself; anything else is written under it. */}
                   {c.descriptionCz ? cellNote(cellOf(c, 'descriptionCz')) : null}
