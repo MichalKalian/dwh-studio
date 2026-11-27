@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gitBranch, parseGitHead } from './git.ts';
+import { gitBranch, parseGitHead, parseGitRemote, pullRequestUrl } from './git.ts';
 import { diffHunks, diffLines, diffStats } from './diff.ts';
 import { createCoreExample as createExampleModel } from './example.ts';
 import { saveTableType } from './rebuild.ts';
@@ -182,5 +182,32 @@ describe('git branch of the model folder', () => {
     expect(await gitBranch(storage('ref: refs/heads/dev\n'))).toBe('dev');
     expect(await gitBranch(storage())).toBeUndefined();
     expect(await gitBranch({ ...storage(), read: async () => Promise.reject(new Error('no access')) })).toBeUndefined();
+  });
+});
+
+describe('pull request for the branch of the model folder', () => {
+  it('reads the remote of the folder from the git config', () => {
+    const config = '[core]\n\tbare = false\n[remote "upstream"]\n\turl = https://example.com/x.git\n[remote "origin"]\n\turl = git@github.com:acme/dwh-model.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n[branch "main"]\n\tremote = origin\n';
+    expect(parseGitRemote(config)).toBe('git@github.com:acme/dwh-model.git');
+    expect(parseGitRemote('[remote "upstream"]\n  url = https://example.com/x.git\n')).toBe('https://example.com/x.git');
+    expect(parseGitRemote('[core]\n')).toBeUndefined();
+    expect(parseGitRemote(undefined)).toBeUndefined();
+  });
+
+  it('gives the page that creates a pull request on GitHub and Azure DevOps', () => {
+    const github = 'https://github.com/acme/dwh-model/compare/feature/new-mart?expand=1';
+    for (const remote of ['https://github.com/acme/dwh-model.git', 'https://github.com/acme/dwh-model', 'git@github.com:acme/dwh-model.git', 'ssh://git@github.com/acme/dwh-model.git', 'https://user@github.com/acme/dwh-model.git']) {
+      expect(pullRequestUrl(remote, 'feature/new-mart'), remote).toBe(github);
+    }
+    const azure = 'https://dev.azure.com/acme/Data%20Platform/_git/dwh-model/pullrequestcreate?sourceRef=feature%2Fnew-mart';
+    for (const remote of ['https://dev.azure.com/acme/Data%20Platform/_git/dwh-model', 'https://acme@dev.azure.com/acme/Data%20Platform/_git/dwh-model', 'git@ssh.dev.azure.com:v3/acme/Data%20Platform/dwh-model']) {
+      expect(pullRequestUrl(remote, 'feature/new-mart'), remote).toBe(azure);
+    }
+    expect(pullRequestUrl('https://acme.visualstudio.com/DefaultCollection/Data/_git/dwh-model', 'fix')).toBe('https://acme.visualstudio.com/Data/_git/dwh-model/pullrequestcreate?sourceRef=fix');
+    expect(pullRequestUrl('https://acme.visualstudio.com/_git/dwh-model', 'fix')).toBe('https://acme.visualstudio.com/dwh-model/_git/dwh-model/pullrequestcreate?sourceRef=fix');
+    // Another host, no remote, or a detached HEAD: nothing to offer.
+    expect(pullRequestUrl('https://gitlab.com/acme/dwh-model.git', 'main')).toBeUndefined();
+    expect(pullRequestUrl(undefined, 'main')).toBeUndefined();
+    expect(pullRequestUrl('git@github.com:acme/dwh-model.git', '0f6a5cf (bez větve)')).toBeUndefined();
   });
 });

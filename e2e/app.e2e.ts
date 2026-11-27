@@ -557,10 +557,16 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
   });
 
   it('shows the git branch of the folder and asks in its own dialogs', async () => {
-    app = await openApp(browser, { repo: { ...example, '.git/HEAD': 'ref: refs/heads/feature/cards\n' } });
+    app = await openApp(browser, { repo: { ...example, '.git/HEAD': 'ref: refs/heads/feature/cards\n', '.git/config': '[remote "origin"]\n\turl = git@github.com:acme/dwh-model.git\n' } });
     await app.click('Otevřít složku');
     await sleep(500);
     expect(await app.texts('.topbar .branch')).toEqual(['⎇ feature/cards']);
+    // The link that creates a pull request from the branch is offered once it is switched on in the settings.
+    expect(await app.page.$('.topbar a.pull-request')).toBeNull();
+    await app.click('Nastavení');
+    await app.page.$eval('#set-pr', (c) => (c as HTMLElement).click());
+    await sleep(200);
+    expect(await app.page.$eval('.topbar a.pull-request', (a) => (a as HTMLAnchorElement).href)).toBe('https://github.com/acme/dwh-model/compare/feature/cards?expand=1');
     // Switching the branch in git shows when the window gets the focus back.
     await app.writeFile('repo', '.git/HEAD', 'ref: refs/heads/main\n');
     await app.page.evaluate(() => window.dispatchEvent(new Event('focus')));

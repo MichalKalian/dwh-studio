@@ -2752,3 +2752,18 @@ table.usage-grid tr.usage-use td {
 table.usage-grid tr.usage-use td:first-child {
   padding-left: 30px;
 }
+
+/* Link to the page that creates a pull request from the branch */
+.topbar a.pull-request {
+  padding: 3px 8px;
+  border: 1px solid var(--bar-border);
+  border-radius: 3px;
+  background: var(--bar-button);
+  color: var(--bar-text);
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.topbar a.pull-request:hover {
+  border-color: var(--bar-muted);
+}

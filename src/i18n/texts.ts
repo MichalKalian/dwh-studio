@@ -2129,4 +2129,16 @@ export const TEXTS: Record<string, Row> = {
   'Rozložit…': ['Lay out…', 'Distribuir…', 'Disposer…'],
   'podle vrstev (sloupce)': ['by layers (columns)', 'por capas (columnas)', 'par couches (colonnes)'],
   'podle vazeb (související tabulky u sebe)': ['by relations (related tables together)', 'por relaciones (tablas relacionadas juntas)', 'par relations (tables liées côte à côte)'],
+  'Otevře v prohlížeči stránku, která z větve {branch} založí pull request. Větev musí být nejdřív commitnutá a pushnutá (například ve VS Code).': [
+    'Opens the page in the browser that creates a pull request from the branch {branch}. The branch must be committed and pushed first (for example in VS Code).',
+    'Abre en el navegador la página que crea un pull request desde la rama {branch}. Antes hay que hacer commit y push de la rama (por ejemplo en VS Code).',
+    'Ouvre dans le navigateur la page qui crée une pull request à partir de la branche {branch}. La branche doit d’abord être commitée et poussée (par exemple dans VS Code).',
+  ],
+  'Pull request': ['Pull request', 'Pull request', 'Pull request'],
+  'Nabízet pull request': ['Offer a pull request', 'Ofrecer pull request', 'Proposer une pull request'],
+  'V horní liště vedle větve bude odkaz, který otevře stránku pro založení pull requestu z aktuální větve (GitHub, Azure DevOps). Aplikace sama nic neodesílá; commit a push děláte v gitu. Volba platí pro tento prohlížeč.': [
+    'The top bar shows a link next to the branch that opens the page for creating a pull request from the current branch (GitHub, Azure DevOps). The application itself sends nothing; you commit and push in git. The choice holds for this browser.',
+    'En la barra superior, junto a la rama, habrá un enlace que abre la página para crear un pull request desde la rama actual (GitHub, Azure DevOps). La aplicación no envía nada por sí misma; el commit y el push se hacen en git. La opción vale para este navegador.',
+    'La barre supérieure affiche, à côté de la branche, un lien qui ouvre la page de création d’une pull request à partir de la branche courante (GitHub, Azure DevOps). L’application n’envoie rien elle-même ; le commit et le push se font dans git. Le choix vaut pour ce navigateur.',
+  ],
 };

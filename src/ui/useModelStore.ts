@@ -5,7 +5,7 @@ import { applyTableUpdate, sortMappings, sortTables } from '../core/edit.ts';
 import { createContext as createModelContext, ensureIds, generateHistorized, stripDescriptionPeriods } from '../core/tables.ts';
 import type { Area, DiagramNode, GlossaryTerm, LayerScheme, Mapping, Model, ModelManifest, Table, TableType } from '../core/types.ts';
 import { followSchemaChanges, renameMappings } from '../core/mappings.ts';
-import { gitBranch } from '../core/git.ts';
+import { gitBranch, gitRemote } from '../core/git.ts';
 import { generatedSqlFiles, syncGeneratedSql } from '../core/outputs.ts';
 import { deleteTableType, regenerateModel, saveTableType } from '../core/rebuild.ts';
 import { applyRenames, detectRenames, mergeRenames, type Rename } from '../core/sqlrewrite.ts';
@@ -29,6 +29,8 @@ export interface Session {
   saved: Model;
   /** Git branch of the folder (when it is the root of a working copy); shown next to the model name. */
   branch?: string;
+  /** URL of the git remote of the folder (`.git/config`), for the link that creates a pull request. */
+  remote?: string;
   /** Files that changed in the folder behind the app's back (another editor, a git checkout). */
   disk?: DiskChange[];
   /** Unsaved work found in the browser from an earlier session, waiting for the user's decision. */
@@ -112,7 +114,8 @@ export function useModelStore() {
     setBusy(true);
     try {
       const { model, files } = await loadModel(storage);
-      const session: Session = { ...newSession(storage, model, files), branch: storage instanceof MemoryStorage ? undefined : await gitBranch(storage) };
+      const inFolder = !(storage instanceof MemoryStorage);
+      const session: Session = { ...newSession(storage, model, files), branch: inFolder ? await gitBranch(storage) : undefined, remote: inFolder ? await gitRemote(storage) : undefined };
       // Unsaved work of an earlier session (closed tab, crash) is offered, never applied silently.
       const draft = storage instanceof MemoryStorage ? undefined : drafts.read(drafts.key(session));
       setSession(draft && draftDiffers(draft, files) ? { ...session, recovery: draft } : session);
@@ -127,7 +130,8 @@ export function useModelStore() {
     try {
       model.manifest.savedWith = __APP_VERSION__;
       const snapshot = await saveModel(storage, model, {}, __APP_VERSION__);
-      setSession({ ...newSession(storage, model, snapshot), branch: storage instanceof MemoryStorage ? undefined : await gitBranch(storage) });
+      const inFolder = !(storage instanceof MemoryStorage);
+      setSession({ ...newSession(storage, model, snapshot), branch: inFolder ? await gitBranch(storage) : undefined, remote: inFolder ? await gitRemote(storage) : undefined });
     } finally {
       setBusy(false);
     }

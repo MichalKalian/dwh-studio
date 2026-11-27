@@ -1,3 +1,4 @@
+import { useFlag } from './prefs.ts';
 import { activeScheme } from '../core/layers.ts';
 import { DEFAULT_MAPPING_TEMPLATE, mappingIdFor } from '../core/mappings.ts';
 import { SQL_DIALECTS, type Model, type SqlDialect } from '../core/types.ts';
@@ -23,6 +24,7 @@ export function StandardsView({ model, store }: { model: Model; store: ModelStor
 }
 
 export function SettingsView({ model, store }: { model: Model; store: ModelStore }) {
+  const [pullRequests, setPullRequests] = useFlag('pullRequests');
   const m = model.manifest;
   const set = (patch: Partial<typeof m>) => store.actions.setManifest({ ...m, ...patch });
   const scheme = activeScheme(model);
@@ -179,6 +181,22 @@ export function SettingsView({ model, store }: { model: Model; store: ModelStore
             </td>
             <td className="meaning">
               {t('Při každém uložení modelu se přepíše složka')} <code>{t('generated/')}{m.sqlDialect}/</code> {t('(DDL po tabulkách, plnění po mappinzích), aby SQL v gitu odpovídalo modelu.')}
+            </td>
+          </tr>
+          <tr className="group">
+            <th colSpan={3} scope="colgroup">
+              Git
+            </th>
+          </tr>
+          <tr>
+            <th scope="row">
+              <label htmlFor="set-pr">{t('Nabízet pull request')}</label>
+            </th>
+            <td className="value">
+              <input id="set-pr" type="checkbox" checked={pullRequests} onChange={(e) => setPullRequests(e.target.checked)} />
+            </td>
+            <td className="meaning">
+              {t('V horní liště vedle větve bude odkaz, který otevře stránku pro založení pull requestu z aktuální větve (GitHub, Azure DevOps). Aplikace sama nic neodesílá; commit a push děláte v gitu. Volba platí pro tento prohlížeč.')}
             </td>
           </tr>
           <tr>

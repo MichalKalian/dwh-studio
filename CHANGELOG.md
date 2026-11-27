@@ -3,6 +3,10 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.40.0 – 2026-11-27
+
+- Pull request z aplikace: po zapnutí v Nastavení (skupina Git) je v horní liště vedle větve odkaz „Pull request ↗“, který otevře stránku pro založení pull requestu z aktuální větve. Funguje pro repozitáře na GitHubu a v Azure DevOps (adresy https i ssh), adresu si aplikace přečte z `.git/config`. Aplikace sama nic neodesílá; commit a push se dál dělají v gitu.
+
 ## 0.39.0 – 2026-11-27
 
 - Automatické rozložení diagramu už nedělá jeden nekonečný sloupec na vrstvu: vrstva s mnoha tabulkami se rozdělí do více sloupců tak, aby celý diagram měl tvar obrazovky (velký ukázkový model se 104 tabulkami má 13 sloupců po nejvýše deseti tabulkách). Tabulky svázané vazbami jsou ve sloupci u sebe.

@@ -5,6 +5,7 @@ import type { SearchHit } from '../core/search.ts';
 import { pendingSqlChanges, renameLabel } from '../core/sqlrewrite.ts';
 import { MemoryStorage } from '../storage/memoryStorage.ts';
 import { countIssues } from '../core/validate.ts';
+import { pullRequestUrl } from '../core/git.ts';
 import { LANGUAGES, locale, t, tp, tx, type Language } from '../core/i18n.ts';
 import { AreasView } from './AreasView.tsx';
 import { ChecksView } from './ChecksView.tsx';
@@ -16,7 +17,7 @@ import { MigrationView } from './MigrationView.tsx';
 import { GlossaryView } from './GlossaryView.tsx';
 import { MappingsView } from './MappingsView.tsx';
 import { SettingsView, StandardsView } from './StandardsView.tsx';
-import { useLanguage, useTheme } from './prefs.ts';
+import { useFlag, useLanguage, useTheme } from './prefs.ts';
 import { ShortcutsDialog, isTyping } from './shortcuts.tsx';
 import { SqlView } from './SqlView.tsx';
 import { EMPTY_TEST_SESSION, TestView } from './TestView.tsx';
@@ -99,6 +100,7 @@ export function App() {
   const [columnQuery, setColumnQuery] = useState('');
   const [error, setError] = useState<string>();
   const [theme, setTheme] = useTheme();
+  const [offerPullRequest] = useFlag('pullRequests');
   // Reading the language here re-renders the whole application when it changes.
   const [language, setLanguage] = useLanguage();
   const isDemo = session?.storage instanceof MemoryStorage;
@@ -212,6 +214,7 @@ export function App() {
   }, [store]);
 
   const counts = countIssues(issues);
+  const pullRequest = pullRequestUrl(session?.remote, session?.branch);
   const renames = session?.renames ?? [];
   /** Mappings whose Source SQL still uses the old names of renamed tables or columns. */
   const staleSql = useMemo(() => (model && renames.length ? pendingSqlChanges(model, renames) : []), [model, renames]);
@@ -281,6 +284,17 @@ export function App() {
               <span className="branch" title={t('Větev gitu ve složce modelu. Přepnete ji v gitu (například ve VS Code); aplikace si změny všimne po návratu do okna.')}>
                 ⎇ {session.branch}
               </span>
+            )}
+            {offerPullRequest && pullRequest && (
+              <a
+                className="pull-request"
+                href={pullRequest}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={t('Otevře v prohlížeči stránku, která z větve {branch} založí pull request. Větev musí být nejdřív commitnutá a pushnutá (například ve VS Code).', { branch: session.branch ?? '' })}
+              >
+                {t('Pull request')} ↗
+              </a>
             )}
             <nav className="tabs">
               {TABS.map((tabItem) => (

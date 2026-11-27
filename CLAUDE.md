@@ -83,6 +83,10 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   (`await ask.confirm(text, DELETE)`, `ask.prompt`, `ask.alert`; zobrazuje je `AskHost` v `App.tsx`). Testy v prohlížeči
   na ně odpovídají samy (`__asked` v `e2e/helpers.ts`) a zapisují je do `app.dialogs`.
 - **Větev gitu:** `gitBranch` v `src/core/git.ts` čte `.git/HEAD` otevřené složky (`session.branch`, obnovuje `checkDisk`).
+  `gitRemote` čte `.git/config` a `pullRequestUrl` z něj a z větve složí adresu stránky pro založení pull requestu (GitHub,
+  Azure DevOps); odkaz v liště je za předvolbou prohlížeče `pullRequests` (Nastavení → Git). Aplikace nic neodesílá.
+  **Commit z aplikace zatím není**: chtělo by to knihovnu `isomorphic-git` (zápis do `.git` přes File System Access API) a její
+  instalaci musí Michal povolit; push z prohlížeče bez serveru nejde (git endpointy GitHubu ani Azure DevOps nemají CORS).
 - **Navigace:** horní záložky jsou skupiny (`TABS` v `App.tsx`), pohledy se podzáložkami jsou ve Výstupech
   (SQL, Test, Dokumentace) a Nastavení (model, glosář, standardy). Přechody dělej přes `go()`, aby fungovalo
   tlačítko Zpět. Nový pohled přidej do `VIEWS` i do `TABS`.
@@ -286,6 +290,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.36 – celá aplikace přeložená do EN, ES a FR (1 026 textů), včetně hlášek kontrol
    ✅ 0.38 – užití sloupců napříč modelem a sjednocení jejich popisů (pohled Sloupce)
    ✅ 0.39 – rozložení diagramu do více sloupců na vrstvu a rozložení podle vazeb
+   ✅ 0.40 – odkaz na založení pull requestu z aktuální větve (GitHub, Azure DevOps), zapíná se v Nastavení
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.
