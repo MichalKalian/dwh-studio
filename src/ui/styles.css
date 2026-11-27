@@ -1944,3 +1944,33 @@ button.primary.danger-fill {
 .legend-toggle .caret {
   font-size: 9px;
 }
+
+/* Test: list of tables with what the last batch did to them */
+.test-list .name-strong {
+  font-weight: 600;
+  font-size: 13px;
+}
+.test-list .step-mark {
+  width: 12px;
+  flex-shrink: 0;
+}
+.step-mark {
+  color: var(--ok, #2f7d5b);
+  font-size: 13px;
+}
+.step-mark.bad {
+  color: var(--err);
+}
+.test-list .has-data {
+  color: var(--muted);
+  font-size: 9px;
+}
+.test-list .row-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.test-list .table-item .badge {
+  margin-left: auto;
+}

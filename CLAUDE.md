@@ -236,6 +236,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.26 – jednotné ovládání: lišta pohledu pod záložkami (`ViewBar`), levý panel jen jako seznam
    ✅ 0.27 – oddálený diagram s kódy tabulek a přehledovou mapou, sbalitelné vrstvy v seznamech, výrazy následují přejmenované výstupy SQL
    ✅ 0.28 – větev gitu v horní liště, vlastní dialogy místo systémových
+   ✅ 0.29 – Test v DuckDB jako seznam vlevo (průběh, konzole, tabulky se stavem) a detail vpravo (data, testovací data, očekávaný výsledek, kroky)
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

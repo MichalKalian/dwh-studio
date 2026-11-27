@@ -3,6 +3,13 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.29.0 – 2026-11-27
+
+- Přehlednější Test v DuckDB: záložka má stejné rozvržení jako Tabulky. Vlevo je seznam (Průběh testu, SQL konzole a tabulky po vrstvách), vpravo hned nahoře obsah vybrané položky. Data tabulky už nejsou až na konci stránky a není potřeba se vracet do seznamu kroků.
+- Tabulka v seznamu ukazuje, jak v poslední dávce dopadla (✓ nebo ✗), kolik má řádků a zda má testovací data (●) a očekávaný výsledek (◎). Seznam se prochází šipkami a vrstvy jdou sbalit.
+- U vybrané tabulky jsou čtyři sekce: Data v databázi (načtou se sama a po každé dávce se obnoví), Testovací data, Očekávaný výsledek a Kroky, které se tabulky týkaly (testovací data, mapping, kvalita dat, očekávaný výsledek) s chybou a SQL.
+- Tlačítko „Data“ v průběhu testu otevře tabulku s jejími daty, „SQL“ otevře krok v konzoli; výsledek dotazu je hned pod editorem.
+
 ## 0.28.1 – 2026-11-27
 
 - Legendu diagramu lze sbalit kliknutím na „Legenda“ (pamatuje se v prohlížeči); v menším okně zakrývala velkou část diagramu.

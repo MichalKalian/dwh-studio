@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { groupByLayer } from '../core/layers.ts';
 import { ask } from './ask.tsx';
 import { qualifiedName } from '../core/sqlgen.ts';
 import { csvToGrid, defaultGridHeader, expectationSql, gridToCsv, sampleCsv, testDataSql } from '../core/testdata.ts';
@@ -6,7 +7,8 @@ import { runModelTest, type QueryResult, type TestStep } from '../core/testrun.t
 import type { Model } from '../core/types.ts';
 import { isFolderAccessSupported, lastFolder, rememberFolder } from '../storage/folderStorage.ts';
 import { DUCKDB_FILE_URLS, DUCKDB_SOURCE, DUCKDB_WASM_VERSION, duckDb, isDuckDbStarted, localDuckDbFolder, useLocalDuckDb } from './duckdb.ts';
-import { useFlag } from './prefs.ts';
+import { LayerHeading, listKeyDown, useFolded } from './LayerList.tsx';
+import { useFlag, usePref } from './prefs.ts';
 import { SqlEditor } from './SqlEditor.tsx';
 import { TestDataGrid } from './TestDataGrid.tsx';
 import { modelSqlSchema } from './sqlSchema.ts';
@@ -27,6 +29,10 @@ export interface TestSession {
 export const EMPTY_TEST_SESSION: TestSession = { batch: 0, steps: [], sql: '', loadTime: 0 };
 
 const MAX_ROWS = 500;
+/** What the list on the left can select besides a table. */
+const RUN = '#run';
+const CONSOLE = '#console';
+type Section = 'rows' | 'data' | 'expected' | 'steps';
 const KIND_LABEL: Record<TestStep['kind'], string> = { ddl: 'DDL', data: 'Testovací data', mapping: 'Mapping', check: 'Očekávaný výsledek', quality: 'Kvalita dat' };
 
 function sqlTimestamp(d: Date): string {
@@ -45,7 +51,14 @@ interface Props {
 export function TestView({ model, store, session, onSession }: Props) {
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
-  const [dataTable, setDataTable] = useState(model.testData[0]?.table ?? model.tables[0]?.code ?? '');
+  /** What is open on the right: the course of the test, the SQL console or a table (by its code). */
+  const [selected, setSelected] = useState(RUN);
+  const dataTable = selected.startsWith('#') ? '' : selected;
+  /** Section of a table that is open; remembered across tables. */
+  const [storedSection, setSection] = usePref('testSection', 'rows');
+  const section = (['rows', 'data', 'expected', 'steps'].includes(storedSection) ? storedSection : 'rows') as Section;
+  const [folded, toggleLayer] = useFolded('test');
+  const layers = useMemo(() => groupByLayer(model.tables, (t) => t, model), [model]);
   const [rawCsv, setRawCsv] = useFlag('testDataAsCsv');
   const [result, setResult] = useState<{ sql: string; data?: QueryResult; error?: string }>();
   const schema = useMemo(() => modelSqlSchema(model), [model.tables, model.standards, model.manifest]);
@@ -101,10 +114,53 @@ export function TestView({ model, store, session, onSession }: Props) {
     onSession((s) => ({ ...s, sql }));
     runSql(sql);
   };
+  /** Opens a table on the right with its rows in the database. */
+  const openRows = (code: string) => {
+    if (!model.tables.some((t) => t.code === code)) return;
+    setSection('rows');
+    setSelected(code);
+  };
+  /** Puts the SQL of a step into the console and opens it. */
+  const toConsole = (sql: string) => {
+    onSession((x) => ({ ...x, sql }));
+    setSelected(CONSOLE);
+  };
+
+  /** Steps of the last batch that belong to each table (its data, the mappings loading it, its checks). */
+  const stepsOf = useMemo(() => {
+    const result = new Map<string, TestStep[]>();
+    for (const s of session.steps) {
+      if (s.kind === 'ddl') continue;
+      const code = s.kind === 'mapping' ? model.mappings.find((m) => m.id === s.name)?.target : s.name;
+      if (code) result.set(code, [...(result.get(code) ?? []), s]);
+    }
+    return result;
+  }, [session.steps, model.mappings]);
+
+  /** Rows of the open table in the database, read again after every batch. */
+  const [rows, setRows] = useState<{ table: string; data?: QueryResult; error?: string }>();
+  const stepCount = session.steps.length;
+  useEffect(() => {
+    const open = model.tables.find((t) => t.code === dataTable);
+    if (!open || section !== 'rows' || session.batch === 0 || busy) return;
+    let stale = false;
+    void (async () => {
+      try {
+        const data = await (await duckDb()).query(`SELECT * FROM ${qualifiedName(open, model)} LIMIT ${MAX_ROWS + 1}`);
+        if (!stale) setRows({ table: open.code, data });
+      } catch (e) {
+        if (!stale) setRows({ table: open.code, error: e instanceof Error ? e.message : String(e) });
+      }
+    })();
+    return () => {
+      stale = true;
+    };
+    // The model is read at the moment of the query; a new batch or another table asks again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataTable, section, session.batch, stepCount, busy]);
 
   /** Which rows of the selected table are edited: the test data loaded before the run, or the expected result after it. */
-  const [editing, setEditing] = useState<'data' | 'expected'>('data');
-  const expecting = editing === 'expected';
+  const expecting = section === 'expected';
   const table = model.tables.find((t) => t.code === dataTable);
   const csv = (expecting ? model.expected : model.testData).find((d) => d.table === dataTable)?.csv ?? '';
   const setCsv = (code: string, text: string) => (expecting ? store.actions.setExpected(code, text) : store.actions.setTestData(code, text));
@@ -166,22 +222,56 @@ export function TestView({ model, store, session, onSession }: Props) {
   }, [session.steps]);
   const foreign = model.manifest.sqlDialect !== 'duckdb' || model.mappings.some((m) => m.dialect && m.dialect !== 'duckdb');
 
-  return (
-    <div className="page wide">
-      <h2>Test v DuckDB</h2>
-      <p className="muted">
-        Vytvoří tabulky modelu v databázi DuckDB přímo v prohlížeči, načte testovací data a spustí mappingy v pořadí podle zdrojů. Nic se
-        neinstaluje a data modelu neopouštějí prohlížeč; z internetu ({DUCKDB_SOURCE}) se jen při prvním spuštění stáhne samotná databáze.
-      </p>
-      {foreign && (
-        <p className="warn-text small">
-          DDL a vzor plnění se pro test generují v dialektu DuckDB. Source SQL a výrazy sloupců se spouštějí tak, jak jsou napsané, takže funkce
-          specifické pro jiný dialekt mohou v DuckDB selhat.
-        </p>
-      )}
+  const tableSteps = stepsOf.get(dataTable) ?? [];
+  const mark = (steps: TestStep[] | undefined) => (!steps?.length ? '' : steps.every((x) => x.ok) ? '✓' : '✗');
+  const stepRows = (steps: TestStep[], withObject: boolean) => (
+    <table className="grid compact steps">
+      <thead>
+        <tr>
+          <th />
+          <th>Krok</th>
+          <th>Objekt</th>
+          <th>Řádků v tabulce</th>
+          <th>Chyba</th>
+          <th />
+        </tr>
+      </thead>
+      <tbody>
+        {steps.map((s, i) => {
+          const code = s.kind === 'mapping' ? model.mappings.find((m) => m.id === s.name)?.target : s.name;
+          return (
+            <tr key={i} className={s.ok ? '' : 'orphan'}>
+              <td className="center">{s.ok ? '✓' : '✗'}</td>
+              <td>{KIND_LABEL[s.kind]}</td>
+              <td>
+                <code>{s.name}</code>
+              </td>
+              <td>{s.rows ?? ''}</td>
+              <td className="step-error">{s.message}</td>
+              <td className="actions">
+                {s.sql && (
+                  <button title="Otevře SQL tohoto kroku v konzoli" onClick={() => toConsole(s.sql!)}>
+                    SQL
+                  </button>
+                )}
+                {withObject && s.kind !== 'ddl' && s.rows !== undefined && code && (
+                  <button title="Otevře tabulku s jejími daty v databázi" onClick={() => openRows(code)}>
+                    Data
+                  </button>
+                )}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
 
+  return (
+    <div className="split">
       <ViewBar>
         {busy ? <span className="small">{busy}</span> : <span className="hint">{session.batch > 0 ? `Poslední dávka: ${session.batch}` : 'Test zatím neběžel'}</span>}
+        {session.steps.length > 0 && !busy && <span className={`badge ${failed ? 'err' : ''}`}>{failed ? `${failed} kroků selhalo` : 'vše proběhlo'}</span>}
       </ViewBar>
       <ViewBar align="right">
         <button className="primary" disabled={!!busy || model.tables.length === 0} onClick={() => runBatch(1)}>
@@ -195,177 +285,230 @@ export function TestView({ model, store, session, onSession }: Props) {
           Další dávka ({session.batch + 1})
         </button>
       </ViewBar>
-      <details className="engine small">
-        <summary>
-          DuckDB: {engineFolder ? `z lokální složky „${engineFolder}“` : `z internetu (${DUCKDB_SOURCE})`}
-          {isDuckDbStarted() && ' · běží'}
-        </summary>
-        <p className="muted">
-          Když síť server {DUCKDB_SOURCE} blokuje, stáhněte na jiném počítači tyto dva soubory (verze {DUCKDB_WASM_VERSION}), uložte je do jedné
-          složky a vyberte ji. Aplikace si složku zapamatuje.
-        </p>
-        <ul className="muted">
-          {DUCKDB_FILE_URLS.map((u) => (
-            <li key={u}>
-              <code>{u}</code>
-            </li>
+      <aside className="sidebar">
+        <nav className="table-list test-list" onKeyDown={listKeyDown}>
+          <button className={`table-item ${selected === RUN ? 'active' : ''}`} onClick={() => setSelected(RUN)}>
+            <span className="name-strong">Průběh testu</span>
+            {session.steps.length > 0 && <span className={`badge ${failed ? 'err' : ''}`}>{failed ? `${failed} ✗` : '✓'}</span>}
+          </button>
+          <button className={`table-item ${selected === CONSOLE ? 'active' : ''}`} onClick={() => setSelected(CONSOLE)}>
+            <span className="name-strong">SQL konzole</span>
+          </button>
+          {layers.map(({ layer, items }) => (
+            <div key={layer.code}>
+              <LayerHeading layer={layer} count={items.length} folded={folded.has(layer.code)} onToggle={() => toggleLayer(layer.code)} />
+              {(folded.has(layer.code) ? [] : items).map((t) => {
+                const steps = stepsOf.get(t.code);
+                const status = mark(steps);
+                const count = steps?.findLast((x) => x.rows !== undefined)?.rows;
+                return (
+                  <button
+                    key={t.uid}
+                    className={`table-item ${t.code === selected ? 'active' : ''}`}
+                    onClick={() => setSelected(t.code)}
+                    title={[t.name, model.testData.some((d) => d.table === t.code) && 'má testovací data', model.expected.some((d) => d.table === t.code) && 'má očekávaný výsledek'].filter(Boolean).join(' · ')}
+                  >
+                    <span className={`step-mark ${status === '✗' ? 'bad' : ''}`}>{status}</span>
+                    <span className="code">{t.code}</span>
+                    {model.testData.some((d) => d.table === t.code) && <span className="has-data" title="Má testovací data">●</span>}
+                    {model.expected.some((d) => d.table === t.code) && <span className="has-data" title="Má očekávaný výsledek">◎</span>}
+                    {count !== undefined && <span className="row-count">{count}</span>}
+                  </button>
+                );
+              })}
+            </div>
           ))}
-        </ul>
-        <button disabled={!isFolderAccessSupported() || isDuckDbStarted()} onClick={pickEngineFolder} title={isDuckDbStarted() ? 'DuckDB už běží; zdroj lze změnit po znovunačtení stránky' : undefined}>
-          Použít lokální složku…
-        </button>
-      </details>
-      {error && <p className="warn-text">{error}</p>}
+        </nav>
+      </aside>
+      <section className="content">
+        {error && <p className="warn-text">{error}</p>}
 
-      {session.steps.length > 0 && (
-        <>
-          <h3>
-            Průběh dávky {session.batch}
-            {!busy && <span className={`badge ${failed ? 'err' : ''}`}>{failed ? `${failed} selhalo` : 'vše proběhlo'}</span>}
-          </h3>
-          <table className="grid compact">
-            <thead>
-              <tr>
-                <th />
-                <th>Krok</th>
-                <th>Objekt</th>
-                <th>Řádků v tabulce</th>
-                <th>Chyba</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {shownSteps.map((s, i) => (
-                <tr key={i} className={s.ok ? '' : 'orphan'}>
-                  <td className="center">{s.ok ? '✓' : '✗'}</td>
-                  <td>{KIND_LABEL[s.kind]}</td>
-                  <td>
-                    <code>{s.name}</code>
-                  </td>
-                  <td>{s.rows ?? ''}</td>
-                  <td className="step-error">{s.message}</td>
-                  <td className="actions">
-                    {s.sql && (
-                      <button title="Vloží SQL tohoto kroku do konzole" onClick={() => onSession((x) => ({ ...x, sql: s.sql! }))}>
-                        SQL
-                      </button>
-                    )}
-                    {s.kind !== 'ddl' && s.ok && s.rows !== undefined && (
-                      <button title="Zobrazí obsah tabulky" onClick={() => showTable(s.kind === 'mapping' ? (model.mappings.find((m) => m.id === s.name)?.target ?? '') : s.name)}>
-                        Data
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
-
-      <h3>Testovací data a očekávané výsledky</h3>
-      <div className="row">
-        <select value={dataTable} onChange={(e) => setDataTable(e.target.value)}>
-          {model.tables.map((t) => (
-            <option key={t.uid} value={t.code}>
-              {model.testData.some((d) => d.table === t.code) ? '● ' : ''}
-              {model.expected.some((d) => d.table === t.code) ? '✓ ' : ''}
-              {t.code} – {t.name}
-            </option>
-          ))}
-        </select>
-        <span className="segmented">
-          <button className={expecting ? '' : 'active'} onClick={() => setEditing('data')} title="Řádky, které se do tabulky načtou před spuštěním mappingů">
-            Testovací data
-          </button>
-          <button className={expecting ? 'active' : ''} onClick={() => setEditing('expected')} title="Řádky, které má tabulka obsahovat po spuštění mappingů; test je porovná se skutečností">
-            Očekávaný výsledek
-          </button>
-        </span>
-        {expecting ? (
-          <button disabled={!table || !!busy || session.batch === 0} onClick={takeFromDatabase} title="Převezme současný obsah tabulky v DuckDB jako očekávaný výsledek; zkontrolujte ho a upravte">
-            Převzít z DuckDB
-          </button>
-        ) : (
-          <button
-            disabled={!table}
-            onClick={async () => {
-              if (table && (!csv.trim() || (await ask.confirm('Přepsat stávající data vzorkem?', { ok: 'Přepsat' })))) store.actions.setTestData(table.code, sampleCsv(table, model));
-            }}
-          >
-            Vzorek ze sloupců
-          </button>
+        {selected === RUN && (
+          <>
+            <h2>Test v DuckDB</h2>
+            <p className="muted">
+              Vytvoří tabulky modelu v databázi DuckDB přímo v prohlížeči, načte testovací data a spustí mappingy v pořadí podle zdrojů. Nic se
+              neinstaluje a data modelu neopouštějí prohlížeč; z internetu ({DUCKDB_SOURCE}) se jen při prvním spuštění stáhne samotná databáze.
+              Tabulku vyberete vlevo: uvidíte její data po testu, testovací data, očekávaný výsledek a kroky, které se jí týkaly.
+            </p>
+            {foreign && (
+              <p className="warn-text small">
+                DDL a vzor plnění se pro test generují v dialektu DuckDB. Source SQL a výrazy sloupců se spouštějí tak, jak jsou napsané, takže funkce
+                specifické pro jiný dialekt mohou v DuckDB selhat.
+              </p>
+            )}
+            <details className="engine small">
+              <summary>
+                DuckDB: {engineFolder ? `z lokální složky „${engineFolder}“` : `z internetu (${DUCKDB_SOURCE})`}
+                {isDuckDbStarted() && ' · běží'}
+              </summary>
+              <p className="muted">
+                Když síť server {DUCKDB_SOURCE} blokuje, stáhněte na jiném počítači tyto dva soubory (verze {DUCKDB_WASM_VERSION}), uložte je do jedné
+                složky a vyberte ji. Aplikace si složku zapamatuje.
+              </p>
+              <ul className="muted">
+                {DUCKDB_FILE_URLS.map((u) => (
+                  <li key={u}>
+                    <code>{u}</code>
+                  </li>
+                ))}
+              </ul>
+              <button disabled={!isFolderAccessSupported() || isDuckDbStarted()} onClick={pickEngineFolder} title={isDuckDbStarted() ? 'DuckDB už běží; zdroj lze změnit po znovunačtení stránky' : undefined}>
+                Použít lokální složku…
+              </button>
+            </details>
+            {session.steps.length > 0 ? (
+              <>
+                <h3>
+                  Průběh dávky {session.batch}
+                  {!busy && <span className={`badge ${failed ? 'err' : ''}`}>{failed ? `${failed} selhalo` : 'vše proběhlo'}</span>}
+                </h3>
+                {stepRows(shownSteps, true)}
+              </>
+            ) : (
+              <p className="muted">Test zatím neběžel. Spusťte ho tlačítkem vpravo nahoře.</p>
+            )}
+          </>
         )}
-        <button disabled={!csv} className="danger" onClick={() => setCsv(dataTable, '')}>
-          Smazat
-        </button>
-        <label className="inline check small" title="Zobrazit a upravovat data jako text CSV místo mřížky">
-          <input type="checkbox" checked={rawCsv} onChange={(e) => setRawCsv(e.target.checked)} /> jako CSV
-        </label>
-        <span className="muted small">
-          {csv.trim() ? `${csvRows} řádků · ukládá se do testdata/${dataTable}${expecting ? '.expected' : ''}.csv` : expecting ? 'Tabulka nemá očekávaný výsledek.' : 'Tabulka nemá testovací data.'}
-        </span>
-      </div>
-      {rawCsv || !table ? (
-        <textarea
-          className="csv"
-          rows={Math.min(14, Math.max(5, csv.split('\n').length + 1))}
-          spellCheck={false}
-          disabled={!table}
-          placeholder={'CSV: první řádek kódy sloupců, další řádky hodnoty. Oddělovač čárka nebo středník, prázdná hodnota = NULL.'}
-          value={csv}
-          onChange={(e) => setCsv(dataTable, e.target.value)}
-        />
-      ) : (
-        <TestDataGrid key={`${table.uid}-${editing}`} table={table} model={model} csv={csv} onChange={(text) => setCsv(table.code, text)} />
-      )}
-      {csvCheck && csvCheck.problems.length > 0 && (
-        <ul className="issues">
-          {csvCheck.problems.map((p, i) => (
-            <li key={i} className={p.level}>
-              {p.message}
-            </li>
-          ))}
-        </ul>
-      )}
-      {expecting && (
-        <p className="muted small">
-          Uveďte jen sloupce, které chcete porovnávat (generované klíče a časová razítka obvykle ne). Po spuštění testu se v průběhu objeví krok
-          „Očekávaný výsledek“ s chybějícími a přebývajícími řádky.
-        </p>
-      )}
-      <p className="muted small">
-        Do mřížky lze vložit buňky zkopírované z Excelu (Ctrl+V), i s řádkem záhlaví. Stačí uvést sloupce, které chcete vyplnit. Časová razítka, ID dávky, platnost a zdrojový systém se doplní samy, surrogate klíč vygeneruje
-        databáze. Data patří hlavně do stagingu a číselníků, ostatní tabulky naplní mappingy.
-      </p>
 
-      <h3>SQL konzole</h3>
-      <SqlEditor value={session.sql} onChange={(sql) => onSession((s) => ({ ...s, sql }))} dialect="duckdb" schema={schema} placeholder="SELECT * FROM CORE.…" />
-      <div className="row sql-actions-below">
-        <button className="primary" disabled={!!busy || !session.sql.trim()} onClick={() => runSql(session.sql)}>
-          Spustit SQL
-        </button>
-        <select value="" onChange={(e) => showTable(e.target.value)} disabled={!!busy}>
-          <option value="">Zobrazit tabulku…</option>
-          {model.tables.map((t) => (
-            <option key={t.uid} value={t.code}>
-              {qualifiedName(t, model)}
-            </option>
-          ))}
-        </select>
-      </div>
-      {result?.error && <pre className="sql-error">{result.error}</pre>}
-      {result?.data && <ResultGrid data={result.data} />}
+        {selected === CONSOLE && (
+          <>
+            <h2>SQL konzole</h2>
+            <SqlEditor value={session.sql} onChange={(sql) => onSession((s) => ({ ...s, sql }))} dialect="duckdb" schema={schema} placeholder="SELECT * FROM CORE.…" />
+            <div className="row sql-actions-below">
+              <button className="primary" disabled={!!busy || !session.sql.trim()} onClick={() => runSql(session.sql)}>
+                Spustit SQL
+              </button>
+              <select value="" onChange={(e) => showTable(e.target.value)} disabled={!!busy}>
+                <option value="">Zobrazit tabulku…</option>
+                {model.tables.map((t) => (
+                  <option key={t.uid} value={t.code}>
+                    {qualifiedName(t, model)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {result?.error && <pre className="sql-error">{result.error}</pre>}
+            {result?.data && <ResultGrid data={result.data} />}
+          </>
+        )}
+
+        {table && (
+          <>
+            <div className="editor-head">
+              <div>
+                <h2>
+                  {table.name} <span className={`step-mark ${mark(tableSteps) === '✗' ? 'bad' : ''}`}>{mark(tableSteps)}</span>
+                </h2>
+                <div className="muted">
+                  <code>{qualifiedName(table, model)}</code>
+                </div>
+              </div>
+            </div>
+            <nav className="sections">
+              {(
+                [
+                  ['rows', 'Data v databázi'],
+                  ['data', `Testovací data${model.testData.some((d) => d.table === table.code) ? ' ●' : ''}`],
+                  ['expected', `Očekávaný výsledek${model.expected.some((d) => d.table === table.code) ? ' ◎' : ''}`],
+                  ['steps', `Kroky (${tableSteps.length})`],
+                ] as const
+              ).map(([id, label]) => (
+                <button key={id} className={`${section === id ? 'active' : ''} ${id === 'steps' && tableSteps.some((x) => !x.ok) ? 'has-error' : ''}`} onClick={() => setSection(id)}>
+                  {label}
+                </button>
+              ))}
+            </nav>
+
+            {section === 'rows' &&
+              (session.batch === 0 ? (
+                <p className="muted">Test zatím neběžel, databáze je prázdná. Spusťte ho tlačítkem vpravo nahoře.</p>
+              ) : rows?.table !== table.code ? (
+                <p className="muted small">Načítám…</p>
+              ) : rows.error ? (
+                <pre className="sql-error">{rows.error}</pre>
+              ) : (
+                rows.data && <ResultGrid data={rows.data} capped />
+              ))}
+
+            {section === 'steps' && (tableSteps.length > 0 ? stepRows(tableSteps, false) : <p className="muted">{session.batch === 0 ? 'Test zatím neběžel.' : 'V poslední dávce se tabulky netýkal žádný krok (nemá testovací data ani mapping).'}</p>)}
+
+            {(section === 'data' || section === 'expected') && (
+              <>
+                <div className="row">
+                  {expecting ? (
+                    <button disabled={!!busy || session.batch === 0} onClick={takeFromDatabase} title="Převezme současný obsah tabulky v DuckDB jako očekávaný výsledek; zkontrolujte ho a upravte">
+                      Převzít z DuckDB
+                    </button>
+                  ) : (
+                    <button
+                      onClick={async () => {
+                        if (!csv.trim() || (await ask.confirm('Přepsat stávající data vzorkem?', { ok: 'Přepsat' }))) store.actions.setTestData(table.code, sampleCsv(table, model));
+                      }}
+                    >
+                      Vzorek ze sloupců
+                    </button>
+                  )}
+                  <button disabled={!csv} className="danger" onClick={() => setCsv(dataTable, '')}>
+                    Smazat
+                  </button>
+                  <label className="inline check small" title="Zobrazit a upravovat data jako text CSV místo mřížky">
+                    <input type="checkbox" checked={rawCsv} onChange={(e) => setRawCsv(e.target.checked)} /> jako CSV
+                  </label>
+                  <span className="muted small">
+                    {csv.trim() ? `${csvRows} řádků · ukládá se do testdata/${dataTable}${expecting ? '.expected' : ''}.csv` : expecting ? 'Tabulka nemá očekávaný výsledek.' : 'Tabulka nemá testovací data.'}
+                  </span>
+                </div>
+                {rawCsv ? (
+                  <textarea
+                    className="csv"
+                    rows={Math.min(14, Math.max(5, csv.split('\n').length + 1))}
+                    spellCheck={false}
+                    placeholder={'CSV: první řádek kódy sloupců, další řádky hodnoty. Oddělovač čárka nebo středník, prázdná hodnota = NULL.'}
+                    value={csv}
+                    onChange={(e) => setCsv(dataTable, e.target.value)}
+                  />
+                ) : (
+                  <TestDataGrid key={`${table.uid}-${section}`} table={table} model={model} csv={csv} onChange={(text) => setCsv(table.code, text)} />
+                )}
+                {csvCheck && csvCheck.problems.length > 0 && (
+                  <ul className="issues">
+                    {csvCheck.problems.map((p, i) => (
+                      <li key={i} className={p.level}>
+                        {p.message}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {expecting ? (
+                  <p className="muted small">
+                    Uveďte jen sloupce, které chcete porovnávat (generované klíče a časová razítka obvykle ne). Po spuštění testu se v průběhu objeví krok
+                    „Očekávaný výsledek“ s chybějícími a přebývajícími řádky.
+                  </p>
+                ) : (
+                  <p className="muted small">
+                    Do mřížky lze vložit buňky zkopírované z Excelu (Ctrl+V), i s řádkem záhlaví. Stačí uvést sloupce, které chcete vyplnit. Časová razítka, ID dávky, platnost a zdrojový systém se
+                    doplní samy, surrogate klíč vygeneruje databáze. Data patří hlavně do stagingu a číselníků, ostatní tabulky naplní mappingy.
+                  </p>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </section>
     </div>
   );
 }
 
-function ResultGrid({ data }: { data: QueryResult }) {
+/** Rows of a query; `capped` = the query asked for one row more than is shown, so the real count is not known. */
+function ResultGrid({ data, capped }: { data: QueryResult; capped?: boolean }) {
   const rows = data.rows.slice(0, MAX_ROWS);
+  const more = data.rows.length > MAX_ROWS;
   return (
     <>
       <p className="muted small">
-        {data.rows.length} řádků{data.rows.length > MAX_ROWS ? `, zobrazeno prvních ${MAX_ROWS}` : ''}
+        {more && capped ? `Více než ${MAX_ROWS} řádků` : `${data.rows.length} řádků`}
+        {more ? `, zobrazeno prvních ${MAX_ROWS}` : ''}
       </p>
       {data.columns.length > 0 && (
         <div className="result-scroll">

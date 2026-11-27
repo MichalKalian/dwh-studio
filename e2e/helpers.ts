@@ -310,7 +310,10 @@ export async function openApp(browser: Browser, folders: Record<string, Record<s
         const busy = await page.evaluate(() => [...document.querySelectorAll('button.primary')].some((b) => b.textContent!.includes('Spustit test') && (b as HTMLButtonElement).disabled));
         if (!busy) break;
       }
-      return page.$$eval('table.grid.compact:not(.result) tbody tr', (rows) =>
+      // The steps of the whole batch are under "Průběh testu" in the list on the left.
+      await page.evaluate(() => ([...document.querySelectorAll('.test-list .table-item')].find((x) => x.textContent!.startsWith('Průběh testu')) as HTMLElement).click());
+      await sleep(250);
+      return page.$$eval('table.grid.compact.steps tbody tr', (rows) =>
         rows.filter((r) => !r.closest('.data-grid')).map((r) => [...r.children].slice(0, 5).map((c) => c.textContent!.trim()).join(' | ').trim()),
       );
     },

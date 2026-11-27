@@ -394,13 +394,30 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(steps).toContain('✓ | Mapping | MART_F_TXN_INC | 10 |');
 
     // A wrong expectation is reported with the rows that differ.
-    await app.select('h3 + .row select', 'D_PROD');
+    const openInTest = async (code: string) => {
+      await app.page.evaluate((c) => ([...document.querySelectorAll('.test-list .table-item')].find((x) => x.querySelector('.code')?.textContent === c) as HTMLElement).click(), code);
+      await sleep(600);
+    };
+    // A table picked on the left shows its rows in the database right at the top, without scrolling.
+    await openInTest('D_PROD');
+    expect(await app.texts('.sections button.active')).toEqual(['Data v databázi']);
+    expect(await app.texts('.content p.muted.small')).toEqual(['4 řádků']);
+    expect((await app.texts('.result-scroll th')).slice(0, 3)).toEqual(['PROD_KEY', 'PROD_CD', 'PROD_NM']);
+    const top = await app.page.$eval('.result-scroll', (e) => e.getBoundingClientRect().top);
+    expect(top).toBeLessThan(400);
+    // The list tells what the batch did to each table: a mark and the number of rows.
+    expect(await app.page.$$eval('.test-list .table-item', (items) => items.filter((i) => i.querySelector('.code')?.textContent === 'F_TXN').map((i) => [i.querySelector('.step-mark')!.textContent, i.querySelector('.row-count')!.textContent]))).toEqual([['✓', '10']]);
+    await app.click('Kroky');
+    // The mapping that loads it, its data quality and its expected result.
+    expect((await app.texts('table.steps tbody tr')).length).toBe(3);
     await app.click('Očekávaný výsledek');
     await app.setValue('.data-grid tbody tr input', 'Jiný název', 1);
     const again = await app.runTest();
     expect(again.at(-1)).toMatch(/^✗ \| Očekávaný výsledek \| D_PROD \| 4 \| Sloupce PROD_CD, PROD_NM, CURR_FLG\. Chybí 1 očekávaných řádků: \(P-CUR, Jiný název, true\)/);
 
     // The console answers queries and reports database errors.
+    expect(await app.page.$$eval('.test-list .table-item', (items) => items.filter((i) => i.querySelector('.code')?.textContent === 'D_PROD').map((i) => i.querySelector('.step-mark')!.textContent))).toEqual(['✗']);
+    await app.click('SQL konzole');
     await app.select('.sql-actions-below select', 'F_TXN');
     await sleep(1200);
     expect(await app.texts('p.muted.small')).toContain('10 řádků');
