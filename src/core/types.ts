@@ -1,3 +1,5 @@
+import { tx } from './i18n.ts';
+
 /**
  * Core domain types of DWH Studio. Every type here maps 1:1 to a YAML file
  * (or a part of one) inside a model folder.
@@ -48,9 +50,9 @@ export interface ModelManifest {
 export type WorkStatus = 'draft' | 'ready' | 'approved';
 
 export const WORK_STATUSES: { id: WorkStatus; label: string }[] = [
-  { id: 'draft', label: 'Návrh' },
-  { id: 'ready', label: 'Hotovo' },
-  { id: 'approved', label: 'Schváleno' },
+  { id: 'draft', label: tx('Návrh') },
+  { id: 'ready', label: tx('Hotovo') },
+  { id: 'approved', label: tx('Schváleno') },
 ];
 
 /**
@@ -72,18 +74,18 @@ export type ColumnRole =
   | 'source_system';
 
 export const COLUMN_ROLES: { id: ColumnRole; label: string }[] = [
-  { id: 'surrogate_key', label: 'surrogate klíč (generuje databáze)' },
-  { id: 'business_key', label: 'business klíč' },
-  { id: 'load_ts', label: 'čas načtení' },
-  { id: 'insert_ts', label: 'čas vložení' },
-  { id: 'update_ts', label: 'čas změny' },
-  { id: 'batch_id', label: 'ID dávky' },
-  { id: 'deleted_flag', label: 'příznak smazání' },
-  { id: 'valid_from', label: 'platnost od' },
-  { id: 'valid_to', label: 'platnost do' },
-  { id: 'current_flag', label: 'aktuální verze' },
-  { id: 'record_hash', label: 'hash atributů' },
-  { id: 'source_system', label: 'zdrojový systém' },
+  { id: 'surrogate_key', label: tx('surrogate klíč (generuje databáze)') },
+  { id: 'business_key', label: tx('business klíč') },
+  { id: 'load_ts', label: tx('čas načtení') },
+  { id: 'insert_ts', label: tx('čas vložení') },
+  { id: 'update_ts', label: tx('čas změny') },
+  { id: 'batch_id', label: tx('ID dávky') },
+  { id: 'deleted_flag', label: tx('příznak smazání') },
+  { id: 'valid_from', label: tx('platnost od') },
+  { id: 'valid_to', label: tx('platnost do') },
+  { id: 'current_flag', label: tx('aktuální verze') },
+  { id: 'record_hash', label: tx('hash atributů') },
+  { id: 'source_system', label: tx('zdrojový systém') },
 ];
 
 /** Placeholders usable in column templates: {code}, {base_code}, {name}, {base_name}, {source_code}, {source_base_code}, {source_name}. */
@@ -240,10 +242,10 @@ export interface Diagram {
 export type LoadPattern = 'full' | 'incremental' | 'merge' | 'scd2';
 
 export const LOAD_PATTERNS: { id: LoadPattern; label: string; description: string }[] = [
-  { id: 'full', label: 'Full load', description: 'Cílová tabulka se vyprázdní a naplní znovu celým výsledkem Source SQL.' },
-  { id: 'incremental', label: 'Incremental (append)', description: 'Výsledek Source SQL se jen přidá; existující řádky se nemění.' },
-  { id: 'merge', label: 'Merge / SCD1', description: 'Podle business klíče se nové řádky vloží a změněné přepíšou (bez historie).' },
-  { id: 'scd2', label: 'SCD2', description: 'Změna uzavře platnost aktuální verze a vloží novou verzi (historie od–do).' },
+  { id: 'full', label: 'Full load', description: tx('Cílová tabulka se vyprázdní a naplní znovu celým výsledkem Source SQL.') },
+  { id: 'incremental', label: 'Incremental (append)', description: tx('Výsledek Source SQL se jen přidá; existující řádky se nemění.') },
+  { id: 'merge', label: 'Merge / SCD1', description: tx('Podle business klíče se nové řádky vloží a změněné přepíšou (bez historie).') },
+  { id: 'scd2', label: 'SCD2', description: tx('Změna uzavře platnost aktuální verze a vloží novou verzi (historie od–do).') },
 ];
 
 export interface MappingSource {

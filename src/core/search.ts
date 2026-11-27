@@ -1,4 +1,5 @@
 import type { Model } from './types.ts';
+import { t } from './i18n.ts';
 
 /** Search across the whole model for the "go to anything" palette. */
 
@@ -42,7 +43,7 @@ function fieldScore(field: string, query: string): number {
  */
 export function searchModel(model: Model, query: string, views: { id: string; label: string }[] = [], limit = 50): SearchHit[] {
   const q = normalizeText(query).trim();
-  if (!q) return views.map((v) => ({ kind: 'view', title: v.label, detail: 'Přejít na záložku', target: v.id, score: 0 }));
+  if (!q) return views.map((v) => ({ kind: 'view', title: t(v.label), detail: t('Přejít na záložku'), target: v.id, score: 0 }));
   const words = q.split(/\s+/);
   const hits: SearchHit[] = [];
   const consider = (hit: Omit<SearchHit, 'score'>, primary: string[], secondary: string[] = [], penalty = 0) => {
@@ -54,7 +55,7 @@ export function searchModel(model: Model, query: string, views: { id: string; la
     hits.push({ ...hit, score: score - penalty });
   };
 
-  for (const v of views) consider({ kind: 'view', title: v.label, detail: 'Přejít na záložku', target: v.id }, [v.label]);
+  for (const v of views) consider({ kind: 'view', title: t(v.label), detail: t('Přejít na záložku'), target: v.id }, [t(v.label)]);
   for (const t of model.tables) {
     consider({ kind: 'table', title: t.code, detail: t.name, table: t.code }, [t.code, t.name], [t.descriptionEn ?? '', t.descriptionCz ?? '']);
     for (const c of t.columns) {
@@ -65,7 +66,7 @@ export function searchModel(model: Model, query: string, views: { id: string; la
   for (const m of model.mappings) consider({ kind: 'mapping', title: m.id, detail: `→ ${m.target}`, target: m.id }, [m.id], [m.target, m.description ?? '']);
   for (const a of model.areas) consider({ kind: 'area', title: a.name, detail: 'Oblast', target: a.id }, [a.name, a.id], [a.description ?? '']);
   // Glossary terms rank below the objects of the model: an abbreviation equals many table codes.
-  for (const term of model.glossary.terms) consider({ kind: 'term', title: term.en, detail: `Glosář · ${term.abbr}`, target: term.en }, [term.en, term.abbr], [term.description ?? ''], 30);
+  for (const term of model.glossary.terms) consider({ kind: 'term', title: term.en, detail: t('Glosář · {abbr}', { abbr: term.abbr }), target: term.en }, [term.en, term.abbr], [term.description ?? ''], 30);
 
   return hits
     .sort((a, b) => b.score - a.score || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.title.length - b.title.length || a.title.localeCompare(b.title))

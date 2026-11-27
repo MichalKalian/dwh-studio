@@ -1,5 +1,6 @@
 import { findTableType } from './tables.ts';
 import type { LayerScheme, Model, Table } from './types.ts';
+import { t } from './i18n.ts';
 
 /**
  * Layers are the physical side of the model: a layer is a schema in the database. A layer scheme
@@ -134,20 +135,20 @@ export function schemeIdFor(name: string, taken: string[]): string {
 /** What stops a scheme from being used (Czech, for the editor and the model checks); empty = the scheme is fine. */
 export function schemeProblems(scheme: LayerScheme, standards: Model['standards']): string[] {
   const problems: string[] = [];
-  if (!scheme.name.trim()) problems.push('Členění nemá název.');
-  if (scheme.layers.length === 0) problems.push('Členění nemá žádnou vrstvu.');
+  if (!scheme.name.trim()) problems.push(t('Členění nemá název.'));
+  if (scheme.layers.length === 0) problems.push(t('Členění nemá žádnou vrstvu.'));
   const seen = new Set<string>();
   for (const l of scheme.layers) {
     const code = l.code.trim();
-    if (!code) problems.push('Vrstva nemá kód (název schématu).');
-    else if (!/^[A-Za-z_][A-Za-z0-9_$]*$/.test(code)) problems.push(`Kód vrstvy „${code}“ není platný název schématu (písmena, číslice a podtržítko, nezačíná číslicí).`);
-    if (code && seen.has(code.toUpperCase())) problems.push(`Kód vrstvy ${code} je použit vícekrát.`);
+    if (!code) problems.push(t('Vrstva nemá kód (název schématu).'));
+    else if (!/^[A-Za-z_][A-Za-z0-9_$]*$/.test(code)) problems.push(t('Kód vrstvy „{code}“ není platný název schématu (písmena, číslice a podtržítko, nezačíná číslicí).', { code }));
+    if (code && seen.has(code.toUpperCase())) problems.push(t('Kód vrstvy {code} je použit vícekrát.', { code }));
     seen.add(code.toUpperCase());
   }
   const placed = scheme.layers.flatMap((l) => l.includes ?? []);
   const missing = baseLayers(standards).filter((b) => !placed.includes(b));
-  if (missing.length) problems.push(`Vrstvy typů tabulek bez schématu: ${missing.join(', ')}.`);
+  if (missing.length) problems.push(t('Vrstvy typů tabulek bez schématu: {p0}.', { p0: missing.join(', ') }));
   const twice = [...new Set(placed.filter((b, i) => placed.indexOf(b) !== i))];
-  if (twice.length) problems.push(`Vrstvy typů tabulek ve více schématech: ${twice.join(', ')}.`);
+  if (twice.length) problems.push(t('Vrstvy typů tabulek ve více schématech: {p0}.', { p0: twice.join(', ') }));
   return [...new Set(problems)];
 }

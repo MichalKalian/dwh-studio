@@ -1,3 +1,4 @@
+import { language } from '../core/i18n.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { draftDiffers, draftKey, makeDraft, modelFromDraft, parseDraft, type Draft } from '../core/draft.ts';
 import { applyTableUpdate, sortMappings, sortTables } from '../core/edit.ts';
@@ -262,7 +263,10 @@ export function useModelStore() {
 
   const model = session?.model;
   const dirtyFiles = useMemo(() => (session ? changedFiles(session.model, session.snapshot) : []), [session]);
-  const issues = useMemo(() => (model ? validateModel(model) : []), [model]);
+  // The messages of the checks are in the language of the application.
+  const lang = language();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const issues = useMemo(() => (model ? validateModel(model) : []), [model, lang]);
 
   // Keep a draft of unsaved work in the browser; it is removed once the model is saved.
   const dirty = dirtyFiles.length > 0;

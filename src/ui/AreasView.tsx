@@ -4,6 +4,7 @@ import { AREA_COLORS } from '../core/palette.ts';
 import type { Area, Model } from '../core/types.ts';
 import type { ModelStore } from './useModelStore.ts';
 import { ViewBar } from './ViewBar.tsx';
+import { t } from '../core/i18n.ts';
 
 const COLORS = AREA_COLORS;
 
@@ -24,7 +25,7 @@ export function AreasView({ model, store, onOpenTable }: { model: Model; store: 
     const area = { ...editing.area, id: editing.area.id || slug(editing.area.name) };
     if (!area.id || !area.name.trim()) return;
     if (area.id !== editing.oldId && model.areas.some((a) => a.id === area.id)) {
-      void ask.alert(`Oblast s ID „${area.id}“ už existuje.`);
+      void ask.alert(t('Oblast s ID „{id}“ už existuje.', { id: area.id }));
       return;
     }
     store.actions.saveArea(area, editing.oldId);
@@ -35,22 +36,22 @@ export function AreasView({ model, store, onOpenTable }: { model: Model; store: 
     <div className="page">
       <ViewBar>
         <span className="hint">
-          {model.areas.length} oblastí · {model.tables.filter((t) => t.areas.length === 0).length} tabulek bez oblasti
+          {model.areas.length} {t('oblastí ·')} {model.tables.filter((t) => t.areas.length === 0).length} {t('tabulek bez oblasti')}
         </span>
       </ViewBar>
       <ViewBar align="right">
         <button className="primary" disabled={!!editing} onClick={() => setEditing({ area: { id: '', name: '', color: COLORS[model.areas.length % COLORS.length] } })}>
-          + Nová oblast
+          {t('+ Nová oblast')}
         </button>
       </ViewBar>
-      <h2>Oblasti</h2>
-      <p className="muted">Oblast seskupuje tabulky (např. Zákazník, Účty, Pojistné smlouvy). Jedna tabulka může patřit do více oblastí.</p>
+      <h2>{t('Oblasti')}</h2>
+      <p className="muted">{t('Oblast seskupuje tabulky (např. Zákazník, Účty, Pojistné smlouvy). Jedna tabulka může patřit do více oblastí.')}</p>
 
       {editing && (
         <div className="panel form-panel">
           <div className="grid-form">
             <label>
-              Název
+              {t('Název')}
               <input
                 autoFocus
                 value={editing.area.name}
@@ -63,15 +64,15 @@ export function AreasView({ model, store, onOpenTable }: { model: Model; store: 
               />
             </label>
             <label>
-              ID (název souboru)
+              {t('ID (název souboru)')}
               <input value={editing.area.id} onChange={(e) => setEditing({ ...editing, area: { ...editing.area, id: slug(e.target.value) } })} />
             </label>
             <label>
-              Barva
+              {t('Barva')}
               <input type="color" value={editing.area.color ?? '#64748b'} onChange={(e) => setEditing({ ...editing, area: { ...editing.area, color: e.target.value } })} />
             </label>
             <label className="span2">
-              Popis
+              {t('Popis')}
               <input
                 value={editing.area.description ?? ''}
                 onChange={(e) => setEditing({ ...editing, area: { ...editing.area, description: e.target.value || undefined } })}
@@ -80,9 +81,9 @@ export function AreasView({ model, store, onOpenTable }: { model: Model; store: 
           </div>
           <div className="row">
             <button className="primary" onClick={save}>
-              Uložit
+              {t('Uložit')}
             </button>
-            <button onClick={() => setEditing(undefined)}>Zrušit</button>
+            <button onClick={() => setEditing(undefined)}>{t('Zrušit')}</button>
           </div>
         </div>
       )}
@@ -103,17 +104,17 @@ export function AreasView({ model, store, onOpenTable }: { model: Model; store: 
                     {t.code}
                   </button>
                 ))}
-                {tables.length === 0 && <span className="muted small">Žádné tabulky</span>}
+                {tables.length === 0 && <span className="muted small">{t('Žádné tabulky')}</span>}
               </div>
               <div className="row">
-                <button onClick={() => setEditing({ area: { ...a }, oldId: a.id })}>Upravit</button>
+                <button onClick={() => setEditing({ area: { ...a }, oldId: a.id })}>{t('Upravit')}</button>
                 <button
                   className="danger"
                   onClick={async () => {
-                    if (await ask.confirm(`Smazat oblast „${a.name}“? Tabulky zůstanou, jen se z oblasti odeberou.`, DELETE)) store.actions.deleteArea(a.id);
+                    if (await ask.confirm(t('Smazat oblast „{name}“? Tabulky zůstanou, jen se z oblasti odeberou.', { name: a.name }), DELETE)) store.actions.deleteArea(a.id);
                   }}
                 >
-                  Smazat
+                  {t('Smazat')}
                 </button>
               </div>
             </div>

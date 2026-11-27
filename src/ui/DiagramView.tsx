@@ -36,6 +36,7 @@ import { useFlag, withLightTheme } from './prefs.ts';
 import { isTyping, useKeys } from './shortcuts.tsx';
 import type { ModelStore } from './useModelStore.ts';
 import { ViewBar } from './ViewBar.tsx';
+import { t, tp } from '../core/i18n.ts';
 
 const FALLBACK_COLOR = '#475569';
 /** Below this zoom the column rows cannot be read; boxes show just the table code in large letters. */
@@ -329,8 +330,8 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
         if (linked.some((c) => picked.includes(c))) codes.add(t.code);
       }
     }
-    const what = picked.length === 1 ? picked[0] : `${picked.length} tabulek`;
-    setFocus({ codes, nodes: [], label: kind === 'flow' ? `tok dat ${what}` : kind === 'neighbours' ? `${what} a sousedé` : `výběr ${what}` });
+    const what = picked.length === 1 ? picked[0] : `${picked.length} ${tp(picked.length, 'tabulka', 'tabulky', 'tabulek')}`;
+    setFocus({ codes, nodes: [], label: kind === 'flow' ? t('tok dat {what}', { what }) : kind === 'neighbours' ? t('{what} a sousedé', { what }) : t('výběr {what}', { what }) });
     setMulti(new Set());
   };
 
@@ -359,7 +360,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
       lastFit.current = '';
       return;
     }
-    if (stored?.length && !(await ask.confirm('Zahodit ruční rozmístění zobrazených tabulek a rozložit je automaticky?', { ok: 'Rozložit' }))) return;
+    if (stored?.length && !(await ask.confirm(t('Zahodit ruční rozmístění zobrazených tabulek a rozložit je automaticky?'), { ok: t('Rozložit') }))) return;
     const fresh = lineage ? layoutLineage(model, tables, [], display) : byAreas ? layoutByAreas(model, tables, [], display, shortcuts) : layoutDiagram(model, tables, [], display);
     store.actions.setDiagramNodes(diagramId, [...fresh.values(), ...hiddenNodes()]);
     lastFit.current = '';
@@ -425,15 +426,15 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
       <>
         {/* Historization links */}
         {boxes.map((box) => {
-          const t = box.table;
-          const source = t.historizes ? parentBox(box, t.historizes) : undefined;
+          const it = box.table;
+          const source = it.historizes ? parentBox(box, it.historizes) : undefined;
           if (!source) return null;
-          const p = connector(positions.get(source.key)!, source.table, HEADER_HEIGHT / 2, positions.get(box.key)!, t, HEADER_HEIGHT / 2);
+          const p = connector(positions.get(source.key)!, source.table, HEADER_HEIGHT / 2, positions.get(box.key)!, it, HEADER_HEIGHT / 2);
           return (
             <g key={`h-${box.key}`}>
               <path d={p.d} fill="none" stroke={HISTORY_COLOR} strokeWidth={1.5} strokeDasharray="6 4" />
               <text x={p.mx} y={p.my - 6} fontSize={11} fill={HISTORY_COLOR} textAnchor="middle">
-                historie
+                {t('historie')}
               </text>
             </g>
           );
@@ -470,18 +471,18 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
   return (
     <div className="diagram">
       <ViewBar className="diagram-toolbar">
-        <select value={diagramId} onChange={(e) => setDiagramId(e.target.value)} title="Diagram">
-          <option value={ALL_DIAGRAM}>Celý model</option>
-          <option value={AREAS_DIAGRAM}>Celý model podle oblastí</option>
-          <option value={LINEAGE_DIAGRAM}>Datová linie (mappingy)</option>
+        <select value={diagramId} onChange={(e) => setDiagramId(e.target.value)} title={t('Diagram')}>
+          <option value={ALL_DIAGRAM}>{t('Celý model')}</option>
+          <option value={AREAS_DIAGRAM}>{t('Celý model podle oblastí')}</option>
+          <option value={LINEAGE_DIAGRAM}>{t('Datová linie (mappingy)')}</option>
           {model.areas.map((a) => (
             <option key={a.id} value={a.id}>
-              Oblast: {a.name}
+              {t('Oblast:')} {a.name}
             </option>
           ))}
         </select>
-        <select value={layer} onChange={(e) => setLayer(e.target.value)} title="Vrstva (podle členění vrstev v nastavení modelu)">
-          <option value="">Všechny vrstvy</option>
+        <select value={layer} onChange={(e) => setLayer(e.target.value)} title={t('Vrstva (podle členění vrstev v nastavení modelu)')}>
+          <option value="">{t('Všechny vrstvy')}</option>
           {modelLayers(model).map((l) => (
             <option key={l.code} value={l.code}>
               {l.code}
@@ -489,27 +490,27 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
             </option>
           ))}
         </select>
-        <select value={columnDisplay} onChange={(e) => setColumnDisplay(e.target.value as ColumnDisplay)} title="Zobrazení sloupců">
-          <option value="all">Všechny sloupce</option>
-          <option value="keys">Jen klíče (PK, BK, FK)</option>
-          <option value="none">Jen tabulky</option>
+        <select value={columnDisplay} onChange={(e) => setColumnDisplay(e.target.value as ColumnDisplay)} title={t('Zobrazení sloupců')}>
+          <option value="all">{t('Všechny sloupce')}</option>
+          <option value="keys">{t('Jen klíče (PK, BK, FK)')}</option>
+          <option value="none">{t('Jen tabulky')}</option>
         </select>
         {columnDisplay !== 'none' && (
-          <label className="check" title="Skryje sloupce dané typem tabulky (auditní sloupce); klíče zůstanou">
+          <label className="check" title={t('Skryje sloupce dané typem tabulky (auditní sloupce); klíče zůstanou')}>
             <input type="checkbox" checked={hideStandard} onChange={(e) => setHideStandard(e.target.checked)} />
-            skrýt standardní sloupce
+            {t('skrýt standardní sloupce')}
           </label>
         )}
         {byAreas && (
-          <label className="check" title="Tabulka ve více oblastech se zakreslí v každé z nich; mimo svou hlavní oblast jako zástupce (čárkovaný rámeček).">
+          <label className="check" title={t('Tabulka ve více oblastech se zakreslí v každé z nich; mimo svou hlavní oblast jako zástupce (čárkovaný rámeček).')}>
             <input type="checkbox" checked={everyArea} onChange={(e) => setEveryArea(e.target.checked)} />
-            tabulku v každé její oblasti
+            {t('tabulku v každé její oblasti')}
           </label>
         )}
         {diagramId !== ALL_DIAGRAM && !byAreas && !lineage && (
           <label className="check">
             <input type="checkbox" checked={includeRelated} onChange={(e) => setIncludeRelated(e.target.checked)} />
-            navázané tabulky z jiných oblastí
+            {t('navázané tabulky z jiných oblastí')}
           </label>
         )}
         <form
@@ -521,8 +522,8 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
           <input
             className="find-table"
             list="diagram-tables"
-            placeholder="Najít tabulku…"
-            title="Vyberte nebo napište kód tabulky; diagram se na ni vystředí"
+            placeholder={t('Najít tabulku…')}
+            title={t('Vyberte nebo napište kód tabulky; diagram se na ni vystředí')}
             value={find}
             onChange={(e) => {
               setFind(e.target.value);
@@ -536,46 +537,46 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
             ))}
           </datalist>
         </form>
-        {multi.size > 1 && <span className="small muted">vybráno {multi.size}</span>}
+        {multi.size > 1 && <span className="small muted">{t('vybráno')} {multi.size}</span>}
         <select
           className="focus-select"
           value=""
           disabled={!selected && multi.size === 0}
           onChange={(e) => focusSelection(e.target.value as 'selection' | 'flow' | 'neighbours')}
-          title="Zobrazí jen část diagramu podle vybraných tabulek (klik, Shift+klik nebo Shift+tažení). Uložené rozmístění diagramu se tím nemění."
+          title={t('Zobrazí jen část diagramu podle vybraných tabulek (klik, Shift+klik nebo Shift+tažení). Uložené rozmístění diagramu se tím nemění.')}
         >
-          <option value="">Zobrazit jen…</option>
-          <option value="selection">vybrané tabulky</option>
-          <option value="flow">tok dat vybraných (mappingy)</option>
-          <option value="neighbours">vybrané a jejich sousedy (vazby)</option>
+          <option value="">{t('Zobrazit jen…')}</option>
+          <option value="selection">{t('vybrané tabulky')}</option>
+          <option value="flow">{t('tok dat vybraných (mappingy)')}</option>
+          <option value="neighbours">{t('vybrané a jejich sousedy (vazby)')}</option>
         </select>
         {focus && (
-          <span className="focus-chip" title="Diagram ukazuje jen část modelu">
-            Jen {focus.label} · {tables.length}
-            <button title="Zobrazit zase celý diagram" onClick={() => setFocus(undefined)}>
+          <span className="focus-chip" title={t('Diagram ukazuje jen část modelu')}>
+            {t('Jen')} {focus.label} · {tables.length}
+            <button title={t('Zobrazit zase celý diagram')} onClick={() => setFocus(undefined)}>
               ✕
             </button>
           </span>
         )}
       </ViewBar>
       <ViewBar align="right" className="diagram-toolbar">
-        <button onClick={() => zoomBy(1 / 1.2)} title="Oddálit">
+        <button onClick={() => zoomBy(1 / 1.2)} title={t('Oddálit')}>
           −
         </button>
         <span className="small muted zoom">{Math.round(view.k * 100)} %</span>
-        <button onClick={() => zoomBy(1.2)} title="Přiblížit">
+        <button onClick={() => zoomBy(1.2)} title={t('Přiblížit')}>
           +
         </button>
-        <button onClick={fit}>Přizpůsobit</button>
-        <button onClick={autoLayout} title="Automaticky rozložit zobrazené tabulky">
-          Rozložit
+        <button onClick={fit}>{t('Přizpůsobit')}</button>
+        <button onClick={autoLayout} title={t('Automaticky rozložit zobrazené tabulky')}>
+          {t('Rozložit')}
         </button>
-        <button onClick={exportSvg} title="Stáhnout diagram jako obrázek SVG">
-          Export SVG
+        <button onClick={exportSvg} title={t('Stáhnout diagram jako obrázek SVG')}>
+          {t('Export SVG')}
         </button>
       </ViewBar>
       <div className="diagram-canvas" ref={container} onWheel={onWheel}>
-        {tables.length === 0 && <div className="empty">{lineage ? 'Model nemá žádné mappingy, datovou linii není z čeho sestavit.' : 'V tomto diagramu nejsou žádné tabulky.'}</div>}
+        {tables.length === 0 && <div className="empty">{lineage ? t('Model nemá žádné mappingy, datovou linii není z čeho sestavit.') : t('V tomto diagramu nejsou žádné tabulky.')}</div>}
         <svg
           ref={svgRef}
           width="100%"
@@ -610,18 +611,18 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
                     style={{ cursor: 'move' }}
                     onPointerDown={(e) => onGroupPointerDown(e, g.tables.map((t) => keyIn(g, t)))}
                   >
-                    <title>{[g.area?.name ?? 'Bez oblasti', g.area?.description, 'Tažením za název přesunete celou oblast'].filter(Boolean).join('\n')}</title>
+                    <title>{[g.area?.name ?? t('Bez oblasti'), g.area?.description, t('Tažením za název přesunete celou oblast')].filter(Boolean).join('\n')}</title>
                   </rect>
                   {compact ? (
                     // Zoomed out: the name of the area stays readable, above its frame.
                     <text x={f.x + 4} y={f.y - 10} fontSize={Math.min(46, 13 / view.k, f.width / ((g.area?.name ?? 'Bez oblasti').length * 0.58))} fontWeight={700} className="d-area-name" pointerEvents="none">
-                      {g.area?.name ?? 'Bez oblasti'}
+                      {g.area?.name ?? t('Bez oblasti')}
                     </text>
                   ) : (
                     <text x={f.x + 14} y={f.y + 20} fontSize={14} fontWeight={700} className="d-area-name" pointerEvents="none">
-                      {g.area?.name ?? 'Bez oblasti'}
+                      {g.area?.name ?? t('Bez oblasti')}
                       <tspan fontWeight={400} fontSize={11} dx={8}>
-                        {g.tables.length} {g.tables.length === 1 ? 'tabulka' : g.tables.length < 5 ? 'tabulky' : 'tabulek'}
+                        {g.tables.length} {tp(g.tables.length, 'tabulka', 'tabulky', 'tabulek')}
                       </tspan>
                     </text>
                   )}
@@ -651,7 +652,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
                     onPointerDown={(ev) => ev.stopPropagation()}
                     onClick={() => onOpenMapping(e.mapping.uid)}
                   >
-                    <title>{`Mapping ${e.mapping.id}: ${e.from} → ${e.to}\nKliknutím otevřete mapping`}</title>
+                    <title>{t('Mapping {id}: {from} → {to}\nKliknutím otevřete mapping', { id: e.mapping.id, from: e.from, to: e.to })}</title>
                     {e.mapping.id}
                   </text>
                 </g>
@@ -660,25 +661,25 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
             {links}
             {/* Tables */}
             {boxes.map((box) => {
-              const t = box.table;
+              const it = box.table;
               const p = positions.get(box.key)!;
               return (
                 <TableBox
                   key={box.key}
-                  table={t}
+                  table={it}
                   x={p.x}
                   y={p.y}
-                  color={colorOf(t)}
-                  layer={t.type ? tableLayer(t, model).code : ''}
+                  color={colorOf(it)}
+                  layer={it.type ? tableLayer(it, model).code : ''}
                   display={display}
                   compact={compact}
-                  external={external.has(t.code) || !!box.area}
-                  dim={!!flow.focus && !flow.focus.has(t.code)}
-                  note={box.area ? `Zástupce; hlavní oblast: ${mainArea(t, model)?.name ?? ''}` : !external.has(t.code) ? undefined : lineage ? 'Zdroj mimo model' : 'Tabulka z jiné oblasti'}
-                  otherAreas={others?.get(t.code)}
+                  external={external.has(it.code) || !!box.area}
+                  dim={!!flow.focus && !flow.focus.has(it.code)}
+                  note={box.area ? t('Zástupce; hlavní oblast: {p0}', { p0: mainArea(it, model)?.name ?? '' }) : !external.has(it.code) ? undefined : lineage ? 'Zdroj mimo model' : t('Tabulka z jiné oblasti')}
+                  otherAreas={others?.get(it.code)}
                   selected={selected === box.key || multi.has(box.key)}
-                  marker={markers.get(t.code)}
-                  flagged={flagged.get(t.code)}
+                  marker={markers.get(it.code)}
+                  flagged={flagged.get(it.code)}
                   boxKey={box.key}
                   onDown={boxDown}
                   onOpen={boxOpen}
@@ -701,8 +702,8 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
           <Minimap boxes={boxes} positions={positions} display={display} colorOf={colorOf} view={view} size={size} onMove={(x, y) => setView((v) => ({ ...v, x: size.w / 2 - x * v.k, y: size.h / 2 - y * v.k }))} />
         )}
         <div className="legend">
-          <button className="legend-toggle" aria-expanded={legendOpen} title={legendOpen ? 'Sbalit legendu' : 'Rozbalit legendu'} onClick={() => setLegendOpen(!legendOpen)}>
-            <span className="caret">{legendOpen ? '▾' : '▸'}</span> Legenda
+          <button className="legend-toggle" aria-expanded={legendOpen} title={legendOpen ? t('Sbalit legendu') : t('Rozbalit legendu')} onClick={() => setLegendOpen(!legendOpen)}>
+            <span className="caret">{legendOpen ? '▾' : '▸'}</span> {t('Legenda')}
           </button>
           {legendOpen && (
             <>
@@ -716,10 +717,10 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
             <svg width="26" height="10">
               <line x1="0" y1="5" x2="26" y2="5" stroke={HISTORY_COLOR} strokeWidth="1.5" strokeDasharray="5 3" />
             </svg>
-            historizace
+            {t('historizace')}
           </div>
-          {lineage && <div className="muted small">Šipka = mapping (zdroj → cíl). Klik na tabulku zvýrazní její tok.</div>}
-          <div className="muted small">Dvojklik otevře tabulku · Shift+klik nebo Shift+tažení vybere více</div>
+          {lineage && <div className="muted small">{t('Šipka = mapping (zdroj → cíl). Klik na tabulku zvýrazní její tok.')}</div>}
+          <div className="muted small">{t('Dvojklik otevře tabulku · Shift+klik nebo Shift+tažení vybere více')}</div>
             </>
           )}
         </div>
@@ -780,22 +781,22 @@ const TableBox = memo(function TableBox(props: {
   onDown: (e: RPointerEvent, key: string) => void;
   onOpen: (table: Table) => void;
 }) {
-  const { table: t, x, y, color, layer, display, external, selected } = props;
+  const { table: it, x, y, color, layer, display, external, selected } = props;
   const compact = !!props.compact;
-  const cols = compact ? [] : visibleColumns(t, display);
-  const hidden = compact ? 0 : t.columns.length - visibleColumns(t, display).length;
-  const big = compact ? bigCode(t.code, boxHeight(t, display) - HEADER_HEIGHT) : undefined;
-  const fk = foreignKeyColumns(t);
-  const h = boxHeight(t, display);
+  const cols = compact ? [] : visibleColumns(it, display);
+  const hidden = compact ? 0 : it.columns.length - visibleColumns(it, display).length;
+  const big = compact ? bigCode(it.code, boxHeight(it, display) - HEADER_HEIGHT) : undefined;
+  const fk = foreignKeyColumns(it);
+  const h = boxHeight(it, display);
   return (
     <g
       transform={`translate(${x},${y})`}
       onPointerDown={(e) => props.onDown(e, props.boxKey)}
-      onDoubleClick={() => props.onOpen(t)}
+      onDoubleClick={() => props.onOpen(it)}
       style={{ cursor: 'move' }}
       opacity={props.dim ? 0.25 : external ? 0.75 : 1}
     >
-      <title>{[`${t.name} (${t.code})`, t.descriptionEn, t.descriptionCz, props.note].filter(Boolean).join('\n')}</title>
+      <title>{[`${it.name} (${it.code})`, it.descriptionEn, it.descriptionCz, props.note].filter(Boolean).join('\n')}</title>
       <rect
         width={BOX_WIDTH}
         height={h}
@@ -808,7 +809,7 @@ const TableBox = memo(function TableBox(props: {
       />
       <path d={`M0 6 a6 6 0 0 1 6 -6 h${BOX_WIDTH - 12} a6 6 0 0 1 6 6 v${HEADER_HEIGHT - 6} h-${BOX_WIDTH} z`} fill={color} />
       <text x={10} y={19} fontSize={13} fontWeight={700} fill="#fff">
-        {clip(t.code, 24)}
+        {clip(it.code, 24)}
       </text>
       <text x={BOX_WIDTH - 10} y={19} fontSize={10} fill="#fff" textAnchor="end" opacity={0.9}>
         {external ? `↗ ${layer}` : layer}
@@ -857,12 +858,12 @@ const TableBox = memo(function TableBox(props: {
       )}
       {(props.otherAreas ?? []).map((a, i) => (
         <circle key={a.id} cx={BOX_WIDTH - 9 - i * 13} cy={-8} r={4.5} fill={a.color ?? '#64748b'} className="d-area-dot">
-          <title>{`Patří také do oblasti ${a.name}`}</title>
+          <title>{t('Patří také do oblasti {name}', { name: a.name })}</title>
         </circle>
       ))}
       {hidden > 0 && display.columns !== 'none' && (
         <text x={32} y={HEADER_HEIGHT + 4 + cols.length * ROW_HEIGHT + 13} fontSize={11} className="d-muted">
-          … +{hidden} {hidden === 1 ? 'sloupec' : hidden < 5 ? 'sloupce' : 'sloupců'}
+          … +{hidden} {hidden === 1 ? 'sloupec' : hidden < 5 ? 'sloupce' : t('sloupců')}
         </text>
       )}
     </g>
@@ -950,7 +951,7 @@ function Minimap(props: {
       onPointerMove={(e) => dragging.current && move(e)}
       onPointerUp={() => (dragging.current = false)}
     >
-      <title>Přehled diagramu: kliknutím nebo tažením se přesunete</title>
+      <title>{t('Přehled diagramu: kliknutím nebo tažením se přesunete')}</title>
       {map.rects.map((r) => (
         <rect key={r.key} x={r.x} y={r.y} width={BOX_WIDTH} height={r.h} fill={r.color} opacity={0.75} />
       ))}

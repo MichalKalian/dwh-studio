@@ -114,9 +114,12 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   `tp(n, 'tabulka', 'tabulky', 'tabulek')`. Větu neskládej z kousků, dej ji celou s `{parametry}`. `i18n.test.ts` hlídá,
   že každý použitý text má všechny tři překlady, že tabulka nemá nepoužité řádky a že sedí `{parametry}`. Jazyk je
   předvolba prohlížeče (`useLanguage` v `prefs.ts`, čte ji `App.tsx`, takže se po změně překreslí vše), výchozí čeština.
-  **Převedeno je zatím jen `App.tsx`, `Welcome.tsx` a `shortcuts.tsx`**; při úpravě jiného pohledu jeho texty převeď také.
+  Přeložená je celá aplikace (UI i hlášky jádra: kontroly, problémy generátoru SQL, import, test); každý nový text piš rovnou
+  přes `t`/`tx`/`tp` a doplň řádek do `texts.ts`, jinak `i18n.test.ts` neprojde. Proměnnou nepojmenovávej `t` (zastínila by
+  překladovou funkci; v lambdách se používá `it`).
   **Nepřekládá se nic, co vkládá nebo může vložit uživatel** (přání Michala): názvy a popisy v modelu, názvy typů tabulek,
-  vrstev, oblastí a pojmů glosáře, SQL. Nepřekládá se ani generované SQL, dokumentace a `CHANGELOG.md`.
+  vrstev, oblastí a pojmů glosáře, SQL. Nepřekládá se ani generované SQL včetně komentářů v něm, kostra Source SQL,
+  dokumentace (`docs.ts`), změnový skript, šablona importu (`importTemplate`) a `CHANGELOG.md`. Testy (jednotkové i v prohlížeči) běží česky.
 - **Předvolby prohlížeče** (tmavý režim, skrytí standardních sloupců, sbalená karta vlastností tabulky) jsou v localStorage (`src/ui/prefs.ts`),
   ne v modelu. Barvy piš jen přes CSS proměnné ve `styles.css`, jinak se rozbije tmavý režim; diagram je
   barví třídami `d-*` a export do SVG je převádí na atributy.
@@ -271,7 +274,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.33 – výřez diagramu (výběr, tok dat, sousedé), zvýraznění polí v kartě vlastností, popisy bez tečky na konci
    ✅ 0.34 – základ vícejazyčnosti: přepínač jazyka, přeložená horní lišta a úvodní obrazovka
    ✅ 0.35 – nálezy kontrol přímo v buňkách mřížky sloupců, klávesové zkratky s přehledem (`src/ui/shortcuts.tsx`), jazyky zúžené na CZ, EN, ES, FR
-   ⏳ překlad zbylých pohledů (asi 1 300 textů ve 30 souborech UI a v hláškách jádra)
+   ✅ 0.36 – celá aplikace přeložená do EN, ES a FR (1 026 textů), včetně hlášek kontrol
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

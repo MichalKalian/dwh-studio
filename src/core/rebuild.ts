@@ -14,6 +14,7 @@ import {
 } from './tables.ts';
 import { followTestData } from './testdata.ts';
 import type { ColumnTemplate, Mapping, Model, Table, TableType } from './types.ts';
+import { t } from './i18n.ts';
 
 /**
  * Rebuilding the model after its standards or glossary changed: codes, standard columns and
@@ -101,10 +102,10 @@ export function tablesOfType(model: Model, typeId: string): Table[] {
 /** Why a table type cannot be deleted (Czech); undefined when it can. */
 export function typeDeletionBlock(model: Model, typeId: string): string | undefined {
   const used = tablesOfType(model, typeId);
-  if (used.length) return `Typ používá ${used.length} tabulek (${used.slice(0, 5).map((t) => t.code).join(', ')}${used.length > 5 ? '…' : ''}).`;
+  if (used.length) return t('Typ používá {n} tabulek ({p1}{p2}).', { n: used.length, p1: used.slice(0, 5).map((t) => t.code).join(', '), p2: used.length > 5 ? '…' : '' });
   const referrer = model.standards.tableTypes.find((t) => t.historizedType === typeId);
-  if (referrer) return `Typ „${referrer.name}“ ho používá pro historizaci.`;
-  if (model.standards.tableTypes.length <= 1) return 'Poslední typ tabulky nelze smazat.';
+  if (referrer) return t('Typ „{name}“ ho používá pro historizaci.', { name: referrer.name });
+  if (model.standards.tableTypes.length <= 1) return t('Poslední typ tabulky nelze smazat.');
   return undefined;
 }
 
@@ -115,7 +116,7 @@ export function typeIdFor(name: string, model: Model): string {
 
 /** A new table type to start editing from: optionally a copy of an existing one. */
 export function newTableType(model: Model, copyOf?: TableType): TableType {
-  const name = copyOf ? `${copyOf.name} (kopie)` : 'Nový typ';
+  const name = copyOf ? `${copyOf.name} (kopie)` : t('Nový typ');
   const base: TableType = copyOf
     ? { ...copyOf, mandatoryColumns: copyOf.mandatoryColumns.map((c) => ({ ...c })) }
     : { id: '', name, layer: model.standards.tableTypes[0]?.layer ?? 'CORE', color: '#64748b', mandatoryColumns: [] };
@@ -125,41 +126,41 @@ export function newTableType(model: Model, copyOf?: TableType): TableType {
 const PLACEHOLDERS = ['code', 'base_code', 'name', 'base_name', 'source_code', 'source_base_code', 'source_name'];
 
 function templateProblems(c: ColumnTemplate, n: number): string[] {
-  const where = `Sloupec ${n} (${c.code || c.name || 'bez názvu'})`;
+  const where = `Sloupec ${n} (${c.code || c.name || t('bez názvu')})`;
   const problems: string[] = [];
-  if (!c.name.trim()) problems.push(`${where}: chybí název.`);
-  if (!c.code.trim()) problems.push(`${where}: chybí kód.`);
-  else if (!/^[A-Za-z0-9_{}]+$/.test(c.code)) problems.push(`${where}: kód smí obsahovat jen písmena, číslice, podtržítko a zástupné symboly.`);
+  if (!c.name.trim()) problems.push(t('{where}: chybí název.', { where }));
+  if (!c.code.trim()) problems.push(t('{where}: chybí kód.', { where }));
+  else if (!/^[A-Za-z0-9_{}]+$/.test(c.code)) problems.push(t('{where}: kód smí obsahovat jen písmena, číslice, podtržítko a zástupné symboly.', { where }));
   for (const text of [c.name, c.code]) {
     for (const m of text.matchAll(/\{(\w*)\}?/g)) {
-      if (!PLACEHOLDERS.includes(m[1]) || !m[0].endsWith('}')) problems.push(`${where}: neznámý zástupný symbol ${m[0]}.`);
+      if (!PLACEHOLDERS.includes(m[1]) || !m[0].endsWith('}')) problems.push(t('{where}: neznámý zástupný symbol {p1}.', { where, p1: m[0] }));
     }
   }
-  if (!physicalType('duckdb', c.type)) problems.push(`${where}: neznámý datový typ „${c.type}“.`);
-  if (c.pk && c.nullable) problems.push(`${where}: primární klíč nemůže povolit NULL.`);
+  if (!physicalType('duckdb', c.type)) problems.push(t('{where}: neznámý datový typ „{type}“.', { where, type: c.type }));
+  if (c.pk && c.nullable) problems.push(t('{where}: primární klíč nemůže povolit NULL.', { where }));
   return problems;
 }
 
 /** What stops a table type from being saved (Czech); empty = the type is fine. */
 export function typeProblems(type: TableType, model: Model): string[] {
   const problems: string[] = [];
-  if (!type.name.trim()) problems.push('Typ nemá název.');
-  if (!type.id) problems.push('Typ nemá ID.');
-  if (!/^[A-Za-z_][A-Za-z0-9_$]*$/.test(type.layer.trim())) problems.push('Vrstva musí být platný identifikátor (písmena, číslice a podtržítko, nezačíná číslicí).');
+  if (!type.name.trim()) problems.push(t('Typ nemá název.'));
+  if (!type.id) problems.push(t('Typ nemá ID.'));
+  if (!/^[A-Za-z_][A-Za-z0-9_$]*$/.test(type.layer.trim())) problems.push(t('Vrstva musí být platný identifikátor (písmena, číslice a podtržítko, nezačíná číslicí).'));
   for (const [label, value] of [['Prefix', type.codePrefix], ['Sufix', type.codeSuffix]] as const) {
-    if (value && !/^[A-Za-z0-9_]+$/.test(value)) problems.push(`${label} kódu smí obsahovat jen písmena, číslice a podtržítko.`);
+    if (value && !/^[A-Za-z0-9_]+$/.test(value)) problems.push(t('{label} kódu smí obsahovat jen písmena, číslice a podtržítko.', { label }));
   }
   if (type.historizedType) {
-    if (type.historizedType === type.id) problems.push('Typ nemůže historizovat sám sebe.');
-    else if (!findTableType(model.standards, type.historizedType)) problems.push(`Historizovaný typ „${type.historizedType}“ neexistuje.`);
+    if (type.historizedType === type.id) problems.push(t('Typ nemůže historizovat sám sebe.'));
+    else if (!findTableType(model.standards, type.historizedType)) problems.push(t('Historizovaný typ „{historizedType}“ neexistuje.', { historizedType: type.historizedType }));
   }
   type.mandatoryColumns.forEach((c, i) => problems.push(...templateProblems(c, i + 1)));
   const codes = type.mandatoryColumns.map((c) => c.code.trim().toUpperCase()).filter(Boolean);
-  for (const code of new Set(codes.filter((c, i) => codes.indexOf(c) !== i))) problems.push(`Kód sloupce ${code} je v typu vícekrát.`);
+  for (const code of new Set(codes.filter((c, i) => codes.indexOf(c) !== i))) problems.push(t('Kód sloupce {code} je v typu vícekrát.', { code }));
   const roles = type.mandatoryColumns.map((c) => c.role).filter(Boolean);
-  for (const role of new Set(roles.filter((r, i) => roles.indexOf(r) !== i))) problems.push(`Role „${role}“ je u více sloupců; každá smí být v typu jen jednou.`);
+  for (const role of new Set(roles.filter((r, i) => roles.indexOf(r) !== i))) problems.push(t('Role „{role}“ je u více sloupců; každá smí být v typu jen jednou.', { role: role ?? '' }));
   if (roles.includes('surrogate_key') && !type.mandatoryColumns.some((c) => c.role === 'surrogate_key' && c.pk)) {
-    problems.push('Sloupec s rolí surrogate klíč musí být primární klíč.');
+    problems.push(t('Sloupec s rolí surrogate klíč musí být primární klíč.'));
   }
   return [...new Set(problems)];
 }

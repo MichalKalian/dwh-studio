@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { diffHunks, diffLines, diffStats } from '../core/diff.ts';
+import { t } from '../core/i18n.ts';
 
 /** A dialog over the app; closes with Escape or a click outside. */
 export function Modal({ title, onClose, wide, children }: { title?: ReactNode; onClose: () => void; wide?: boolean; children: ReactNode }) {
@@ -19,7 +20,7 @@ export function Modal({ title, onClose, wide, children }: { title?: ReactNode; o
         {title && (
           <div className="modal-head">
             <h2>{title}</h2>
-            <button className="modal-close" onClick={onClose} title="Zavřít (Esc)">
+            <button className="modal-close" onClick={onClose} title={t('Zavřít (Esc)')}>
               ×
             </button>
           </div>
@@ -33,7 +34,7 @@ export function Modal({ title, onClose, wide, children }: { title?: ReactNode; o
 /** Changed lines of a text with a little context: removed lines in red, added in green. */
 export function DiffView({ before, after }: { before: string; after: string }) {
   const hunks = diffHunks(diffLines(before, after));
-  if (hunks.length === 0) return <p className="muted small">Beze změny.</p>;
+  if (hunks.length === 0) return <p className="muted small">{t('Beze změny.')}</p>;
   return (
     <div className="diff">
       {hunks.map((hunk, i) => (

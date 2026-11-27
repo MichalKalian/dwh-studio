@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { csvToGrid, defaultGridHeader, gridToCsv, pasteIntoGrid, type Grid } from '../core/testdata.ts';
 import type { Model, Table } from '../core/types.ts';
+import { t } from '../core/i18n.ts';
 
 interface Props {
   table: Table;
@@ -47,12 +48,12 @@ export function TestDataGrid({ table, model, csv, onChange }: Props) {
             {header.map((h, col) => {
               const column = columns.get(h.toUpperCase());
               return (
-                <th key={col} className={column ? '' : 'unknown'} title={column ? `${column.name} · ${column.type}` : 'Sloupec v tabulce není'}>
+                <th key={col} className={column ? '' : 'unknown'} title={column ? `${column.name} · ${column.type}` : t('Sloupec v tabulce není')}>
                   {h}
                   <span className="muted type"> {column?.type}</span>
                   <button
                     className="mini"
-                    title="Odebrat sloupec z testovacích dat"
+                    title={t('Odebrat sloupec z testovacích dat')}
                     onClick={() => commit({ header: header.filter((_, i) => i !== col), rows: grid.rows.map((r) => r.filter((_, i) => i !== col)) })}
                   >
                     ✕
@@ -62,8 +63,8 @@ export function TestDataGrid({ table, model, csv, onChange }: Props) {
             })}
             <th className="add-column">
               {missing.length > 0 && (
-                <select value="" title="Přidat sloupec tabulky do testovacích dat" onChange={(e) => e.target.value && commit({ header: [...header, e.target.value], rows: grid.rows.map((r) => [...r, '']) })}>
-                  <option value="">+ sloupec</option>
+                <select value="" title={t('Přidat sloupec tabulky do testovacích dat')} onChange={(e) => e.target.value && commit({ header: [...header, e.target.value], rows: grid.rows.map((r) => [...r, '']) })}>
+                  <option value="">{t('+ sloupec')}</option>
                   {missing.map((c) => (
                     <option key={c.code} value={c.code}>
                       {c.code}
@@ -82,7 +83,7 @@ export function TestDataGrid({ table, model, csv, onChange }: Props) {
                   <input
                     spellCheck={false}
                     value={row[col] ?? ''}
-                    placeholder={r === grid.rows.length && col === 0 ? 'nový řádek…' : ''}
+                    placeholder={r === grid.rows.length && col === 0 ? t('nový řádek…') : ''}
                     onChange={(e) => setCell(r, col, e.target.value)}
                     onPaste={(e) => {
                       const text = e.clipboardData.getData('text');
@@ -96,7 +97,7 @@ export function TestDataGrid({ table, model, csv, onChange }: Props) {
               ))}
               <td className="actions">
                 {r < grid.rows.length && (
-                  <button title="Smazat řádek" onClick={() => commit({ header, rows: grid.rows.filter((_, i) => i !== r) })}>
+                  <button title={t('Smazat řádek')} onClick={() => commit({ header, rows: grid.rows.filter((_, i) => i !== r) })}>
                     ✕
                   </button>
                 )}

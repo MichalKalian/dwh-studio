@@ -3,6 +3,11 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.36.0 – 2026-11-27
+
+- Celá aplikace je přeložená do angličtiny, španělštiny a francouzštiny: všechny pohledy, dialogy, nápovědy u tlačítek a také hlášky kontrol modelu a generátoru SQL. Jazyk se přepíná v horní liště a pamatuje se v prohlížeči, výchozí je čeština.
+- Nepřekládá se nic, co vkládá uživatel: názvy a popisy tabulek a sloupců, názvy oblastí, typů tabulek a vrstev, glosář a SQL. Beze změny zůstává i generované SQL (včetně komentářů v něm), dokumentace modelu, šablona importu a tento přehled novinek.
+
 ## 0.35.0 – 2026-11-27
 
 - Nálezy kontrol jsou vidět přímo v buňce mřížky sloupců: prázdný popis říká „chybí anglický popis“ / „chybí český popis“, popis končící tečkou, neznámý datový typ nebo příliš dlouhý kód mají buňku podtrženou a důvod napsaný hned pod hodnotou. Platí i pro standardní sloupce, jejichž popis z typu tabulky končí tečkou.

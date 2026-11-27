@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { DataFlow, FlowNode } from '../core/lineage.ts';
+import { t } from '../core/i18n.ts';
 
 const GAP_X = 64;
 const GAP_Y = 8;
@@ -54,7 +55,7 @@ export function FlowGraph({ flow, onOpenNode, onOpenMapping }: Props) {
           const d = `M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`;
           return (
             <g key={`${e.from}>${e.to}`} className="flow-edge" onClick={() => onOpenMapping(e.mappings[0])}>
-              <title>{`${e.from} → ${e.to}\nmapping ${e.mappings.join(', ')} (klik otevře mapping)`}</title>
+              <title>{t('{from} → {to}\nmapping {p2} (klik otevře mapping)', { from: e.from, to: e.to, p2: e.mappings.join(', ') })}</title>
               <path d={d} className="hit" />
               <path d={d} markerEnd="url(#flow-arrow)" />
             </g>
@@ -69,7 +70,7 @@ export function FlowGraph({ flow, onOpenNode, onOpenMapping }: Props) {
               className={`flow-node ${n.key === flow.start ? 'start' : ''} ${n.external ? 'external' : ''}`}
               onClick={() => !n.external && onOpenNode(n)}
             >
-              <title>{n.external ? `${n.table}: zdroj mimo model` : n.key === flow.start ? n.key : `${n.key} (klik otevře tabulku)`}</title>
+              <title>{n.external ? t('{table}: zdroj mimo model', { table: n.table }) : n.key === flow.start ? n.key : t('{key} (klik otevře tabulku)', { key: n.key })}</title>
               <rect width={width} height={height} rx={3} />
               <text x={8} y={byColumn ? 15 : 17} className="table">
                 {n.table}

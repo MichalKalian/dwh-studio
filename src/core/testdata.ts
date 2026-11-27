@@ -2,6 +2,7 @@ import { columnRenames } from './mappings.ts';
 import { columnType, isDatabaseGenerated, qualifiedName, roleValue, type GeneratedSql, type Problem } from './sqlgen.ts';
 import { columnRoles } from './tables.ts';
 import type { Column, Model, SqlDialect, Table, TestData } from './types.ts';
+import { t } from './i18n.ts';
 
 /**
  * Test data: a small CSV per table (header = column codes) kept in the model folder.
@@ -181,15 +182,15 @@ export function testDataSql(table: Table, model: Model, csv: string, dialect: Sq
   const unknown = header.filter((_, i) => !columns[i]);
   if (unknown.length) problems.push({ level: 'error', message: `Sloupce ${unknown.join(', ')} v tabulce ${table.code} nejsou.` });
   const duplicate = header.filter((h, i) => header.findIndex((x) => x.toUpperCase() === h.toUpperCase()) !== i);
-  if (duplicate.length) problems.push({ level: 'error', message: `Sloupec ${duplicate[0]} je v hlavičce vícekrát.` });
+  if (duplicate.length) problems.push({ level: 'error', message: t('Sloupec {p0} je v hlavičce vícekrát.', { p0: duplicate[0] }) });
   for (const r of rows) {
     if (r.cells.length !== header.length) {
-      problems.push({ level: 'error', message: `Řádek ${r.line} má ${r.cells.length} hodnot, hlavička má ${header.length} sloupců.` });
+      problems.push({ level: 'error', message: t('Řádek {line} má {n} hodnot, hlavička má {n2} sloupců.', { line: r.line, n: r.cells.length, n2: header.length }) });
       break;
     }
   }
   if (problems.length) return { sql: '', problems };
-  if (rows.length === 0) return { sql: '', problems: [{ level: 'warning', message: 'CSV má jen hlavičku, žádné řádky.' }] };
+  if (rows.length === 0) return { sql: '', problems: [{ level: 'warning', message: t('CSV má jen hlavičku, žádné řádky.') }] };
 
   const roles = columnRoles(table, model);
   const present = new Set(columns.map((c) => c!.code));
@@ -203,7 +204,7 @@ export function testDataSql(table: Table, model: Model, csv: string, dialect: Sq
       extraCols.push(c.code);
       extraValues.push(value);
     } else if (c.nullable === false && !isDatabaseGenerated(c, role)) {
-      problems.push({ level: 'warning', message: `Povinný sloupec ${c.code} v datech chybí.` });
+      problems.push({ level: 'warning', message: t('Povinný sloupec {code} v datech chybí.', { code: c.code }) });
     }
   }
 
@@ -287,7 +288,7 @@ export function expectationSql(table: Table, model: Model, csv: string, dialect:
   const unknown = header.filter((_, i) => !columns[i]);
   if (unknown.length) problems.push({ level: 'error', message: `Sloupce ${unknown.join(', ')} v tabulce ${table.code} nejsou.` });
   const ragged = rows.find((r) => r.cells.length !== header.length);
-  if (ragged) problems.push({ level: 'error', message: `Řádek ${ragged.line} má ${ragged.cells.length} hodnot, hlavička má ${header.length} sloupců.` });
+  if (ragged) problems.push({ level: 'error', message: t('Řádek {line} má {n} hodnot, hlavička má {n2} sloupců.', { line: ragged.line, n: ragged.cells.length, n2: header.length }) });
   if (problems.length) return { missing: '', unexpected: '', columns: [], problems };
 
   const codes = columns.map((c) => c!.code);

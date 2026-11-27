@@ -3,6 +3,7 @@ import { checkMappingSql, type SqlCheck } from '../core/sqlcheck.ts';
 import { modelDdl } from '../core/sqlgen.ts';
 import type { QueryResult, SqlEngine } from '../core/testrun.ts';
 import type { Mapping, Model } from '../core/types.ts';
+import { t } from '../core/i18n.ts';
 
 /**
  * DuckDB-WASM. The database engine is ~36 MB, far too big for the single-file app, so it is loaded
@@ -27,9 +28,9 @@ let local: (EngineFiles & { folder: string }) | undefined;
 
 /** Refuses engine files that are not exactly the pinned ones (a tampered CDN, a wrong version in a folder). */
 async function verified(worker: ArrayBuffer, wasm: ArrayBuffer, origin: string): Promise<{ worker: string; wasm: ArrayBuffer }> {
-  if (!globalThis.crypto?.subtle) throw new Error('Prohlížeč neumí ověřit otisk souborů DuckDB, proto je nespustím.');
+  if (!globalThis.crypto?.subtle) throw new Error(t('Prohlížeč neumí ověřit otisk souborů DuckDB, proto je nespustím.'));
   const bad = await mismatchedEngineFiles({ worker, wasm });
-  if (bad.length) throw new Error(`Soubory DuckDB ${origin} neodpovídají očekávané verzi ${DUCKDB_WASM_VERSION} (${bad.join(', ')}). Z bezpečnostních důvodů je nespustím.`);
+  if (bad.length) throw new Error(t('Soubory DuckDB {origin} neodpovídají očekávané verzi {DUCKDB_WASM_VERSION} ({p2}). Z bezpečnostních důvodů je nespustím.', { origin, DUCKDB_WASM_VERSION, p2: bad.join(', ') }));
   return { worker: new TextDecoder().decode(worker), wasm };
 }
 
@@ -48,16 +49,16 @@ export async function useLocalDuckDb(folder: FileSystemDirectoryHandle): Promise
     try {
       files = { worker: await worker.arrayBuffer(), wasm: await wasm.arrayBuffer() };
     } catch {
-      return `Soubory ve složce „${folder.name}“ se nepodařilo přečíst.`;
+      return t('Soubory ve složce „{name}“ se nepodařilo přečíst.', { name: folder.name });
     }
     try {
-      local = { folder: folder.name, ...(await verified(files.worker, files.wasm, `ve složce „${folder.name}“`)) };
+      local = { folder: folder.name, ...(await verified(files.worker, files.wasm, t('ve složce „{name}“', { name: folder.name }))) };
     } catch (e) {
       return e instanceof Error ? e.message : String(e);
     }
     return undefined;
   } catch {
-    return `Ve složce „${folder.name}“ chybí soubory ${DUCKDB_FILES.worker} a ${DUCKDB_FILES.wasm} (verze ${DUCKDB_WASM_VERSION}).`;
+    return t('Ve složce „{name}“ chybí soubory {worker} a {wasm} (verze {DUCKDB_WASM_VERSION}).', { name: folder.name, worker: DUCKDB_FILES.worker, wasm: DUCKDB_FILES.wasm, DUCKDB_WASM_VERSION });
   }
 }
 
@@ -83,7 +84,7 @@ async function download(): Promise<EngineFiles> {
       }),
     );
   } catch {
-    throw new Error(`DuckDB se nepodařilo stáhnout z ${DUCKDB_SOURCE}. Zkontrolujte připojení k internetu; pokud síť tento server blokuje, použijte DuckDB z lokální složky.`);
+    throw new Error(t('DuckDB se nepodařilo stáhnout z {DUCKDB_SOURCE}. Zkontrolujte připojení k internetu; pokud síť tento server blokuje, použijte DuckDB z lokální složky.', { DUCKDB_SOURCE }));
   }
   return verified(buffers[0], buffers[1], `z ${DUCKDB_SOURCE}`);
 }
@@ -179,7 +180,7 @@ async function start(): Promise<{ db: DuckDbDatabase; engine: SqlEngine }> {
   const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
   // A worker that fails to start never answers; do not wait forever.
   const failed = new Promise<never>((_, reject) => {
-    const fail = () => reject(new Error('DuckDB se nepodařilo spustit.'));
+    const fail = () => reject(new Error(t('DuckDB se nepodařilo spustit.')));
     worker.addEventListener('error', fail);
     setTimeout(fail, 90_000);
   });

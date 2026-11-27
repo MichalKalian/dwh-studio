@@ -1,5 +1,6 @@
 import { GlossaryIndex } from './codegen.ts';
 import type { Column, ColumnRole, ColumnTemplate, Model, NamingConvention, Standards, Table, TableType } from './types.ts';
+import { t } from './i18n.ts';
 
 /** Everything the table operations need: standards, glossary lookup and naming. */
 export interface ModelContext {
@@ -48,7 +49,7 @@ export function findTableType(standards: Standards, id: string): TableType | und
 
 function requireTableType(standards: Standards, id: string): TableType {
   const type = findTableType(standards, id);
-  if (!type) throw new Error(`Neznámý typ tabulky: ${id}`);
+  if (!type) throw new Error(t('Neznámý typ tabulky: {id}', { id }));
   return type;
 }
 

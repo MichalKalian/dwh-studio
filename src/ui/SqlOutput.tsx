@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Problem } from '../core/sqlgen.ts';
 import type { SqlDialect } from '../core/types.ts';
 import { SqlEditor } from './SqlEditor.tsx';
+import { t } from '../core/i18n.ts';
 
 async function copyText(text: string): Promise<void> {
   try {
@@ -62,14 +63,14 @@ export function SqlOutput({ sql, problems, dialect, fileName, empty }: Props) {
                 });
               }}
             >
-              {copied ? 'Zkopírováno ✓' : 'Kopírovat'}
+              {copied ? t('Zkopírováno ✓') : t('Kopírovat')}
             </button>
-            <button onClick={() => downloadFile(fileName, sql)}>Stáhnout {fileName}</button>
+            <button onClick={() => downloadFile(fileName, sql)}>{t('Stáhnout')} {fileName}</button>
           </div>
           <SqlEditor value={sql} dialect={dialect} readOnly />
         </>
       ) : (
-        <p className="muted small">{empty ?? 'SQL nelze vygenerovat.'}</p>
+        <p className="muted small">{empty ?? t('SQL nelze vygenerovat.')}</p>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { t } from '../core/i18n.ts';
 
 /** Shows an unexpected error instead of a blank page. */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { error?: Error }> {
@@ -13,11 +14,11 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error?: 
     return (
       <div className="welcome">
         <div className="card">
-          <h1>DWH Studio</h1>
-          <p className="warning">Aplikace narazila na neočekávanou chybu: {this.state.error.message}</p>
-          <p className="hint">Zkuste stránku obnovit. Neuložené změny v modelu se mohly ztratit.</p>
+          <h1>{t('DWH Studio')}</h1>
+          <p className="warning">{t('Aplikace narazila na neočekávanou chybu:')} {this.state.error.message}</p>
+          <p className="hint">{t('Zkuste stránku obnovit. Neuložené změny v modelu se mohly ztratit.')}</p>
           <button className="primary" onClick={() => location.reload()}>
-            Obnovit
+            {t('Obnovit')}
           </button>
         </div>
       </div>

@@ -8,6 +8,7 @@ import type { ModelStorage } from '../core/yamlio.ts';
 import { usePref } from './prefs.ts';
 import { SqlOutput } from './SqlOutput.tsx';
 import { ViewBar } from './ViewBar.tsx';
+import { t } from '../core/i18n.ts';
 
 /** Generated SQL of the whole model: DDL of all tables and the load script of all mappings. */
 export function SqlView({ model, storage }: { model: Model; storage?: ModelStorage }) {
@@ -27,8 +28,8 @@ export function SqlView({ model, storage }: { model: Model; storage?: ModelStora
     setSaving(true);
     setSaved(undefined);
     syncGeneratedSql(storage, dialect, generatedSqlFiles(model, dialect, { schemas, foreignKeys, comments }))
-      .then((r) => setSaved(`Hotovo: ${r.written.length} souborů zapsáno, ${r.removed.length} odstraněno, ${r.unchanged} beze změny.`))
-      .catch((e: unknown) => setSaved(`Uložení selhalo: ${e instanceof Error ? e.message : String(e)}`))
+      .then((r) => setSaved(t('Hotovo: {n} souborů zapsáno, {n1} odstraněno, {unchanged} beze změny.', { n: r.written.length, n1: r.removed.length, unchanged: r.unchanged })))
+      .catch((e: unknown) => setSaved(t('Uložení selhalo: {p0}', { p0: e instanceof Error ? e.message : String(e) })))
       .finally(() => setSaving(false));
   };
 
@@ -43,19 +44,18 @@ export function SqlView({ model, storage }: { model: Model; storage?: ModelStora
 
   return (
     <div className="page wide">
-      <h2>Generované SQL</h2>
+      <h2>{t('Generované SQL')}</h2>
       <p className="muted">
-        DDL vzniká z logických datových typů, plnicí SQL z mappingů podle jejich vzoru plnění. Obojí se generuje pro zvolený dialekt; ručně psané
-        Source SQL a výrazy sloupců se nepřekládají.
+        {t('DDL vzniká z logických datových typů, plnicí SQL z mappingů podle jejich vzoru plnění. Obojí se generuje pro zvolený dialekt; ručně psané Source SQL a výrazy sloupců se nepřekládají.')}
       </p>
       <ViewBar>
         <label className="inline">
-          Dialekt
+          {t('Dialekt')}
           <select value={dialect} onChange={(e) => setDialect(e.target.value as SqlDialect)}>
             {SQL_DIALECTS.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.label}
-                {d.id === model.manifest.sqlDialect ? ' (výchozí modelu)' : ''}
+                {d.id === model.manifest.sqlDialect ? t(' (výchozí modelu)') : ''}
               </option>
             ))}
           </select>
@@ -63,23 +63,23 @@ export function SqlView({ model, storage }: { model: Model; storage?: ModelStora
         <label className="inline check">
           <input type="checkbox" checked={schemas} onChange={(e) => setSchemas(e.target.checked)} /> CREATE SCHEMA
         </label>
-        <label className="inline check" title="Cizí klíče z vazeb modelu. DWH je obvykle nevynucuje, plnění pak nezávisí na pořadí.">
-          <input type="checkbox" checked={foreignKeys} onChange={(e) => setForeignKeys(e.target.checked)} /> Cizí klíče
+        <label className="inline check" title={t('Cizí klíče z vazeb modelu. DWH je obvykle nevynucuje, plnění pak nezávisí na pořadí.')}>
+          <input type="checkbox" checked={foreignKeys} onChange={(e) => setForeignKeys(e.target.checked)} /> {t('Cizí klíče')}
         </label>
-        <label className="inline" title="Popisy tabulek a sloupců se do databáze zapíšou jako komentáře. Kde popis ve zvoleném jazyce chybí, použije se druhý.">
-          Popisy
+        <label className="inline" title={t('Popisy tabulek a sloupců se do databáze zapíšou jako komentáře. Kde popis ve zvoleném jazyce chybí, použije se druhý.')}>
+          {t('Popisy')}
           <select value={commentPref} onChange={(e) => setCommentPref(e.target.value)}>
-            <option value="en">anglicky</option>
-            <option value="cz">česky</option>
-            <option value="none">negenerovat</option>
+            <option value="en">{t('anglicky')}</option>
+            <option value="cz">{t('česky')}</option>
+            <option value="none">{t('negenerovat')}</option>
           </select>
         </label>
-        <label className="inline" title="SQL výraz, který se dosadí za ID dávky. Prázdné = v SQL zůstane zástupný symbol.">
-          ID dávky
+        <label className="inline" title={t('SQL výraz, který se dosadí za ID dávky. Prázdné = v SQL zůstane zástupný symbol.')}>
+          {t('ID dávky')}
           <input className="param" placeholder={PARAM_PLACEHOLDERS.batchId} value={batchId} onChange={(e) => setBatchId(e.target.value)} />
         </label>
-        <label className="inline" title="SQL výraz typu timestamp, např. CURRENT_TIMESTAMP. Prázdné = v SQL zůstane zástupný symbol.">
-          Čas načtení
+        <label className="inline" title={t('SQL výraz typu timestamp, např. CURRENT_TIMESTAMP. Prázdné = v SQL zůstane zástupný symbol.')}>
+          {t('Čas načtení')}
           <input className="param" placeholder={PARAM_PLACEHOLDERS.loadTs} value={loadTs} onChange={(e) => setLoadTs(e.target.value)} />
         </label>
       </ViewBar>
@@ -88,54 +88,51 @@ export function SqlView({ model, storage }: { model: Model; storage?: ModelStora
           className="primary"
           disabled={!storage || saving}
           onClick={saveToFolder}
-          title={storage ? 'Jeden soubor na tabulku (DDL) a na mapping (plnění), se zástupnými symboly parametrů' : 'Demo model se neukládá; v modelu otevřeném ze složky se SQL zapíše vedle něj.'}
+          title={storage ? t('Jeden soubor na tabulku (DDL) a na mapping (plnění), se zástupnými symboly parametrů') : t('Demo model se neukládá; v modelu otevřeném ze složky se SQL zapíše vedle něj.')}
         >
-          Uložit SQL do složky modelu
+          {t('Uložit SQL do složky modelu')}
         </button>
       </ViewBar>
 
       <p className="muted small">
           {storage ? (
             <>
-              Zapíše se do <code>{generatedRoot(dialect)}</code>: <code>ddl</code>, <code>load</code>, kontroly kvality dat v <code>tests</code> a plán plnění
-              s DAGem pro Airflow v <code>orchestration</code>, aby šlo vše verzovat a revidovat v gitu spolu s modelem. Soubory smazaných tabulek a
-              mappingů se odstraní.
+              {t('Zapíše se do')} <code>{generatedRoot(dialect)}</code>: <code>{t('ddl')}</code>, <code>{t('load')}</code>{t(', kontroly kvality dat v')} <code>{t('tests')}</code> {t('a plán plnění s DAGem pro Airflow v')} <code>{t('orchestration')}</code>{t(', aby šlo vše verzovat a revidovat v gitu spolu s modelem. Soubory smazaných tabulek a mappingů se odstraní.')}
             </>
           ) : (
-            'Demo model se neukládá; v modelu otevřeném ze složky se SQL zapíše vedle něj.'
+            t('Demo model se neukládá; v modelu otevřeném ze složky se SQL zapíše vedle něj.')
           )}
         {saved && <strong> {saved}</strong>}
       </p>
 
-      <h3>DDL ({model.tables.length} tabulek)</h3>
+      <h3>DDL ({model.tables.length} {t('tabulek)')}</h3>
       <SqlOutput sql={model.tables.length ? ddl.sql : ''} problems={ddl.problems} dialect={dialect} fileName={`ddl-${dialect}.sql`} empty="Model nemá žádné tabulky." />
 
       <h3>
-        Pořadí plnění ({plan.steps.length} mappingů v {plan.stages} {plan.stages === 1 ? 'etapě' : 'etapách'})
+        {t('Pořadí plnění (')}{plan.steps.length} {t('mappingů v')} {plan.stages} {plan.stages === 1 ? t('etapě') : t('etapách')})
       </h3>
       {plan.steps.length === 0 ? (
-        <p className="muted small">Model nemá žádné mappingy.</p>
+        <p className="muted small">{t('Model nemá žádné mappingy.')}</p>
       ) : (
         <>
           <p className="muted small">
-            Mapping se spouští až po mappingech, které plní jeho zdroje. Mappingy stejné etapy na sobě nezávisejí a mohou běžet souběžně.
+            {t('Mapping se spouští až po mappingech, které plní jeho zdroje. Mappingy stejné etapy na sobě nezávisejí a mohou běžet souběžně.')}
           </p>
           {plan.cycles.length > 0 && (
             <p className="warn-text small">
-              Mappingy na sobě závisejí v kruhu ({plan.cycles.map((c) => `${c.before} ↔ ${c.mapping}`).join(', ')}); pořadí je v těchto místech jen podle
-              vrstev.
+              {t('Mappingy na sobě závisejí v kruhu (')}{plan.cycles.map((c) => `${c.before} ↔ ${c.mapping}`).join(', ')}{t('); pořadí je v těchto místech jen podle vrstev.')}
             </p>
           )}
           <table className="grid compact load-plan">
             <thead>
               <tr>
                 <th>#</th>
-                <th>Etapa</th>
-                <th>Mapping</th>
-                <th>Cíl</th>
-                <th>Vzor plnění</th>
-                <th>Čeká na</th>
-                <th>Zdroje bez mappingu</th>
+                <th>{t('Etapa')}</th>
+                <th>{t('Mapping')}</th>
+                <th>{t('Cíl')}</th>
+                <th>{t('Vzor plnění')}</th>
+                <th>{t('Čeká na')}</th>
+                <th>{t('Zdroje bez mappingu')}</th>
               </tr>
             </thead>
             <tbody>
@@ -159,24 +156,23 @@ export function SqlView({ model, storage }: { model: Model; storage?: ModelStora
         </>
       )}
 
-      <h3>Plnicí SQL ({model.mappings.length} mappingů, v pořadí podle zdrojů)</h3>
+      <h3>{t('Plnicí SQL (')}{model.mappings.length} {t('mappingů, v pořadí podle zdrojů)')}</h3>
       {otherDialects > 0 && (
         <p className="warn-text small">
-          {otherDialects} z mappingů má Source SQL psané pro jiný dialekt, než je zvolený. Vygenerovaná část se přizpůsobí, ručně psaná ne.
+          {otherDialects} {t('z mappingů má Source SQL psané pro jiný dialekt, než je zvolený. Vygenerovaná část se přizpůsobí, ručně psaná ne.')}
         </p>
       )}
       <SqlOutput
         sql={load.sql}
-        problems={load.problems.filter((p) => !p.message.includes('nepřekládají'))}
+        problems={load.problems.filter((p) => !p.message.includes(t('nepřekládají')))}
         dialect={dialect}
         fileName={`load-${dialect}.sql`}
         empty="Model nemá žádné mappingy."
       />
 
-      <h3>Kontroly kvality dat ({quality.length})</h3>
+      <h3>{t('Kontroly kvality dat (')}{quality.length})</h3>
       <p className="muted small">
-        Vyplývají z modelu: primární a business klíč je unikátní (u verzovaných tabulek má klíč jednu aktuální verzi) a cizí klíč má svůj řádek
-        v nadřízené tabulce. Dotaz vrací řádky, které pravidlo porušují. Stejné kontroly běží po každé dávce v záložce Test.
+        {t('Vyplývají z modelu: primární a business klíč je unikátní (u verzovaných tabulek má klíč jednu aktuální verzi) a cizí klíč má svůj řádek v nadřízené tabulce. Dotaz vrací řádky, které pravidlo porušují. Stejné kontroly běží po každé dávce v záložce Test.')}
       </p>
       <SqlOutput sql={qualityScript(quality)} problems={[]} dialect={dialect} fileName={`tests-${dialect}.sql`} empty="Model nemá klíče ani vazby, které by šlo kontrolovat." />
     </div>

@@ -1,6 +1,7 @@
 import { migrationSql } from './migration.ts';
 import type { Rename } from './sqlrewrite.ts';
 import type { Model, Table } from './types.ts';
+import { t } from './i18n.ts';
 
 /** What changed between two versions of a model, in terms of its objects (not lines of YAML). */
 
@@ -38,23 +39,23 @@ export function modelChanges(before: Model, after: Model, renames: Rename[] = []
     const whole = /^(Nová tabulka|Odebraná tabulka) (?:\S+\.)?(\S+)$/.exec(line) ?? /^(Přesun tabulky) (\S+) (.*)$/.exec(line);
     if (m) add('Tabulky', m[1], m[2]);
     else if (whole) add('Tabulky', whole[2], `${whole[1].toLowerCase()}${whole[3] ? ` ${whole[3]}` : ''}`.replace(' tabulky', ''));
-    else add('Tabulky', line.split(' ').pop() ?? '', line.replace(/^Přejmenování tabulky/, 'přejmenování'));
+    else add('Tabulky', line.split(' ').pop() ?? '', line.replace(/^Přejmenování tabulky/, t('přejmenování')));
   }
   for (const [b, a] of pairByRename(before.tables, after.tables, renames)) {
-    if (b.name !== a.name) add('Tabulky', a.code, `název „${b.name}“ → „${a.name}“`);
+    if (b.name !== a.name) add('Tabulky', a.code, t('název „{name}“ → „{name1}“', { name: b.name, name1: a.name }));
     if (b.type !== a.type) add('Tabulky', a.code, `typ ${b.type} → ${a.type}`);
-    if ((b.descriptionEn ?? '') !== (a.descriptionEn ?? '') || (b.descriptionCz ?? '') !== (a.descriptionCz ?? '')) add('Tabulky', a.code, 'změněný popis tabulky');
+    if ((b.descriptionEn ?? '') !== (a.descriptionEn ?? '') || (b.descriptionCz ?? '') !== (a.descriptionCz ?? '')) add('Tabulky', a.code, t('změněný popis tabulky'));
     if (!same([...b.areas].sort(), [...a.areas].sort())) add('Tabulky', a.code, `oblasti ${b.areas.join(', ') || '–'} → ${a.areas.join(', ') || '–'}`);
     if ((b.status ?? '') !== (a.status ?? '')) add('Tabulky', a.code, `stav ${b.status ?? '–'} → ${a.status ?? '–'}`);
     const described = a.columns.filter((c) => {
       const old = b.columns.find((x) => x.code === c.code);
       return old && ((old.descriptionEn ?? '') !== (c.descriptionEn ?? '') || (old.descriptionCz ?? '') !== (c.descriptionCz ?? ''));
     });
-    if (described.length) add('Tabulky', a.code, `změněný popis sloupců: ${described.map((c) => c.code).join(', ')}`);
+    if (described.length) add('Tabulky', a.code, t('změněný popis sloupců: {p0}', { p0: described.map((c) => c.code).join(', ') }));
     const rel = (t: Table) => t.relations.map((r) => `${r.to}(${r.columns.map((c) => `${c.from}→${c.to}`).join(',')}) ${r.cardinality}`).sort();
     const [oldRel, newRel] = [rel(b), rel(a)];
-    for (const r of newRel.filter((x) => !oldRel.includes(x))) add('Tabulky', a.code, `nová vazba na ${r}`);
-    for (const r of oldRel.filter((x) => !newRel.includes(x))) add('Tabulky', a.code, `odebraná vazba na ${r}`);
+    for (const r of newRel.filter((x) => !oldRel.includes(x))) add('Tabulky', a.code, t('nová vazba na {r}', { r }));
+    for (const r of oldRel.filter((x) => !newRel.includes(x))) add('Tabulky', a.code, t('odebraná vazba na {r}', { r }));
   }
 
   // Mappings are matched by their target and pattern first (ids follow the naming standard), then by id.
@@ -62,46 +63,46 @@ export function modelChanges(before: Model, after: Model, renames: Rename[] = []
   for (const a of after.mappings) {
     const b = [...leftOver].find((m) => m.id === a.id) ?? [...leftOver].find((m) => m.target === a.target && m.pattern === a.pattern);
     if (!b) {
-      add('Mappingy', a.id, `nový mapping do ${a.target}`);
+      add('Mappingy', a.id, t('nový mapping do {target}', { target: a.target }));
       continue;
     }
     leftOver.delete(b);
-    if (b.id !== a.id) add('Mappingy', a.id, `přejmenování ${b.id} → ${a.id}`);
-    if (b.target !== a.target) add('Mappingy', a.id, `cíl ${b.target} → ${a.target}`);
-    if (b.pattern !== a.pattern) add('Mappingy', a.id, `vzor plnění ${b.pattern} → ${a.pattern}`);
+    if (b.id !== a.id) add('Mappingy', a.id, t('přejmenování {id} → {id1}', { id: b.id, id1: a.id }));
+    if (b.target !== a.target) add('Mappingy', a.id, t('cíl {target} → {target1}', { target: b.target, target1: a.target }));
+    if (b.pattern !== a.pattern) add('Mappingy', a.id, t('vzor plnění {pattern} → {pattern1}', { pattern: b.pattern, pattern1: a.pattern }));
     if ((b.dialect ?? '') !== (a.dialect ?? '')) add('Mappingy', a.id, `dialekt ${b.dialect ?? 'podle modelu'} → ${a.dialect ?? 'podle modelu'}`);
-    if (!!b.detectDeletes !== !!a.detectDeletes) add('Mappingy', a.id, a.detectDeletes ? 'zapnutá detekce smazání' : 'vypnutá detekce smazání');
-    if (b.sourceSql.trim() !== a.sourceSql.trim()) add('Mappingy', a.id, 'změněné Source SQL');
+    if (!!b.detectDeletes !== !!a.detectDeletes) add('Mappingy', a.id, a.detectDeletes ? t('zapnutá detekce smazání') : t('vypnutá detekce smazání'));
+    if (b.sourceSql.trim() !== a.sourceSql.trim()) add('Mappingy', a.id, t('změněné Source SQL'));
     if (!same(b.sources, a.sources)) add('Mappingy', a.id, `zdroje ${b.sources.map((s) => s.table).join(', ') || '–'} → ${a.sources.map((s) => s.table).join(', ') || '–'}`);
     const expr = (m: typeof a) => new Map(m.columns.map((c) => [c.target, c.expression.trim()]));
     const [oldExpr, newExpr] = [expr(b), expr(a)];
     const touched = [...new Set([...oldExpr.keys(), ...newExpr.keys()])].filter((k) => oldExpr.get(k) !== newExpr.get(k));
-    if (touched.length) add('Mappingy', a.id, `změněné výrazy sloupců: ${touched.join(', ')}`);
+    if (touched.length) add('Mappingy', a.id, t('změněné výrazy sloupců: {p0}', { p0: touched.join(', ') }));
     if ((b.status ?? '') !== (a.status ?? '')) add('Mappingy', a.id, `stav ${b.status ?? '–'} → ${a.status ?? '–'}`);
   }
-  for (const b of leftOver) add('Mappingy', b.id, 'odebraný mapping');
+  for (const b of leftOver) add('Mappingy', b.id, t('odebraný mapping'));
 
   for (const a of after.areas) {
     const b = before.areas.find((x) => x.id === a.id);
-    if (!b) add('Oblasti', a.id, `nová oblast „${a.name}“`);
-    else if (!same(b, a)) add('Oblasti', a.id, 'změněná oblast');
+    if (!b) add('Oblasti', a.id, t('nová oblast „{name}“', { name: a.name }));
+    else if (!same(b, a)) add('Oblasti', a.id, t('změněná oblast'));
   }
-  for (const b of before.areas) if (!after.areas.some((x) => x.id === b.id)) add('Oblasti', b.id, `odebraná oblast „${b.name}“`);
+  for (const b of before.areas) if (!after.areas.some((x) => x.id === b.id)) add('Oblasti', b.id, t('odebraná oblast „{name}“', { name: b.name }));
 
   const terms = (m: Model) => new Map(m.glossary.terms.map((t) => [t.en.toLowerCase(), t]));
   const [oldTerms, newTerms] = [terms(before), terms(after)];
-  for (const [key, t] of newTerms) {
+  for (const [key, it] of newTerms) {
     const old = oldTerms.get(key);
-    if (!old) add('Glosář', t.en, `nový pojem ${t.en} = ${t.abbr}`);
-    else if (old.abbr !== t.abbr) add('Glosář', t.en, `zkratka ${old.abbr} → ${t.abbr}`);
+    if (!old) add('Glosář', it.en, t('nový pojem {en} = {abbr}', { en: it.en, abbr: it.abbr }));
+    else if (old.abbr !== it.abbr) add('Glosář', it.en, `zkratka ${old.abbr} → ${it.abbr}`);
   }
-  for (const [key, t] of oldTerms) if (!newTerms.has(key)) add('Glosář', t.en, `odebraný pojem ${t.en}`);
+  for (const [key, it] of oldTerms) if (!newTerms.has(key)) add('Glosář', it.en, t('odebraný pojem {en}', { en: it.en }));
 
   const [m1, m2] = [before.manifest, after.manifest];
-  if (m1.name !== m2.name) add('Nastavení', 'model', `název „${m1.name}“ → „${m2.name}“`);
+  if (m1.name !== m2.name) add('Nastavení', 'model', t('název „{name}“ → „{name1}“', { name: m1.name, name1: m2.name }));
   if (m1.sqlDialect !== m2.sqlDialect) add('Nastavení', 'model', `SQL dialekt ${m1.sqlDialect} → ${m2.sqlDialect}`);
-  if (m1.layerScheme !== m2.layerScheme) add('Nastavení', 'model', `členění vrstev ${m1.layerScheme} → ${m2.layerScheme}`);
-  if (!same(m1.naming, m2.naming)) add('Nastavení', 'model', 'změněné konvence pojmenování');
-  if (!same(before.standards, after.standards)) add('Nastavení', 'standardy', 'změněné typy tabulek nebo členění vrstev');
+  if (m1.layerScheme !== m2.layerScheme) add('Nastavení', 'model', t('členění vrstev {layerScheme} → {layerScheme1}', { layerScheme: m1.layerScheme, layerScheme1: m2.layerScheme }));
+  if (!same(m1.naming, m2.naming)) add('Nastavení', 'model', t('změněné konvence pojmenování'));
+  if (!same(before.standards, after.standards)) add('Nastavení', 'standardy', t('změněné typy tabulek nebo členění vrstev'));
   return changes;
 }

@@ -3,6 +3,7 @@ import { effectiveDialect } from './mappings.ts';
 import { columnRoles, findTableType } from './tables.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS } from './types.ts';
 import type { Column, ColumnRole, Mapping, Model, SqlDialect, Table } from './types.ts';
+import { t } from './i18n.ts';
 
 /**
  * Generated SQL: DDL from logical types and load statements from mappings, per SQL dialect.
@@ -230,7 +231,7 @@ export function tableDdl(table: Table, model: Model, dialect: SqlDialect): Gener
   const before: string[] = [];
 
   const lines = table.columns.map((c) => {
-    if (!physicalType(dialect, c.type)) problems.push({ level: 'warning', message: `Sloupec ${c.code}: neznámý logický typ „${c.type}“, do DDL jde beze změny.` });
+    if (!physicalType(dialect, c.type)) problems.push({ level: 'warning', message: t('Sloupec {code}: neznámý logický typ „{type}“, do DDL jde beze změny.', { code: c.code, type: c.type }) });
     const parts = [c.code.padEnd(width), columnType(dialect, c)];
     if (isGeneratedKey(c, roles.get(c.code))) {
       if (spec.identity === 'sequence') {
@@ -247,7 +248,7 @@ export function tableDdl(table: Table, model: Model, dialect: SqlDialect): Gener
   const pk = table.columns.filter((c) => c.pk).map((c) => c.code);
   if (pk.length) lines.push(`CONSTRAINT ${table.code}_PK PRIMARY KEY (${pk.join(', ')})`);
   if (lines.length === 0) {
-    return { sql: '', problems: [{ level: 'error', message: `Tabulka ${table.code} nemá žádné sloupce.` }] };
+    return { sql: '', problems: [{ level: 'error', message: t('Tabulka {code} nemá žádné sloupce.', { code: table.code }) }] };
   }
 
   const comment = [`-- ${name}: ${table.name} (${typeName})`, ...(table.descriptionEn ?? table.descriptionCz ?? '').split('\n').filter(Boolean).map((l) => `-- ${l}`)];
@@ -430,12 +431,12 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
   const patternLabel = LOAD_PATTERNS.find((p) => p.id === pattern)?.label ?? pattern;
 
   const target = model.tables.find((t) => t.code === mapping.target);
-  if (!target) return fail(`Cílová tabulka ${mapping.target || '(nezadána)'} neexistuje.`);
-  if (!spec) return fail(`Neznámý SQL dialekt „${dialect}“.`);
+  if (!target) return fail(t('Cílová tabulka {p0} neexistuje.', { p0: mapping.target || t('(nezadána)') }));
+  if (!spec) return fail(t('Neznámý SQL dialekt „{dialect}“.', { dialect }));
   // Hand-written SQL may use the run parameters too, e.g. CAST({{LOAD_TS}} AS DATE) for a snapshot date.
   const source = withParams(mapping.sourceSql.trim().replace(/;\s*$/, ''), params);
-  if (!source) return fail('Chybí Source SQL.');
-  if (dialect !== own) warn(`Source SQL a výrazy jsou psané pro ${dialectLabel(own)}; do ${dialectLabel(dialect)} se nepřekládají.`);
+  if (!source) return fail(t('Chybí Source SQL.'));
+  if (dialect !== own) warn(t('Source SQL a výrazy jsou psané pro {p0}; do {p1} se nepřekládají.', { p0: dialectLabel(own), p1: dialectLabel(dialect) }));
 
   const name = qualifiedName(target, model);
   const roles = columnRoles(target, model);
@@ -444,7 +445,7 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
   const expressions = new Map(mapping.columns.filter((c) => c.expression.trim()).map((c) => [c.target, withParams(c.expression.trim(), params)]));
   const isMapped = (c: Column) => expressions.has(c.code);
   const mapped = target.columns.filter(isMapped);
-  if (mapped.length === 0) return fail('Žádný cílový sloupec nemá výraz.');
+  if (mapped.length === 0) return fail(t('Žádný cílový sloupec nemá výraz.'));
 
   let keys = mapped.filter((c) => c.bk || roleOf(c) === 'business_key');
   if (keys.length === 0) keys = mapped.filter((c) => c.pk);
@@ -457,18 +458,18 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
 
   const keyed = pattern === 'merge' || pattern === 'scd2';
   if (keyed && keys.length === 0) {
-    return fail(`Vzor ${patternLabel} potřebuje klíč: označte v tabulce ${target.code} sloupec jako BK a zadejte mu výraz.`);
+    return fail(t('Vzor {patternLabel} potřebuje klíč: označte v tabulce {code} sloupec jako BK a zadejte mu výraz.', { patternLabel, code: target.code }));
   }
   const validTo = byRole('valid_to');
   const currentFlag = byRole('current_flag');
   if (pattern === 'scd2' && !validTo) {
-    return fail(`Vzor SCD2 potřebuje v tabulce ${target.code} standardní sloupec s rolí „platnost do“ (valid_to).`);
+    return fail(t('Vzor SCD2 potřebuje v tabulce {code} standardní sloupec s rolí „platnost do“ (valid_to).', { code: target.code }));
   }
   if (pattern === 'scd2' && (isMapped(validTo!) || (byRole('valid_from') && isMapped(byRole('valid_from')!)))) {
-    warn('Platnost od/do má vlastní výraz; uzavíraná verze přesto dostane konec platnosti podle času načtení.');
+    warn(t('Platnost od/do má vlastní výraz; uzavíraná verze přesto dostane konec platnosti podle času načtení.'));
   }
   if (dialect === 'mssql' && mapped.some((c) => isGeneratedKey(c, roleOf(c)))) {
-    warn('Surrogate klíč má vlastní výraz; v MS SQL je pro vložení do IDENTITY sloupce potřeba SET IDENTITY_INSERT.');
+    warn(t('Surrogate klíč má vlastní výraz; v MS SQL je pro vložení do IDENTITY sloupce potřeba SET IDENTITY_INSERT.'));
   }
 
   /** Value of a column in an INSERT; `staged` = the mapped values come from the staged subquery S. */
@@ -486,7 +487,7 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
         cols.push(c.code);
         values.push(value);
       } else if (c.nullable === false && !isGeneratedKey(c, roleOf(c))) {
-        warn(`Sloupec ${c.code} je NOT NULL a nemá výraz ani hodnotu ze vzoru plnění.`, [c.code]);
+        warn(t('Sloupec {code} je NOT NULL a nemá výraz ani hodnotu ze vzoru plnění.', { code: c.code }), [c.code]);
       }
     }
     return { cols: cols.join(',\n'), values: values.join(',\n') };
@@ -510,14 +511,14 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
   const statements: string[] = [];
 
   // How an UPDATE names its target in the WHERE clause: an alias where the dialect allows one.
-  const t = spec.updateTarget === 'name' ? name : 'T';
+  const it = spec.updateTarget === 'name' ? name : 'T';
   const updateHead = spec.updateTarget === 'alias' ? `UPDATE ${name} T` : spec.updateTarget === 'from' ? 'UPDATE T' : `UPDATE ${name}`;
   const updateFrom = spec.updateTarget === 'from' ? `FROM ${name} T\n` : '';
   /** "No row of the source has the key of this target row." */
-  const missingInSource = `NOT EXISTS (\n    SELECT 1\n    FROM (\n${indent(staged(), 6)}\n    ) S\n    WHERE ${keyMatch(t)}\n  )`;
+  const missingInSource = `NOT EXISTS (\n    SELECT 1\n    FROM (\n${indent(staged(), 6)}\n    ) S\n    WHERE ${keyMatch(it)}\n  )`;
   const deletedFlag = byRole('deleted_flag');
   const deletes = !!mapping.detectDeletes && keyed;
-  if (mapping.detectDeletes && !keyed) warn(`Detekce smazání se u vzoru ${patternLabel} nepoužije.`);
+  if (mapping.detectDeletes && !keyed) warn(t('Detekce smazání se u vzoru {patternLabel} nepoužije.', { patternLabel }));
 
   if (pattern === 'full' || pattern === 'incremental') {
     const { cols, values } = insertList(false);
@@ -535,7 +536,7 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
       if (role === 'deleted_flag') sets.push(`${c.code} = ${spec.bool(false)}`);
     }
     const markDeleted = deletes && !!deletedFlag && !isMapped(deletedFlag);
-    if (deletes && !markDeleted) warn(`Detekce smazání potřebuje v tabulce ${target.code} standardní sloupec s rolí „příznak smazání“ bez vlastního výrazu.`);
+    if (deletes && !markDeleted) warn(t('Detekce smazání potřebuje v tabulce {code} standardní sloupec s rolí „příznak smazání“ bez vlastního výrazu.', { code: target.code }));
     // A row that was marked as deleted and is back in the source is revived even when nothing else changed.
     const differs = changed('T');
     const condition = markDeleted ? [differs, `T.${deletedFlag!.code} = ${spec.bool(true)}`].filter(Boolean).join('\nOR ') : differs;
@@ -567,8 +568,8 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
         if (roleOf(c) === 'batch_id') sets.push(`${c.code} = ${params.batchId}`);
       }
       statements.push(
-        `-- Záznamy, které ve zdroji už nejsou, se označí jako smazané\n` +
-          `${updateHead}\nSET\n${indent(sets.join(',\n'))}\n${updateFrom}WHERE ${t}.${deletedFlag!.code} = ${spec.bool(false)}\n  AND ${missingInSource};`,
+        '-- Záznamy, které ve zdroji už nejsou, se označí jako smazané\n' +
+          `${updateHead}\nSET\n${indent(sets.join(',\n'))}\n${updateFrom}WHERE ${it}.${deletedFlag!.code} = ${spec.bool(false)}\n  AND ${missingInSource};`,
       );
     }
   } else if (pattern === 'scd2') {
@@ -576,16 +577,16 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
     const head = updateHead;
     const from = updateFrom;
     const current = (alias: string) => (currentFlag ? `${alias}.${currentFlag.code} = ${spec.bool(true)}` : `${alias}.${validTo!.code} = ${highDate(dialect, validTo!)}`);
-    const condition = changed(t);
+    const condition = changed(it);
     if (condition !== undefined) {
       const sets = [`${validTo!.code} = ${loadTime(validTo!, params)}`];
       if (currentFlag) sets.push(`${currentFlag.code} = ${spec.bool(false)}`);
       const updateTs = byRole('update_ts');
       if (updateTs && !isMapped(updateTs)) sets.push(`${updateTs.code} = ${loadTime(updateTs, params)}`);
       statements.push(
-        `-- 1) Uzavření aktuálních verzí, které se ve zdroji změnily\n` +
-          `${head}\nSET\n${indent(sets.join(',\n'))}\n${from}WHERE ${current(t)}\n  AND EXISTS (\n    SELECT 1\n    FROM (\n${indent(staged(), 6)}\n    ) S\n` +
-          `    WHERE ${keyMatch(t)}\n      AND (\n${indent(condition, 8)}\n      )\n  );`,
+        '-- 1) Uzavření aktuálních verzí, které se ve zdroji změnily\n' +
+          `${head}\nSET\n${indent(sets.join(',\n'))}\n${from}WHERE ${current(it)}\n  AND EXISTS (\n    SELECT 1\n    FROM (\n${indent(staged(), 6)}\n    ) S\n` +
+          `    WHERE ${keyMatch(it)}\n      AND (\n${indent(condition, 8)}\n      )\n  );`,
       );
     }
     if (deletes) {
@@ -593,7 +594,7 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
       if (currentFlag) sets.push(`${currentFlag.code} = ${spec.bool(false)}`);
       const updateTs = byRole('update_ts');
       if (updateTs && !isMapped(updateTs)) sets.push(`${updateTs.code} = ${loadTime(updateTs, params)}`);
-      statements.push(`-- Uzavření aktuálních verzí záznamů, které ve zdroji už nejsou\n${head}\nSET\n${indent(sets.join(',\n'))}\n${from}WHERE ${current(t)}\n  AND ${missingInSource};`);
+      statements.push(`-- Uzavření aktuálních verzí záznamů, které ve zdroji už nejsou\n${head}\nSET\n${indent(sets.join(',\n'))}\n${from}WHERE ${current(it)}\n  AND ${missingInSource};`);
     }
     statements.push(
       `-- ${condition !== undefined ? '2) ' : ''}Nové verze: nové klíče a klíče bez aktuální verze\n` +
@@ -601,7 +602,7 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
         `WHERE NOT EXISTS (\n  SELECT 1 FROM ${name} T WHERE ${keyMatch('T')} AND ${current('T')}\n);`,
     );
   } else {
-    return fail(`Neznámý vzor plnění „${pattern}“.`);
+    return fail(t('Neznámý vzor plnění „{pattern}“.', { pattern }));
   }
 
   const body = statements.join('\n\n');

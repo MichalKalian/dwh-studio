@@ -1,3 +1,5 @@
+import { t } from './i18n.ts';
+
 /**
  * Reading and writing Excel workbooks (.xlsx) without a library: a workbook is a ZIP archive of
  * XML files. Only cell values are read (as text); formats, formulas and styles are ignored.
@@ -22,14 +24,14 @@ export async function unzip(data: Uint8Array): Promise<Map<string, Uint8Array>> 
   // The end of central directory record is at the very end, followed only by an optional comment.
   let end = data.length - 22;
   while (end >= 0 && u32(data, end) !== 0x06054b50) end--;
-  if (end < 0) throw new Error('Soubor není archiv ZIP (.xlsx).');
+  if (end < 0) throw new Error(t('Soubor není archiv ZIP (.xlsx).'));
   const count = u16(data, end + 10);
   let at = u32(data, end + 16);
-  if (at === 0xffffffff) throw new Error('Příliš velký soubor (ZIP64 není podporován).');
+  if (at === 0xffffffff) throw new Error(t('Příliš velký soubor (ZIP64 není podporován).'));
   const files = new Map<string, Uint8Array>();
   const decoder = new TextDecoder();
   for (let i = 0; i < count; i++) {
-    if (u32(data, at) !== 0x02014b50) throw new Error('Poškozený archiv ZIP.');
+    if (u32(data, at) !== 0x02014b50) throw new Error(t('Poškozený archiv ZIP.'));
     const method = u16(data, at + 10);
     const size = u32(data, at + 20);
     const nameLength = u16(data, at + 28);
@@ -40,7 +42,7 @@ export async function unzip(data: Uint8Array): Promise<Map<string, Uint8Array>> 
     const body = data.subarray(start, start + size);
     if (method === 0) files.set(name, body);
     else if (method === 8) files.set(name, await inflate(body));
-    else throw new Error(`Nepodporovaná komprese v archivu (${method}).`);
+    else throw new Error(t('Nepodporovaná komprese v archivu ({method}).', { method }));
   }
   return files;
 }
@@ -188,7 +190,7 @@ export async function readXlsx(data: Uint8Array): Promise<Sheet[]> {
     return file ? decoder.decode(file) : undefined;
   };
   const workbook = text('xl/workbook.xml');
-  if (!workbook) throw new Error('Soubor není sešit Excelu (.xlsx).');
+  if (!workbook) throw new Error(t('Soubor není sešit Excelu (.xlsx).'));
   const targets = new Map<string, string>();
   for (const m of (text('xl/_rels/workbook.xml.rels') ?? '').matchAll(/<(?:\w+:)?Relationship\b([^>]*)>/g)) {
     const target = attr(m[1], 'Target') ?? '';

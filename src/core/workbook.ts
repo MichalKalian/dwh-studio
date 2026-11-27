@@ -2,6 +2,7 @@ import { importTable, type ImportedTable, type ParsedColumn, type ParsedTable } 
 import { createContext, findTableType } from './tables.ts';
 import type { Cardinality, Model, Relation, Table } from './types.ts';
 import type { Sheet } from './xlsx.ts';
+import { t } from './i18n.ts';
 
 /**
  * Importing several tables with their relations from a workbook (.xlsx). Sheets are recognized by
@@ -173,7 +174,7 @@ export function parseWorkbook(sheets: Sheet[]): ParsedWorkbook {
           if (!name || !current) continue;
           const table = tableOf(current);
           if (table.columns.some((c) => c.name.toUpperCase() === name.toUpperCase())) {
-            notes.push(`List „${sheet.name}“: sloupec ${current}.${name} je uveden vícekrát, platí první výskyt.`);
+            notes.push(t('List „{name}“: sloupec {current}.{name2} je uveden vícekrát, platí první výskyt.', { name: sheet.name, current, name2: name }));
             continue;
           }
           const rawType = at(row, 'type');
@@ -198,7 +199,7 @@ export function parseWorkbook(sheets: Sheet[]): ParsedWorkbook {
           const to = list(at(row, 'toColumn'));
           if (!current || !toTable) continue;
           if (to.length && to.length !== from.length) {
-            notes.push(`List „${sheet.name}“: vazba ${current} → ${toTable} má jiný počet sloupců na každé straně, přeskočena.`);
+            notes.push(t('List „{name}“: vazba {current} → {toTable} má jiný počet sloupců na každé straně, přeskočena.', { name: sheet.name, current, toTable }));
             continue;
           }
           const name = at(row, 'relName') || at(row, 'name') || undefined;
@@ -213,7 +214,7 @@ export function parseWorkbook(sheets: Sheet[]): ParsedWorkbook {
     }
   }
   for (const { sheet, header } of located) {
-    if (sheet.rows.some((r) => r.some(Boolean)) && (!header || !kind(header))) notes.push(`List „${sheet.name}“ přeskočen: v záhlaví jsem nenašel sloupce tabulek, sloupců ani vazeb.`);
+    if (sheet.rows.some((r) => r.some(Boolean)) && (!header || !kind(header))) notes.push(t('List „{name}“ přeskočen: v záhlaví jsem nenašel sloupce tabulek, sloupců ani vazeb.', { name: sheet.name }));
   }
 
   // "TABLE.COLUMN", "TABLE(COLUMN)", "SCHEMA.TABLE" or just "TABLE".
@@ -260,7 +261,7 @@ export function importWorkbook(parsed: ParsedWorkbook, options: WorkbookOptions,
     if (p.type) {
       const found = model.standards.tableTypes.find((t) => same(t.id, p.type!) || same(t.name, p.type!));
       if (found) type = found.id;
-      else notes.push(`Tabulka ${p.name}: typ tabulky „${p.type}“ neznám, použit typ zvolený v dialogu.`);
+      else notes.push(t('Tabulka {name}: typ tabulky „{type}“ neznám, použit typ zvolený v dialogu.', { name: p.name, type: p.type }));
     }
     let areas = options.areas ?? [];
     if (p.areas) {
@@ -268,7 +269,7 @@ export function importWorkbook(parsed: ParsedWorkbook, options: WorkbookOptions,
       for (const a of p.areas) {
         const area = model.areas.find((x) => same(x.id, a) || same(x.name, a));
         if (area) ids.push(area.id);
-        else notes.push(`Tabulka ${p.name}: oblast „${a}“ v modelu není.`);
+        else notes.push(t('Tabulka {name}: oblast „{a}“ v modelu není.', { name: p.name, a }));
       }
       if (ids.length) areas = [...new Set(ids)];
     }
@@ -287,7 +288,7 @@ export function importWorkbook(parsed: ParsedWorkbook, options: WorkbookOptions,
     const label = `Vazba ${r.fromTable} → ${r.toTable}`;
     const child = findImported(r.fromTable);
     if (!child) {
-      notes.push(`${label}: tabulka ${r.fromTable} v souboru není, vazba přeskočena.`);
+      notes.push(t('{label}: tabulka {fromTable} v souboru není, vazba přeskočena.', { label, fromTable: r.fromTable }));
       continue;
     }
     const source = findImported(r.toTable);
@@ -297,7 +298,7 @@ export function importWorkbook(parsed: ParsedWorkbook, options: WorkbookOptions,
       (code ? (model.tables.find((t) => t.code === code) ?? tables.find((t) => t.table.code === code)?.table) : undefined) ??
       model.tables.find((t) => same(t.code, bareName(r.toTable)) || same(t.name, bareName(r.toTable)));
     if (!parent) {
-      notes.push(`${label}: tabulku ${r.toTable} jsem nenašel v souboru ani v modelu, vazba přeskočena.`);
+      notes.push(t('{label}: tabulku {toTable} jsem nenašel v souboru ani v modelu, vazba přeskočena.', { label, toTable: r.toTable }));
       continue;
     }
     const parentColumn = (name: string) => {
@@ -312,13 +313,13 @@ export function importWorkbook(parsed: ParsedWorkbook, options: WorkbookOptions,
       const from = child.imported.columnCodes.get(rc.from.trim().toUpperCase());
       const toName = rc.to ?? (keys.length === r.columns.length ? keys[i] : undefined);
       const to = toName === undefined ? undefined : parentColumn(toName);
-      if (!from) problem ||= `sloupec ${r.fromTable}.${rc.from} v souboru není`;
-      else if (toName === undefined) problem ||= `není uveden cílový sloupec a tabulka ${r.toTable} nemá ${r.columns.length === 1 ? 'jednosloupcový klíč' : 'klíč o stejném počtu sloupců'}`;
+      if (!from) problem ||= t('sloupec {fromTable}.{from} v souboru není', { fromTable: r.fromTable, from: rc.from });
+      else if (toName === undefined) problem ||= t('není uveden cílový sloupec a tabulka {toTable} nemá {p1}', { toTable: r.toTable, p1: r.columns.length === 1 ? t('jednosloupcový klíč') : t('klíč o stejném počtu sloupců') });
       else if (!to) problem ||= `sloupec ${r.toTable}.${toName} neexistuje`;
       else columns.push({ from, to });
     });
     if (problem || columns.length === 0) {
-      notes.push(`${label}: ${problem || 'chybí sloupce'}, vazba přeskočena.`);
+      notes.push(t('{label}: {p1}, vazba přeskočena.', { label, p1: problem || t('chybí sloupce') }));
       continue;
     }
     const table = child.imported.table;

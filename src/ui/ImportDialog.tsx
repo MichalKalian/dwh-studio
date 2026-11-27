@@ -7,6 +7,7 @@ import { readXlsx, writeXlsx } from '../core/xlsx.ts';
 import { Modal } from './Modal.tsx';
 import { downloadFile } from './SqlOutput.tsx';
 import type { ModelStore } from './useModelStore.ts';
+import { t, tp } from '../core/i18n.ts';
 
 interface Props {
   model: Model;
@@ -38,10 +39,10 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
     try {
       const workbook = parseWorkbook(await readXlsx(new Uint8Array(await picked.arrayBuffer())));
       setFile({ name: picked.name, workbook });
-      setFileError(workbook.tables.length ? '' : 'V sešitu jsem nenašel žádnou tabulku. Zkuste šablonu, ukazuje očekávané záhlaví listů.');
+      setFileError(workbook.tables.length ? '' : t('V sešitu jsem nenašel žádnou tabulku. Zkuste šablonu, ukazuje očekávané záhlaví listů.'));
     } catch (e) {
       setFile(undefined);
-      setFileError(`Soubor ${picked.name} se nepodařilo přečíst: ${e instanceof Error ? e.message : String(e)}`);
+      setFileError(t('Soubor {name} se nepodařilo přečíst: {p1}', { name: picked.name, p1: e instanceof Error ? e.message : String(e) }));
     }
   };
 
@@ -56,15 +57,13 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
   const relationCount = usable.reduce((n, x) => n + x.table.relations.length, 0);
 
   return (
-    <Modal title="Import tabulek" onClose={onClose} wide>
+    <Modal title={t('Import tabulek')} onClose={onClose} wide>
       <p className="muted small">
-        Načtěte sešit Excelu s více tabulkami a vazbami mezi nimi, nebo vložte příkazy <code>CREATE TABLE</code> (i více najednou) či seznam
-        sloupců zkopírovaný třeba z Excelu: název, datový typ, případně NOT NULL a popis. Datové typy se převedou na logické, povinné sloupce
-        doplní typ tabulky.
+        {t('Načtěte sešit Excelu s více tabulkami a vazbami mezi nimi, nebo vložte příkazy')} <code>CREATE TABLE</code> {t('(i více najednou) či seznam sloupců zkopírovaný třeba z Excelu: název, datový typ, případně NOT NULL a popis. Datové typy se převedou na logické, povinné sloupce doplní typ tabulky.')}
       </p>
       <div className="row import-file">
         <button className="primary" onClick={() => picker.current?.click()}>
-          Načíst sešit .xlsx…
+          {t('Načíst sešit .xlsx…')}
         </button>
         <input
           ref={picker}
@@ -78,16 +77,16 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
         />
         <button
           onClick={() => downloadFile('dwh-studio-import.xlsx', writeXlsx(importTemplate()), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
-          title="Sešit s listy Tabulky, Sloupce a Vazby a malým příkladem, který přepíšete svými tabulkami"
+          title={t('Sešit s listy Tabulky, Sloupce a Vazby a malým příkladem, který přepíšete svými tabulkami')}
         >
-          Stáhnout šablonu
+          {t('Stáhnout šablonu')}
         </button>
         {file && (
           <>
             <span className="import-file-name">
-              <b>{file.name}</b>: {parsed.tables.length} tabulek, {parsed.relations.length} vazeb
+              <b>{file.name}</b>: {parsed.tables.length} {t('tabulek,')} {parsed.relations.length} {t('vazeb')}
             </span>
-            <button onClick={() => setFile(undefined)}>Zrušit soubor</button>
+            <button onClick={() => setFile(undefined)}>{t('Zrušit soubor')}</button>
           </>
         )}
       </div>
@@ -98,14 +97,14 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
           rows={9}
           autoFocus
           spellCheck={false}
-          placeholder={'CREATE TABLE CRM.CUSTOMER (\n  ID NUMBER(10) NOT NULL,\n  NAME VARCHAR2(100)\n);\n\nnebo\n\nID\tNUMBER(10)\tNOT NULL\nNAME\tVARCHAR2(100)'}
+          placeholder={t('CREATE TABLE CRM.CUSTOMER (\n  ID NUMBER(10) NOT NULL,\n  NAME VARCHAR2(100)\n);\n\nnebo\n\nID	NUMBER(10)	NOT NULL\nNAME	VARCHAR2(100)')}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
       )}
       <div className="row import-options">
         <label className="inline">
-          {file ? 'Výchozí typ tabulek' : 'Typ tabulek'}
+          {file ? t('Výchozí typ tabulek') : t('Typ tabulek')}
           <select value={type} onChange={(e) => setType(e.target.value)}>
             {types.map((t) => (
               <option key={t.id} value={t.id}>
@@ -115,9 +114,9 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
           </select>
         </label>
         <label className="inline">
-          Oblast
+          {t('Oblast')}
           <select value={area} onChange={(e) => setArea(e.target.value)}>
-            <option value="">žádná</option>
+            <option value="">{t('žádná')}</option>
             {model.areas.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
@@ -125,27 +124,27 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
             ))}
           </select>
         </label>
-        <label className="inline check" title="Zapnuto: kódy tabulky a sloupců zůstanou jako ve zdroji (vhodné pro staging). Vypnuto: kódy se vygenerují z názvů podle glosáře.">
-          <input type="checkbox" checked={keepCodes} onChange={(e) => setKeep(e.target.checked)} /> ponechat názvy ze zdroje jako kódy
+        <label className="inline check" title={t('Zapnuto: kódy tabulky a sloupců zůstanou jako ve zdroji (vhodné pro staging). Vypnuto: kódy se vygenerují z názvů podle glosáře.')}>
+          <input type="checkbox" checked={keepCodes} onChange={(e) => setKeep(e.target.checked)} /> {t('ponechat názvy ze zdroje jako kódy')}
         </label>
         {isList && (
           <label className="inline">
-            Název tabulky
-            <input placeholder="např. Customer Address" value={name} onChange={(e) => setName(e.target.value)} />
+            {t('Název tabulky')}
+            <input placeholder={t('např. Customer Address')} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
         )}
       </div>
 
-      {!file && text.trim() && imported.length === 0 && <p className="warn-text small">V textu jsem nenašel žádnou tabulku ani sloupce.</p>}
+      {!file && text.trim() && imported.length === 0 && <p className="warn-text small">{t('V textu jsem nenašel žádnou tabulku ani sloupce.')}</p>}
       {imported.length > 0 && (
         <div className="change-list">
           <table className="grid compact">
             <thead>
               <tr>
-                <th>Kód</th>
-                <th>Název</th>
-                <th>Sloupce ze zdroje</th>
-                {file && <th>Vazby</th>}
+                <th>{t('Kód')}</th>
+                <th>{t('Název')}</th>
+                <th>{t('Sloupce ze zdroje')}</th>
+                {file && <th>{t('Vazby')}</th>}
                 <th />
               </tr>
             </thead>
@@ -164,8 +163,8 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
                     </td>
                     {file && <td className="small">{x.table.relations.map((r) => `${r.columns.map((c) => c.from).join(', ')} → ${r.to}`).join('; ')}</td>}
                     <td className="small">
-                      {x.taken && <span className="warn-text">kód už existuje, přeskočí se</span>}
-                      {x.unknownTypes.length > 0 && <span className="warn-text"> neznámé typy: {x.unknownTypes.join(', ')}</span>}
+                      {x.taken && <span className="warn-text">{t('kód už existuje, přeskočí se')}</span>}
+                      {x.unknownTypes.length > 0 && <span className="warn-text"> {t('neznámé typy:')} {x.unknownTypes.join(', ')}</span>}
                     </td>
                   </tr>
                 );
@@ -191,11 +190,11 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
             onClose();
           }}
         >
-          Vytvořit {usable.length} {usable.length === 1 ? 'tabulku' : usable.length < 5 && usable.length > 0 ? 'tabulky' : 'tabulek'}
-          {relationCount > 0 && ` a ${relationCount} ${relationCount === 1 ? 'vazbu' : relationCount < 5 ? 'vazby' : 'vazeb'}`}
+          {t('Vytvořit {n} {tables}', { n: usable.length, tables: tp(usable.length, 'tabulku', 'tabulky', 'tabulek') })}
+          {relationCount > 0 && t(' a {n} {relations}', { n: relationCount, relations: tp(relationCount, 'vazbu', 'vazby', 'vazeb') })}
         </button>
-        <button onClick={onClose}>Zrušit</button>
-        {isList && !name.trim() && imported.length > 0 && <span className="muted small">Doplňte název tabulky.</span>}
+        <button onClick={onClose}>{t('Zrušit')}</button>
+        {isList && !name.trim() && imported.length > 0 && <span className="muted small">{t('Doplňte název tabulky.')}</span>}
       </div>
     </Modal>
   );

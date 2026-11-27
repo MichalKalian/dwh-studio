@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { suggestAbbreviation } from '../core/codegen.ts';
 import type { Model } from '../core/types.ts';
 import type { ModelStore } from './useModelStore.ts';
+import { t } from '../core/i18n.ts';
 
 /**
  * Words of a name that are not in the glossary, each with a "+" that adds the word
  * to the glossary without leaving the current screen.
  */
-export function UnknownWords({ words, model, store, label = 'Mimo glosář:' }: { words: string[]; model: Model; store: ModelStore; label?: string }) {
+export function UnknownWords({ words, model, store, label = t('Mimo glosář:') }: { words: string[]; model: Model; store: ModelStore; label?: string }) {
   const [draft, setDraft] = useState<{ word: string; en: string; abbr: string }>();
   const unique = [...new Set(words)];
   if (unique.length === 0) return null;
@@ -30,7 +31,7 @@ export function UnknownWords({ words, model, store, label = 'Mimo glosář:' }: 
           <button
             type="button"
             className="mini"
-            title={`Přidat „${w}“ do glosáře`}
+            title={t('Přidat „{w}“ do glosáře', { w })}
             onClick={() => setDraft({ word: w, en: w[0].toUpperCase() + w.slice(1), abbr: suggestAbbreviation(w) })}
           >
             +
@@ -39,9 +40,9 @@ export function UnknownWords({ words, model, store, label = 'Mimo glosář:' }: 
       ))}
       {draft && (
         <span className="quick-term">
-          <input aria-label="Anglický pojem" value={draft.en} onChange={(e) => setDraft({ ...draft, en: e.target.value })} />
+          <input aria-label={t('Anglický pojem')} value={draft.en} onChange={(e) => setDraft({ ...draft, en: e.target.value })} />
           <input
-            aria-label="Zkratka"
+            aria-label={t('Zkratka')}
             className="abbr"
             autoFocus
             value={draft.abbr}
@@ -55,12 +56,12 @@ export function UnknownWords({ words, model, store, label = 'Mimo glosář:' }: 
             }}
           />
           <button type="button" className="primary" disabled={!draft.en.trim() || !draft.abbr.trim() || enExists} onClick={add}>
-            Přidat do glosáře
+            {t('Přidat do glosáře')}
           </button>
           <button type="button" onClick={() => setDraft(undefined)}>
-            Zrušit
+            {t('Zrušit')}
           </button>
-          {enExists ? <span>Pojem už v glosáři je.</span> : abbrOwner && <span>Zkratku už používá „{abbrOwner.en}“.</span>}
+          {enExists ? <span>{t('Pojem už v glosáři je.')}</span> : abbrOwner && <span>{t('Zkratku už používá „')}{abbrOwner.en}“.</span>}
         </span>
       )}
     </span>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { checkForUpdate, compareVersions, type ReleaseInfo } from '../core/version.ts';
 import changelog from '../../CHANGELOG.md?raw';
+import { t } from '../core/i18n.ts';
 
 const SEEN_KEY = 'dwh-studio.lastSeenVersion';
 
@@ -71,14 +72,14 @@ export function UpdateBanner() {
       {release && (
         <div className="update-banner">
           <span>
-            <b>K dispozici je nová verze DWH Studio {release.version}</b> ({release.name}). Používáte {__APP_VERSION__}.
+            <b>{t('K dispozici je nová verze DWH Studio')} {release.version}</b> ({release.name}{t('). Používáte')} {__APP_VERSION__}.
           </span>
           <details>
-            <summary>Co je nového</summary>
+            <summary>{t('Co je nového')}</summary>
             <Notes text={release.notes} />
           </details>
           <a href={release.url} target="_blank" rel="noreferrer">
-            Stáhnout
+            {t('Stáhnout')}
           </a>
           <button
             onClick={() => {
@@ -86,17 +87,17 @@ export function UpdateBanner() {
               setRelease(undefined);
             }}
           >
-            Skrýt
+            {t('Skrýt')}
           </button>
         </div>
       )}
       {whatsNew && (
         <div className="modal-backdrop" onClick={() => setWhatsNew(undefined)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2>Co je nového ve verzi {__APP_VERSION__}</h2>
+            <h2>{t('Co je nového ve verzi')} {__APP_VERSION__}</h2>
             <Notes text={whatsNew} />
             <button className="primary" onClick={() => setWhatsNew(undefined)}>
-              Rozumím
+              {t('Rozumím')}
             </button>
           </div>
         </div>

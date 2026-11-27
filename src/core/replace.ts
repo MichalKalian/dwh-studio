@@ -1,6 +1,7 @@
 import { createContext, updateTableHeader } from './tables.ts';
 import { rewriteSqlCode } from './sqlrewrite.ts';
 import type { Area, Mapping, Model, Table } from './types.ts';
+import { t } from './i18n.ts';
 
 /** Find and replace across the model, with a list of what would change before anything does. */
 
@@ -51,46 +52,46 @@ export function planReplace(model: Model, options: ReplaceOptions): ReplacePlan 
   };
   const ctx = createContext(model);
 
-  for (const t of model.tables) {
-    let next = t;
+  for (const it of model.tables) {
+    let next = it;
     if (has('names')) {
-      const name = swap(t.name, `${t.code} – název tabulky`);
-      if (name !== t.name && name) next = updateTableHeader(next, { name }, ctx, t.historizes ? model.tables.find((x) => x.code === t.historizes) : undefined);
+      const name = swap(it.name, t('{code} – název tabulky', { code: it.code }));
+      if (name !== it.name && name) next = updateTableHeader(next, { name }, ctx, it.historizes ? model.tables.find((x) => x.code === it.historizes) : undefined);
       const columns = next.columns.map((c) => {
         if (c.origin === 'standard' || c.origin === 'historized') return c;
-        const columnName = swap(c.name, `${t.code}.${c.code} – název sloupce`);
+        const columnName = swap(c.name, t('{code}.{code1} – název sloupce', { code: it.code, code1: c.code }));
         if (columnName === c.name || !columnName) return c;
         return { ...c, name: columnName, code: c.codeLocked ? c.code : ctx.glossary.generate(columnName, ctx.naming).code };
       });
       if (columns.some((c, i) => c !== next.columns[i])) next = { ...next, columns };
     }
     if (has('descriptions')) {
-      const descriptionEn = swap(next.descriptionEn, `${t.code} – popis EN`);
-      const descriptionCz = swap(next.descriptionCz, `${t.code} – popis CZ`);
-      const note = swap(next.note, `${t.code} – poznámka`);
+      const descriptionEn = swap(next.descriptionEn, `${it.code} – popis EN`);
+      const descriptionCz = swap(next.descriptionCz, `${it.code} – popis CZ`);
+      const note = swap(next.note, t('{code} – poznámka', { code: it.code }));
       if (descriptionEn !== next.descriptionEn || descriptionCz !== next.descriptionCz || note !== next.note) next = { ...next, descriptionEn, descriptionCz, note };
       const columns = next.columns.map((c) => {
         if (c.origin === 'standard' || c.origin === 'historized') return c;
-        const en = swap(c.descriptionEn, `${t.code}.${c.code} – popis EN`);
-        const cz = swap(c.descriptionCz, `${t.code}.${c.code} – popis CZ`);
+        const en = swap(c.descriptionEn, `${it.code}.${c.code} – popis EN`);
+        const cz = swap(c.descriptionCz, `${it.code}.${c.code} – popis CZ`);
         return en !== c.descriptionEn || cz !== c.descriptionCz ? { ...c, descriptionEn: en, descriptionCz: cz } : c;
       });
       if (columns.some((c, i) => c !== next.columns[i])) next = { ...next, columns };
     }
-    if (next !== t) plan.tables.push(next);
+    if (next !== it) plan.tables.push(next);
   }
 
   for (const m of model.mappings) {
     let next = m;
     if (has('descriptions')) {
       const description = swap(m.description, `${m.id} – popis mappingu`);
-      const note = swap(m.note, `${m.id} – poznámka`);
+      const note = swap(m.note, t('{id} – poznámka', { id: m.id }));
       if (description !== m.description || note !== m.note) next = { ...next, description, note };
     }
     if (has('sql')) {
       const sourceSql = swap(m.sourceSql, `${m.id} – Source SQL`, true) ?? '';
       const columns = next.columns.map((c) => {
-        const expression = swap(c.expression, `${m.id} – výraz ${c.target}`, true);
+        const expression = swap(c.expression, t('{id} – výraz {target}', { id: m.id, target: c.target }), true);
         return expression !== c.expression && expression ? { ...c, expression } : c;
       });
       if (sourceSql !== m.sourceSql || columns.some((c, i) => c !== next.columns[i])) next = { ...next, sourceSql, columns };

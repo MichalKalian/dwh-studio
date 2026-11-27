@@ -4,6 +4,7 @@ import { allSchemas, schemaOf } from './layers.ts';
 import { columnRoles } from './tables.ts';
 import { expectationSql, testDataSql } from './testdata.ts';
 import type { Model, SqlDialect, Table } from './types.ts';
+import { t } from './i18n.ts';
 
 /** Test run of the model in DuckDB: create the tables, load the test data, run the mappings. */
 
@@ -86,9 +87,9 @@ export async function runModelTest(engine: SqlEngine, model: Model, options: Tes
     const sql = `${drop}\n\n${ddl.sql}`;
     try {
       await engine.run(sql);
-      add({ kind: 'ddl', name: `Vytvoření ${model.tables.length} tabulek`, ok: true, sql });
+      add({ kind: 'ddl', name: t('Vytvoření {n} tabulek', { n: model.tables.length }), ok: true, sql });
     } catch (e) {
-      add({ kind: 'ddl', name: 'Vytvoření tabulek', ok: false, message: errorText(e), sql });
+      add({ kind: 'ddl', name: t('Vytvoření tabulek'), ok: false, message: errorText(e), sql });
       return steps;
     }
   }
@@ -145,7 +146,7 @@ export async function runModelTest(engine: SqlEngine, model: Model, options: Tes
         if (found.rows.length === 0) continue;
         // The last column is the number of rows, the ones before it are the key.
         const keys = found.rows.slice(0, 3).map((r) => `(${r.slice(0, -1).map((v) => v ?? 'NULL').join(', ')})`);
-        broken.push(`${check.title}: neplatí pro ${found.rows.length} ${found.rows.length === 1 ? 'klíč' : 'klíčů'}, např. ${keys.join(', ')}.`);
+        broken.push(t('{title}: neplatí pro {n} {p2}, např. {p3}.', { title: check.title, n: found.rows.length, p2: found.rows.length === 1 ? t('klíč') : t('klíčů'), p3: keys.join(', ') }));
       } catch (e) {
         broken.push(`${check.title}: ${errorText(e)}`);
       }
@@ -170,10 +171,10 @@ export async function runModelTest(engine: SqlEngine, model: Model, options: Tes
     try {
       const missing = await engine.query(sql.missing);
       const unexpected = await engine.query(sql.unexpected);
-      const show = (rows: (string | null)[][]) => rows.slice(0, 3).map((r) => `(${r.map((v) => v ?? 'NULL').join(', ')})`).join(', ') + (rows.length > 3 ? ` a další ${rows.length - 3}` : '');
+      const show = (rows: (string | null)[][]) => rows.slice(0, 3).map((r) => `(${r.map((v) => v ?? 'NULL').join(', ')})`).join(', ') + (rows.length > 3 ? t(' a další {p0}', { p0: rows.length - 3 }) : '');
       const parts = [
-        missing.rows.length ? `Chybí ${missing.rows.length} očekávaných řádků: ${show(missing.rows)}.` : '',
-        unexpected.rows.length ? `Navíc ${unexpected.rows.length} řádků: ${show(unexpected.rows)}.` : '',
+        missing.rows.length ? t('Chybí {n} očekávaných řádků: {p1}.', { n: missing.rows.length, p1: show(missing.rows) }) : '',
+        unexpected.rows.length ? t('Navíc {n} řádků: {p1}.', { n: unexpected.rows.length, p1: show(unexpected.rows) }) : '',
       ].filter(Boolean);
       add({ kind: 'check', name: table.code, ok: parts.length === 0, message: parts.length ? `Sloupce ${sql.columns.join(', ')}. ${parts.join(' ')}` : undefined, rows: await countRows(engine, table, model), sql: sql.unexpected });
     } catch (e) {

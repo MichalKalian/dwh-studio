@@ -24,6 +24,7 @@ import { SqlOutput } from './SqlOutput.tsx';
 import { StatusDot } from './StatusFields.tsx';
 import { UnknownWords } from './UnknownWords.tsx';
 import type { ModelStore } from './useModelStore.ts';
+import { t, tx } from '../core/i18n.ts';
 
 export const LOGICAL_TYPES = ['string(50)', 'string(100)', 'string(200)', 'text', 'integer', 'bigint', 'decimal(18,2)', 'decimal(38,10)', 'date', 'timestamp', 'boolean'];
 
@@ -38,7 +39,7 @@ interface Props {
   onOpenUid: (uid?: string) => void;
 }
 
-const ORIGIN_LABEL: Record<string, string> = { standard: 'standard', historized: 'z domény', user: '' };
+const ORIGIN_LABEL: Record<string, string> = { standard: tx('standard'), historized: tx('z domény'), user: '' };
 
 /** Marker of what the checks found about a row, with the messages on hover. */
 export function FindingMark({ finding }: { finding?: Finding }) {
@@ -72,7 +73,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
     const found = byCell.get(cellKey(c.code, field));
     if (found || c.origin === 'user' || (field !== 'descriptionEn' && field !== 'descriptionCz')) return found;
     // Descriptions of standard columns come from the table type; the check reports them once, for the type.
-    return endsWithPeriod(c[field]) ? { level: 'warning', text: 'Popis končí tečkou. Opravíte ho v typu tabulky (Standardy), nebo všechny najednou tlačítkem „Odebrat tečky z popisů“ na záložce Kontrola.' } : undefined;
+    return endsWithPeriod(c[field]) ? { level: 'warning', text: t('Popis končí tečkou. Opravíte ho v typu tabulky (Standardy), nebo všechny najednou tlačítkem „Odebrat tečky z popisů“ na záložce Kontrola.') } : undefined;
   };
   const cellClass = (f: Finding | undefined) => (f ? `cell-finding ${f.level}` : undefined);
   const cellNote = (f: Finding | undefined) => f && <span className={`cell-note ${f.level}`}>{f.text}</span>;
@@ -167,7 +168,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
   const moveColumn = (index: number, delta: number) => moveTo([index], delta < 0 ? index - 1 : index + 2);
   const bulk = (patch: Partial<Column>) => setColumns(table.columns.map((c, i) => (picked.has(i) && editable(i) ? { ...c, ...patch } : c)));
   const bulkDelete = async () => {
-    if (!(await ask.confirm(`Smazat ${pickedList.length} vybraných sloupců?`, DELETE))) return;
+    if (!(await ask.confirm(t('Smazat {n} vybraných sloupců?', { n: pickedList.length }), DELETE))) return;
     setColumns(table.columns.filter((_, i) => !(picked.has(i) && editable(i))));
     setPicked(new Set());
   };
@@ -212,23 +213,23 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
       <div className="editor-head">
         <div>
           <h2>
-            {table.name || '(bez názvu)'} <StatusDot status={table.status} />
+            {table.name || t('(bez názvu)')} <StatusDot status={table.status} />
           </h2>
           <div className="muted">
-            <code title="Schéma (vrstva) a kód tabulky v databázi">{qualifiedName(table, model)}</code>{' '}
+            <code title={t('Schéma (vrstva) a kód tabulky v databázi')}>{qualifiedName(table, model)}</code>{' '}
             · {type?.name ?? table.type}
             {table.historizedTable && (
               <>
-                {' · historie v '}
-                <button className="link" title="Historizovaná tabulka; její sloupce se při změně této tabulky synchronizují automaticky" onClick={() => onSelect(table.historizedTable)}>
+                {t(' · historie v ')}
+                <button className="link" title={t('Historizovaná tabulka; její sloupce se při změně této tabulky synchronizují automaticky')} onClick={() => onSelect(table.historizedTable)}>
                   {table.historizedTable}
                 </button>
               </>
             )}
             {table.historizes && (
               <>
-                {' · historizuje '}
-                <button className="link" title="Sloupce „z domény“ se přebírají automaticky, upravujte je ve zdrojové tabulce" onClick={() => onSelect(table.historizes)}>
+                {t(' · historizuje ')}
+                <button className="link" title={t('Sloupce „z domény“ se přebírají automaticky, upravujte je ve zdrojové tabulce')} onClick={() => onSelect(table.historizes)}>
                   {table.historizes}
                 </button>
               </>
@@ -239,27 +240,27 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
           {histType && !table.historizedTable && (
             <button
               disabled={histConflict}
-              title={histConflict ? `Tabulka ${histCode} už existuje.` : `Vytvoří tabulku ${histCode} (${histType.name}: platnost od–do, příznak aktuální verze). Její sloupce se pak synchronizují automaticky.`}
+              title={histConflict ? t('Tabulka {histCode} už existuje.', { histCode }) : t('Vytvoří tabulku {histCode} ({name}: platnost od–do, příznak aktuální verze). Její sloupce se pak synchronizují automaticky.', { histCode, name: histType.name })}
               onClick={() => store.actions.createHistorized(table.uid!)}
             >
-              + Historie {histCode}
+              {t('+ Historie')} {histCode}
             </button>
           )}
           <button
-            title="Vytvoří kopii tabulky se stejnými sloupci a vazbami pod novým názvem"
+            title={t('Vytvoří kopii tabulky se stejnými sloupci a vazbami pod novým názvem')}
             onClick={async () => {
-              const name = (await ask.prompt('Anglický název kopie tabulky:', `${table.name} Copy`))?.trim();
+              const name = (await ask.prompt(t('Anglický název kopie tabulky:'), `${table.name} Copy`))?.trim();
               if (!name) return;
               const copy = duplicateTable(table, name, ctx);
               if (model.tables.some((t) => t.code === copy.code)) {
-                void ask.alert(`Tabulka s kódem ${copy.code} už existuje. Zvolte jiný název.`);
+                void ask.alert(t('Tabulka s kódem {code} už existuje. Zvolte jiný název.', { code: copy.code }));
                 return;
               }
               store.actions.addTables([copy]);
               onOpenUid(copy.uid);
             }}
           >
-            Duplikovat
+            {t('Duplikovat')}
           </button>
           <button
             className="danger"
@@ -270,14 +271,14 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
               }
             }}
           >
-            Smazat
+            {t('Smazat')}
           </button>
         </span>
       </div>
 
       <section className={`props ${propsOpen ? 'open' : ''}`}>
-        <button className="props-toggle" aria-expanded={propsOpen} title={propsOpen ? 'Sbalit vlastnosti tabulky' : 'Rozbalit vlastnosti tabulky'} onClick={() => setPropsOpen(!propsOpen)}>
-          <span className="caret">{propsOpen ? '▾' : '▸'}</span> Vlastnosti
+        <button className="props-toggle" aria-expanded={propsOpen} title={propsOpen ? t('Sbalit vlastnosti tabulky') : t('Rozbalit vlastnosti tabulky')} onClick={() => setPropsOpen(!propsOpen)}>
+          <span className="caret">{propsOpen ? '▾' : '▸'}</span> {t('Vlastnosti')}
           {!propsOpen && (
             <span className="props-summary">
               {tableAreas.map((a) => (
@@ -285,7 +286,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                   {a.name}
                 </span>
               ))}
-              <span className="muted">{table.descriptionCz || table.descriptionEn || 'Bez popisu'}</span>
+              <span className="muted">{table.descriptionCz || table.descriptionEn || t('Bez popisu')}</span>
               {table.note && <span className="warn-text">✎ {table.note}</span>}
             </span>
           )}
@@ -294,27 +295,27 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
           <div className="props-grid">
             <div className="field c3">
               <label>
-                Název (anglicky)
+                {t('Název (anglicky)')}
                 <input value={table.name} onChange={(e) => header({ name: e.target.value })} />
               </label>
               <UnknownWords words={unknownWords} model={model} store={store} />
             </div>
             <label className={`c3${marked('code')}`}>
-              <span title={table.codeLocked ? 'Kód je zadaný ručně a z názvu se negeneruje.' : 'Kód se generuje z názvu podle glosáře. Přepsáním ho zadáte ručně.'}>
-                Kód <span className="hint">· {table.codeLocked ? 'zadaný ručně' : 'z glosáře'}</span>
+              <span title={table.codeLocked ? t('Kód je zadaný ručně a z názvu se negeneruje.') : t('Kód se generuje z názvu podle glosáře. Přepsáním ho zadáte ručně.')}>
+                {t('Kód')} <span className="hint">· {table.codeLocked ? t('zadaný ručně') : t('z glosáře')}</span>
               </span>
               <div className="row tight">
                 <input className="mono" value={table.code} onChange={(e) => header({ code: e.target.value.toUpperCase() })} />
                 {table.codeLocked && (
-                  <button title="Kód zase generovat z glosáře" onClick={() => commit(updateTableHeader({ ...table, codeLocked: false }, {}, ctx, source))}>
-                    Z glosáře
+                  <button title={t('Kód zase generovat z glosáře')} onClick={() => commit(updateTableHeader({ ...table, codeLocked: false }, {}, ctx, source))}>
+                    {t('Z glosáře')}
                   </button>
                 )}
               </div>
               {fieldNote('code')}
             </label>
             <label className={`c3${marked('type')}`}>
-              Typ tabulky
+              {t('Typ tabulky')}
               <select value={table.type} onChange={(e) => header({ type: e.target.value })}>
                 {model.standards.tableTypes.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -325,45 +326,45 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
               {fieldNote('type')}
             </label>
             <label className="c3">
-              Stav
+              {t('Stav')}
               <select value={table.status ?? ''} onChange={(e) => commit({ ...table, status: (e.target.value || undefined) as WorkStatus | undefined })}>
-                <option value="">— bez stavu —</option>
+                <option value="">{t('— bez stavu —')}</option>
                 {WORK_STATUSES.map((st) => (
                   <option key={st.id} value={st.id}>
-                    {st.label}
+                    {t(st.label)}
                   </option>
                 ))}
               </select>
             </label>
             <label className={`c6${marked('descriptionEn')}`}>
-              Popis anglicky (EN)
+              {t('Popis anglicky (EN)')}
               <textarea rows={1} lang="en" value={table.descriptionEn ?? ''} onChange={(e) => commit({ ...table, descriptionEn: e.target.value || undefined })} />
               {fieldNote('descriptionEn')}
             </label>
             <label className={`c6${marked('descriptionCz')}`}>
-              Popis česky (CZ)
+              {t('Popis česky (CZ)')}
               <textarea rows={1} lang="cs" value={table.descriptionCz ?? ''} onChange={(e) => commit({ ...table, descriptionCz: e.target.value || undefined })} />
               {fieldNote('descriptionCz')}
             </label>
             <div className={`field c6${marked('areas')}`}>
-              <div className="label">Oblasti</div>
+              <div className="label">{t('Oblasti')}</div>
               <div className="chips">
                 {/* Only the areas of the table are listed; a model can have dozens of them. */}
                 {tableAreas.map((a) => (
-                  <span key={a.id} className="chip on area-chip" style={{ background: a.color, borderColor: a.color }} title={a.id === main?.id && tableAreas.length > 1 ? 'Hlavní oblast tabulky' : a.description}>
+                  <span key={a.id} className="chip on area-chip" style={{ background: a.color, borderColor: a.color }} title={a.id === main?.id && tableAreas.length > 1 ? t('Hlavní oblast tabulky') : a.description}>
                     {a.id === main?.id && tableAreas.length > 1 ? '★ ' : ''}
                     {a.name}
-                    <button className="chip-x" title={`Odebrat z oblasti ${a.name}`} onClick={() => commit({ ...table, areas: table.areas.filter((x) => x !== a.id) })}>
+                    <button className="chip-x" title={t('Odebrat z oblasti {name}', { name: a.name })} onClick={() => commit({ ...table, areas: table.areas.filter((x) => x !== a.id) })}>
                       ✕
                     </button>
                   </span>
                 ))}
                 {model.areas.length === 0 ? (
-                  <span className="muted small">Zatím nejsou žádné oblasti.</span>
+                  <span className="muted small">{t('Zatím nejsou žádné oblasti.')}</span>
                 ) : (
                   tableAreas.length < model.areas.length && (
-                    <select className="add-area" value="" title="Zařadit tabulku do další oblasti" onChange={(e) => e.target.value && commit({ ...table, areas: [...table.areas, e.target.value] })}>
-                      <option value="">+ Přidat oblast…</option>
+                    <select className="add-area" value="" title={t('Zařadit tabulku do další oblasti')} onChange={(e) => e.target.value && commit({ ...table, areas: [...table.areas, e.target.value] })}>
+                      <option value="">{t('+ Přidat oblast…')}</option>
                       {model.areas
                         .filter((a) => !table.areas.includes(a.id))
                         .map((a) => (
@@ -375,8 +376,8 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                   )
                 )}
                 {main && tableAreas.length > 1 && (
-                  <label className="inline" title="V diagramu podle oblastí je tabulka zakreslená ve své hlavní oblasti; ostatní oblasti jsou u ní vyznačené tečkou.">
-                    hlavní
+                  <label className="inline" title={t('V diagramu podle oblastí je tabulka zakreslená ve své hlavní oblasti; ostatní oblasti jsou u ní vyznačené tečkou.')}>
+                    {t('hlavní')}
                     <select value={main.id} onChange={(e) => commit({ ...table, areas: [e.target.value, ...table.areas.filter((x) => x !== e.target.value)] })}>
                       {tableAreas.map((a) => (
                         <option key={a.id} value={a.id}>
@@ -390,8 +391,8 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
               {fieldNote('areas')}
             </div>
             <label className="c6">
-              Poznámka pro tým
-              <input value={table.note ?? ''} placeholder="Co zbývá udělat, na co si dát pozor…" onChange={(e) => commit({ ...table, note: e.target.value || undefined })} />
+              {t('Poznámka pro tým')}
+              <input value={table.note ?? ''} placeholder={t('Co zbývá udělat, na co si dát pozor…')} onChange={(e) => commit({ ...table, note: e.target.value || undefined })} />
             </label>
           </div>
         )}
@@ -400,12 +401,12 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
       <nav className="sections">
         {(
           [
-            ['columns', `Sloupce (${table.columns.length})`],
-            ['relations', `Vazby (${table.relations.length})`],
-            ['mappings', `Mappingy (${model.mappings.filter((m) => m.target === table.code).length})`],
-            ['lineage', 'Tok dat'],
+            ['columns', t('Sloupce ({n})', { n: table.columns.length })],
+            ['relations', t('Vazby ({n})', { n: table.relations.length })],
+            ['mappings', t('Mappingy ({n})', { n: model.mappings.filter((m) => m.target === table.code).length })],
+            ['lineage', t('Tok dat')],
             ['ddl', 'DDL'],
-            ['checks', `Kontrola (${issues.length})`],
+            ['checks', t('Kontrola ({n})', { n: issues.length })],
           ] as const
         ).map(([id, label]) => (
           <button key={id} className={`${section === id ? 'active' : ''} ${id === 'checks' && issues.some((i) => i.level === 'error') ? 'has-error' : id === 'columns' ? sectionLevel(byColumn) : id === 'relations' ? sectionLevel(byRelation) : ''}`} onClick={() => setSection(id)}>
@@ -417,31 +418,31 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
       {section === 'columns' && (
         <>
       <div className="row spread">
-        <h3 className="hidden-title">Sloupce</h3>
-        <label className="inline check small" title="Skryje sloupce, které tabulce dává její typ (klíč, auditní sloupce). Platí i pro diagram a mappingy.">
-          <input type="checkbox" checked={hideStandard} onChange={(e) => setHideStandard(e.target.checked)} /> Skrýt standardní sloupce
-          {hideStandard && <span className="muted"> ({table.columns.filter((c) => c.origin === 'standard').length} skryto)</span>}
+        <h3 className="hidden-title">{t('Sloupce')}</h3>
+        <label className="inline check small" title={t('Skryje sloupce, které tabulce dává její typ (klíč, auditní sloupce). Platí i pro diagram a mappingy.')}>
+          <input type="checkbox" checked={hideStandard} onChange={(e) => setHideStandard(e.target.checked)} /> {t('Skrýt standardní sloupce')}
+          {hideStandard && <span className="muted"> ({table.columns.filter((c) => c.origin === 'standard').length} {t('skryto)')}</span>}
         </label>
       </div>
       {pickedList.length > 0 && (
         <div className="bulk-bar row">
-          <strong>Vybráno {pickedList.length}</strong>
-          <input list="logical-types" placeholder="Datový typ" value={bulkType} onChange={(e) => setBulkType(e.target.value)} />
+          <strong>{t('Vybráno')} {pickedList.length}</strong>
+          <input list="logical-types" placeholder={t('Datový typ')} value={bulkType} onChange={(e) => setBulkType(e.target.value)} />
           <button disabled={!bulkType.trim()} onClick={() => bulk({ type: bulkType.trim() })}>
-            Nastavit typ
+            {t('Nastavit typ')}
           </button>
-          <button onClick={() => bulk({ nullable: true })}>Povolit NULL</button>
+          <button onClick={() => bulk({ nullable: true })}>{t('Povolit NULL')}</button>
           <button onClick={() => bulk({ nullable: false })}>NOT NULL</button>
-          <button title="Posunout vybrané o řádek nahoru" onClick={() => moveTo(pickedList, Math.max(0, pickedList[0] - 1))}>
+          <button title={t('Posunout vybrané o řádek nahoru')} onClick={() => moveTo(pickedList, Math.max(0, pickedList[0] - 1))}>
             ↑
           </button>
-          <button title="Posunout vybrané o řádek dolů" onClick={() => moveTo(pickedList, Math.min(table.columns.length, pickedList[pickedList.length - 1] + 2))}>
+          <button title={t('Posunout vybrané o řádek dolů')} onClick={() => moveTo(pickedList, Math.min(table.columns.length, pickedList[pickedList.length - 1] + 2))}>
             ↓
           </button>
           <button className="danger" onClick={bulkDelete}>
-            Smazat
+            {t('Smazat')}
           </button>
-          <button onClick={() => setPicked(new Set())}>Zrušit výběr</button>
+          <button onClick={() => setPicked(new Set())}>{t('Zrušit výběr')}</button>
         </div>
       )}
       <div className="grid-scroll">
@@ -451,19 +452,19 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             <th className="pick">
               <input
                 type="checkbox"
-                title="Vybrat všechny vlastní sloupce"
+                title={t('Vybrat všechny vlastní sloupce')}
                 checked={allEditable.length > 0 && pickedList.length === allEditable.length}
                 onChange={(e) => setPicked(new Set(e.target.checked ? allEditable : []))}
               />
             </th>
-            <th>Název</th>
-            <th>Kód</th>
-            <th>Datový typ</th>
-            <th title="Primární klíč">PK</th>
-            <th title="Business klíč">BK</th>
-            <th title="Povolit NULL">Null</th>
-            <th>Popis EN</th>
-            <th>Popis CZ</th>
+            <th>{t('Název')}</th>
+            <th>{t('Kód')}</th>
+            <th>{t('Datový typ')}</th>
+            <th title={t('Primární klíč')}>PK</th>
+            <th title={t('Business klíč')}>BK</th>
+            <th title={t('Povolit NULL')}>{t('Null')}</th>
+            <th>{t('Popis EN')}</th>
+            <th>{t('Popis CZ')}</th>
             <th />
           </tr>
         </thead>
@@ -494,7 +495,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                       <span
                         className="drag-handle"
                         draggable
-                        title="Přetažením změníte pořadí (vybrané sloupce se přesunou společně)"
+                        title={t('Přetažením změníte pořadí (vybrané sloupce se přesunou společně)')}
                         onDragStart={(e) => {
                           e.dataTransfer.effectAllowed = 'move';
                           e.dataTransfer.setData('text/plain', c.code);
@@ -522,7 +523,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                 </td>
                 <td>
                   {fixed ? c.name : <input value={c.name} onChange={(e) => updateColumn(i, { name: e.target.value })} />}
-                  {ORIGIN_LABEL[c.origin ?? 'user'] && <span className="badge">{ORIGIN_LABEL[c.origin ?? 'user']}</span>}
+                  {ORIGIN_LABEL[c.origin ?? 'user'] && <span className="badge">{t(ORIGIN_LABEL[c.origin ?? 'user'])}</span>}
                   <FindingMark finding={byRow.get(c.code)} />
                   {!unknown.length && cellNote(cellOf(c, 'name'))}
                   {unknown.length > 0 && (
@@ -537,7 +538,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                   ) : (
                     <input
                       className={c.codeLocked ? 'locked' : ''}
-                      title={c.codeLocked ? 'Zadáno ručně' : 'Generováno z glosáře'}
+                      title={c.codeLocked ? t('Zadáno ručně') : t('Generováno z glosáře')}
                       value={c.code}
                       onChange={(e) => updateColumn(i, { code: e.target.value.toUpperCase() })}
                     />
@@ -565,7 +566,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                   {fixed ? (
                     <span className="muted small">{c.descriptionEn}</span>
                   ) : (
-                    <textarea rows={1} lang="en" placeholder={c.descriptionEn ? undefined : 'chybí anglický popis'} value={c.descriptionEn ?? ''} onChange={(e) => updateColumn(i, { descriptionEn: e.target.value || undefined })} />
+                    <textarea rows={1} lang="en" placeholder={c.descriptionEn ? undefined : t('chybí anglický popis')} value={c.descriptionEn ?? ''} onChange={(e) => updateColumn(i, { descriptionEn: e.target.value || undefined })} />
                   )}
                   {/* An empty description says so in the field itself; anything else is written under it. */}
                   {c.descriptionEn ? cellNote(cellOf(c, 'descriptionEn')) : null}
@@ -574,7 +575,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                   {fixed ? (
                     <span className="muted small">{c.descriptionCz}</span>
                   ) : (
-                    <textarea rows={1} lang="cs" placeholder={c.descriptionCz ? undefined : 'chybí český popis'} value={c.descriptionCz ?? ''} onChange={(e) => updateColumn(i, { descriptionCz: e.target.value || undefined })} />
+                    <textarea rows={1} lang="cs" placeholder={c.descriptionCz ? undefined : t('chybí český popis')} value={c.descriptionCz ?? ''} onChange={(e) => updateColumn(i, { descriptionCz: e.target.value || undefined })} />
                   )}
                   {/* An empty description says so in the field itself; anything else is written under it. */}
                   {c.descriptionCz ? cellNote(cellOf(c, 'descriptionCz')) : null}
@@ -582,13 +583,13 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                 <td className="actions">
                   {!fixed && (
                     <>
-                      <button title="Nahoru (nebo přetáhněte za úchyt vlevo)" onClick={() => moveColumn(i, -1)}>
+                      <button title={t('Nahoru (nebo přetáhněte za úchyt vlevo)')} onClick={() => moveColumn(i, -1)}>
                         ↑
                       </button>
-                      <button title="Dolů" onClick={() => moveColumn(i, 1)}>
+                      <button title={t('Dolů')} onClick={() => moveColumn(i, 1)}>
                         ↓
                       </button>
-                      <button title="Odebrat" onClick={() => setColumns(table.columns.filter((_, j) => j !== i))}>
+                      <button title={t('Odebrat')} onClick={() => setColumns(table.columns.filter((_, j) => j !== i))}>
                         ✕
                       </button>
                     </>
@@ -612,10 +613,10 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
           addColumn();
         }}
       >
-        <input placeholder="Nový sloupec – anglický název, např. Opening Date" value={newColumn} onChange={(e) => setNewColumn(e.target.value)} />
+        <input placeholder={t('Nový sloupec – anglický název, např. Opening Date')} value={newColumn} onChange={(e) => setNewColumn(e.target.value)} />
         {newColumn.trim() && <code className="small">{ctx.glossary.generate(newColumn, ctx.naming).code}</code>}
         <button type="submit" disabled={!newColumn.trim()}>
-          + Přidat sloupec
+          {t('+ Přidat sloupec')}
         </button>
       </form>
       {newColumn.trim() && <UnknownWords words={ctx.glossary.generate(newColumn, ctx.naming).unknownWords} model={model} store={store} />}
@@ -630,7 +631,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
         {model.mappings
           .filter((m) => m.target === table.code)
           .map((m) => (
-            <button key={m.uid} className="link" title="Otevřít mapping, který tabulku plní" onClick={() => onOpenMapping(m.uid)}>
+            <button key={m.uid} className="link" title={t('Otevřít mapping, který tabulku plní')} onClick={() => onOpenMapping(m.uid)}>
               {m.id}
             </button>
           ))}
@@ -641,11 +642,11 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             onOpenMapping(m.uid);
           }}
         >
-          + Nový mapping
+          {t('+ Nový mapping')}
         </button>
         {model.mappings.some((m) => m.sources.some((s) => s.table === table.code)) && (
           <span className="muted small">
-            Zdroj pro:{' '}
+            {t('Zdroj pro:')}{' '}
             {model.mappings
               .filter((m) => m.sources.some((s) => s.table === table.code))
               .map((m) => (
@@ -666,24 +667,24 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
           onOpenUid(nextPreview.table.uid);
         }}
       >
-        <span className="small">Navazující tabulka:</span>
-        <select value={nextType} onChange={(e) => setNextType(e.target.value)} title="Typ nové tabulky">
+        <span className="small">{t('Navazující tabulka:')}</span>
+        <select value={nextType} onChange={(e) => setNextType(e.target.value)} title={t('Typ nové tabulky')}>
           {model.standards.tableTypes.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name} ({t.layer})
             </option>
           ))}
         </select>
-        <input className="next-name" placeholder="Anglický název nové tabulky" value={nextName} onChange={(e) => setNextName(e.target.value)} />
+        <input className="next-name" placeholder={t('Anglický název nové tabulky')} value={nextName} onChange={(e) => setNextName(e.target.value)} />
         {nextPreview && <code className="small">{nextPreview.table.code}</code>}
         <button
           type="submit"
           disabled={!nextPreview || nextTaken}
-          title="Vytvoří tabulku s vlastními sloupci této tabulky a mapping, který ji z této tabulky plní (Source SQL a výrazy sloupců jsou předvyplněné)."
+          title={t('Vytvoří tabulku s vlastními sloupci této tabulky a mapping, který ji z této tabulky plní (Source SQL a výrazy sloupců jsou předvyplněné).')}
         >
-          Vytvořit s mappingem
+          {t('Vytvořit s mappingem')}
         </button>
-        {nextTaken && <span className="warn-text small">Tabulka {nextPreview?.table.code} už existuje.</span>}
+        {nextTaken && <span className="warn-text small">{t('Tabulka')} {nextPreview?.table.code} {t('už existuje.')}</span>}
       </form>
         </>
       )}
@@ -691,9 +692,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
       {ddl && (
         <>
           <p className="muted small">
-            Úplný skript tabulky pro výchozí dialekt modelu: CREATE TABLE s primárním klíčem, popisy tabulky a sloupců a cizí klíče z vazeb. Hodnotu
-            klíče generuje databáze (identity); samostatná sekvence vzniká jen v dialektu, který identity nemá (DuckDB). DDL celého modelu, jiné
-            dialekty a jazyk popisů jsou ve Výstupech.
+            {t('Úplný skript tabulky pro výchozí dialekt modelu: CREATE TABLE s primárním klíčem, popisy tabulky a sloupců a cizí klíče z vazeb. Hodnotu klíče generuje databáze (identity); samostatná sekvence vzniká jen v dialektu, který identity nemá (DuckDB). DDL celého modelu, jiné dialekty a jazyk popisů jsou ve Výstupech.')}
           </p>
           <SqlOutput sql={ddl.sql} problems={ddl.problems} dialect={model.manifest.sqlDialect} fileName={`${table.code}.sql`} />
         </>
@@ -711,7 +710,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             ))}
           </ul>
         ) : (
-          <p className="muted">Kontroly u této tabulky nic nenašly.</p>
+          <p className="muted">{t('Kontroly u této tabulky nic nenašly.')}</p>
         ))}
     </div>
   );
@@ -752,10 +751,10 @@ function Relations({ table, model, commit, onSelect, findings }: { table: Table;
         <table className="grid">
           <thead>
             <tr>
-              <th>Název</th>
-              <th>Na tabulku</th>
-              <th>Sloupce</th>
-              <th>Kardinalita</th>
+              <th>{t('Název')}</th>
+              <th>{t('Na tabulku')}</th>
+              <th>{t('Sloupce')}</th>
+              <th>{t('Kardinalita')}</th>
               <th />
             </tr>
           </thead>
@@ -781,7 +780,7 @@ function Relations({ table, model, commit, onSelect, findings }: { table: Table;
                   </select>
                 </td>
                 <td className="actions">
-                  <button title="Odebrat" onClick={() => commit({ ...table, relations: table.relations.filter((_, j) => j !== i) })}>
+                  <button title={t('Odebrat')} onClick={() => commit({ ...table, relations: table.relations.filter((_, j) => j !== i) })}>
                     ✕
                   </button>
                 </td>
@@ -792,7 +791,7 @@ function Relations({ table, model, commit, onSelect, findings }: { table: Table;
       )}
       <div className="row add-row">
         <select value={target} onChange={(e) => setTarget(e.target.value)}>
-          <option value="">Vyberte nadřízenou tabulku…</option>
+          <option value="">{t('Vyberte nadřízenou tabulku…')}</option>
           {candidates.map((t) => (
             <option key={t.code} value={t.code}>
               {t.code} – {t.name}
@@ -800,9 +799,9 @@ function Relations({ table, model, commit, onSelect, findings }: { table: Table;
           ))}
         </select>
         <button disabled={!target} onClick={addRelation}>
-          + Přidat vazbu
+          {t('+ Přidat vazbu')}
         </button>
-        <span className="muted small">Chybějící sloupce cizího klíče se přidají automaticky.</span>
+        <span className="muted small">{t('Chybějící sloupce cizího klíče se přidají automaticky.')}</span>
       </div>
     </>
   );
@@ -822,7 +821,7 @@ function ColumnLineage({ table, model, onSelect, onOpenMapping }: { table: Table
         {r.table}
       </button>
       <code>.{r.column}</code>{' '}
-      <button className="link plain muted small" title="Otevřít mapping" onClick={() => openMapping(r.mapping)}>
+      <button className="link plain muted small" title={t('Otevřít mapping')} onClick={() => openMapping(r.mapping)}>
         ({r.mapping})
       </button>
     </span>
@@ -831,17 +830,17 @@ function ColumnLineage({ table, model, onSelect, onOpenMapping }: { table: Table
     <>
       <div className="row flow-choice">
         <label className="inline">
-          Tok dat pro
+          {t('Tok dat pro')}
           <select value={column} onChange={(e) => setChosen(e.target.value)}>
-            <option value="">celou tabulku {table.code}</option>
+            <option value="">{t('celou tabulku')} {table.code}</option>
             {used.map((f) => (
               <option key={f.column} value={f.column}>
-                sloupec {f.column}
+                {t('sloupec')} {f.column}
               </option>
             ))}
           </select>
         </label>
-        <span className="muted small">Zleva zdroje, vpravo vše, co se z {column ? 'tohoto sloupce' : 'této tabulky'} plní. Klik na box otevře tabulku, klik na šipku mapping.</span>
+        <span className="muted small">{t('Zleva zdroje, vpravo vše, co se z')} {column ? t('tohoto sloupce') : t('této tabulky')} {t('plní. Klik na box otevře tabulku, klik na šipku mapping.')}</span>
       </div>
       {flow.nodes.length > 1 ? (
         <FlowGraph
@@ -854,22 +853,21 @@ function ColumnLineage({ table, model, onSelect, onOpenMapping }: { table: Table
           onOpenMapping={openMapping}
         />
       ) : (
-        <p className="muted">{column ? 'Tento sloupec' : 'Tuto tabulku'} zatím žádný mapping neplní ani nečte.</p>
+        <p className="muted">{column ? t('Tento sloupec') : t('Tuto tabulku')} {t('zatím žádný mapping neplní ani nečte.')}</p>
       )}
-      <h3 className="flow-title">Sloupce: odkud se plní a co plní</h3>
+      <h3 className="flow-title">{t('Sloupce: odkud se plní a co plní')}</h3>
       <p className="muted small">
-        Odvozeno z mappingů: výraz cílového sloupce odkazuje na výstup Source SQL a ten na sloupce zdrojových tabulek. Sloupce, které plní vzor
-        plnění (klíče, auditní sloupce), a dotazy s UNION se zde neobjeví.
+        {t('Odvozeno z mappingů: výraz cílového sloupce odkazuje na výstup Source SQL a ten na sloupce zdrojových tabulek. Sloupce, které plní vzor plnění (klíče, auditní sloupce), a dotazy s UNION se zde neobjeví.')}
       </p>
       {used.length === 0 ? (
-        <p className="muted">Žádný sloupec této tabulky se zatím v mappingu neplní ani nečte.</p>
+        <p className="muted">{t('Žádný sloupec této tabulky se zatím v mappingu neplní ani nečte.')}</p>
       ) : (
         <table className="grid compact">
           <thead>
             <tr>
-              <th>Plní se z</th>
-              <th>Sloupec</th>
-              <th>Plní</th>
+              <th>{t('Plní se z')}</th>
+              <th>{t('Sloupec')}</th>
+              <th>{t('Plní')}</th>
             </tr>
           </thead>
           <tbody>
@@ -877,7 +875,7 @@ function ColumnLineage({ table, model, onSelect, onOpenMapping }: { table: Table
               <tr key={f.column}>
                 <td className="small">{f.from.map(ref)}</td>
                 <td>
-                  <button className={`link ${f.column === column ? 'active' : ''}`} title="Zobrazit celý tok tohoto sloupce v grafu nahoře" onClick={() => setChosen(f.column)}>
+                  <button className={`link ${f.column === column ? 'active' : ''}`} title={t('Zobrazit celý tok tohoto sloupce v grafu nahoře')} onClick={() => setChosen(f.column)}>
                     <code>{f.column}</code>
                   </button>
                 </td>

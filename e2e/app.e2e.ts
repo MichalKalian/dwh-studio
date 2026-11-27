@@ -266,6 +266,16 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(await app.texts('.tabs button')).toEqual(['Diagram', 'Tables', 'Mappings', 'Outputs', 'Checks', 'Areas', 'Settings']);
     expect((await app.texts('.topbar .muted.small')).at(-1)).toBe('Demo – changes are not saved');
     if (process.env.SHOTS) await app.page.screenshot({ path: join(process.env.SHOTS, 'language-en.png') });
+    // Views, the messages of the checks and the editor follow; what the user typed (names, descriptions) stays.
+    await app.click('Tables');
+    await app.page.evaluate(() => ([...document.querySelectorAll('.table-item')].find((x) => x.querySelector('.code')!.textContent === 'CUST') as HTMLElement).click());
+    await sleep(300);
+    expect((await app.texts('.sections button')).map((b) => b.replace(/ \(.*/, ''))).toEqual(['Columns', 'Relations', 'Mappings', 'Data flow', 'DDL', 'Checks']);
+    expect(await app.page.$$eval('.columns-grid td.cell-finding.info textarea', (a) => [...new Set(a.map((x) => (x as HTMLTextAreaElement).placeholder))])).toEqual(['English description missing', 'Czech description missing']);
+    expect(await app.page.$eval('.props textarea', (a) => (a as HTMLTextAreaElement).value)).toBe('Bank customers');
+    expect(await app.texts('.chip.area-chip')).toEqual(expect.arrayContaining([expect.stringContaining('Zákazník')]));
+    await app.click('Checks');
+    expect((await app.texts('.level-filter')).map((b) => b.replace(/^\d+\s*/, ''))).toEqual(['Errors', 'Warnings', 'Recommendations']);
     await app.select('.language-select', 'es');
     expect(await app.texts('.tabs button')).toEqual(['Diagrama', 'Tablas', 'Mapeos', 'Salidas', 'Comprobación', 'Áreas', 'Ajustes']);
     // The choice is a preference of the browser: it survives a reload.

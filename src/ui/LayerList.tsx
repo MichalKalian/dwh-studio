@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from 'react';
+import { t } from '../core/i18n.ts';
 import { usePref } from './prefs.ts';
 
 /**
@@ -22,7 +23,7 @@ export function useFolded(list: string): [Set<string>, (layer: string) => void] 
 /** Heading of a layer in a list; a click folds its items away. */
 export function LayerHeading({ layer, count, folded, onToggle }: { layer: { code: string; name: string }; count: number; folded: boolean; onToggle: () => void }) {
   return (
-    <button className="layer" aria-expanded={!folded} title={`${layer.name} · ${folded ? 'rozbalit' : 'sbalit'}`} onClick={onToggle}>
+    <button className="layer" aria-expanded={!folded} title={`${layer.name} · ${folded ? t('rozbalit') : t('sbalit')}`} onClick={onToggle}>
       <span className="caret">{folded ? '▸' : '▾'}</span>
       {layer.code}
       {layer.name !== layer.code && <span className="layer-name"> {layer.name}</span>}

@@ -5,14 +5,15 @@ import { TABLE_TYPES_FILE } from '../core/yamlio.ts';
 import { LayerSchemesEditor } from './LayerSchemesEditor.tsx';
 import { TableTypesEditor } from './TableTypesEditor.tsx';
 import type { ModelStore } from './useModelStore.ts';
+import { t } from '../core/i18n.ts';
 
 export function StandardsView({ model, store }: { model: Model; store: ModelStore }) {
   return (
     <div className="page">
-      <h2>Standardy</h2>
+      <h2>{t('Standardy')}</h2>
       <p className="muted">
-        Členění vrstev a typy tabulek s povinnými sloupci jsou standardy modelu. Upravují se zde a ukládají do{' '}
-        <code>{TABLE_TYPES_FILE}</code> v repozitáři modelu.
+        {t('Členění vrstev a typy tabulek s povinnými sloupci jsou standardy modelu. Upravují se zde a ukládají do')}{' '}
+        <code>{TABLE_TYPES_FILE}</code> {t('v repozitáři modelu.')}
       </p>
       <LayerSchemesEditor model={model} store={store} />
 
@@ -29,48 +30,48 @@ export function SettingsView({ model, store }: { model: Model; store: ModelStore
   const exampleId = mappingIdFor({ target: exampleTarget, pattern: model.mappings[0]?.pattern ?? 'merge' }, model);
   return (
     <div className="page wide">
-      <h2>Nastavení modelu</h2>
+      <h2>{t('Nastavení modelu')}</h2>
       <table className="grid property-grid">
         <thead>
           <tr>
-            <th>Vlastnost</th>
-            <th>Hodnota</th>
-            <th>Význam</th>
+            <th>{t('Vlastnost')}</th>
+            <th>{t('Hodnota')}</th>
+            <th>{t('Význam')}</th>
           </tr>
         </thead>
         <tbody>
           <tr className="group">
             <th colSpan={3} scope="colgroup">
-              Model
+              {t('Model')}
             </th>
           </tr>
           <tr>
             <th scope="row">
-              <label htmlFor="set-name">Název modelu</label>
+              <label htmlFor="set-name">{t('Název modelu')}</label>
             </th>
             <td className="value">
               <input id="set-name" value={m.name} onChange={(e) => set({ name: e.target.value })} />
             </td>
-            <td className="meaning">Zobrazuje se v horní liště a v dokumentaci.</td>
+            <td className="meaning">{t('Zobrazuje se v horní liště a v dokumentaci.')}</td>
           </tr>
           <tr>
             <th scope="row">
-              <label htmlFor="set-description">Popis</label>
+              <label htmlFor="set-description">{t('Popis')}</label>
             </th>
             <td className="value">
               <textarea id="set-description" rows={2} value={m.description ?? ''} onChange={(e) => set({ description: e.target.value || undefined })} />
             </td>
-            <td className="meaning">Záhlaví dokumentace modelu.</td>
+            <td className="meaning">{t('Záhlaví dokumentace modelu.')}</td>
           </tr>
 
           <tr className="group">
             <th colSpan={3} scope="colgroup">
-              SQL a vrstvy
+              {t('SQL a vrstvy')}
             </th>
           </tr>
           <tr>
             <th scope="row">
-              <label htmlFor="set-dialect">Výchozí SQL dialekt</label>
+              <label htmlFor="set-dialect">{t('Výchozí SQL dialekt')}</label>
             </th>
             <td className="value">
               <select id="set-dialect" value={m.sqlDialect} onChange={(e) => set({ sqlDialect: e.target.value as SqlDialect })}>
@@ -81,11 +82,11 @@ export function SettingsView({ model, store }: { model: Model; store: ModelStore
                 ))}
               </select>
             </td>
-            <td className="meaning">Použije se pro mappingy a generované SQL; mapping si ho může přepsat.</td>
+            <td className="meaning">{t('Použije se pro mappingy a generované SQL; mapping si ho může přepsat.')}</td>
           </tr>
           <tr>
             <th scope="row">
-              <label htmlFor="set-scheme">Členění vrstev</label>
+              <label htmlFor="set-scheme">{t('Členění vrstev')}</label>
             </th>
             <td className="value">
               <select id="set-scheme" value={scheme?.id ?? ''} onChange={(e) => set({ layerScheme: e.target.value })}>
@@ -97,35 +98,34 @@ export function SettingsView({ model, store }: { model: Model; store: ModelStore
               </select>
             </td>
             <td className="meaning">
-              Vrstva je schéma v databázi: změna přesune tabulky do jiných schémat (DDL, plnění, názvy mappingů). Odkazy <code>schéma.tabulka</code> v
-              Source SQL se přepíšou samy.
+              {t('Vrstva je schéma v databázi: změna přesune tabulky do jiných schémat (DDL, plnění, názvy mappingů). Odkazy')} <code>{t('schéma.tabulka')}</code> {t('v Source SQL se přepíšou samy.')}
             </td>
           </tr>
           <tr>
-            <th scope="row">Schémata</th>
+            <th scope="row">{t('Schémata')}</th>
             <td className="value">
               <code>{(scheme?.layers ?? []).map((l) => l.code).join(' · ')}</code>
             </td>
-            <td className="meaning">Vyplývá ze zvoleného členění; upravuje se ve Standardech.</td>
+            <td className="meaning">{t('Vyplývá ze zvoleného členění; upravuje se ve Standardech.')}</td>
           </tr>
 
           <tr className="group">
             <th colSpan={3} scope="colgroup">
-              Pojmenování
+              {t('Pojmenování')}
             </th>
           </tr>
           <tr>
             <th scope="row">
-              <label htmlFor="set-separator">Oddělovač zkratek v kódu</label>
+              <label htmlFor="set-separator">{t('Oddělovač zkratek v kódu')}</label>
             </th>
             <td className="value">
               <input id="set-separator" className="short mono" value={m.naming.separator} maxLength={3} onChange={(e) => set({ naming: { ...m.naming, separator: e.target.value } })} />
             </td>
-            <td className="meaning">Spojuje zkratky z glosáře do kódu tabulky a sloupce.</td>
+            <td className="meaning">{t('Spojuje zkratky z glosáře do kódu tabulky a sloupce.')}</td>
           </tr>
           <tr>
             <th scope="row">
-              <label htmlFor="set-max">Maximální délka kódu</label>
+              <label htmlFor="set-max">{t('Maximální délka kódu')}</label>
             </th>
             <td className="value">
               <input
@@ -137,11 +137,11 @@ export function SettingsView({ model, store }: { model: Model; store: ModelStore
                 onChange={(e) => set({ naming: { ...m.naming, maxLength: Number(e.target.value) || 30 } })}
               />
             </td>
-            <td className="meaning">Delší kód hlásí Kontrola jako varování.</td>
+            <td className="meaning">{t('Delší kód hlásí Kontrola jako varování.')}</td>
           </tr>
           <tr>
             <th scope="row">
-              <label htmlFor="set-template">Standard pojmenování mappingů</label>
+              <label htmlFor="set-template">{t('Standard pojmenování mappingů')}</label>
             </th>
             <td className="value">
               <div className="row tight">
@@ -155,42 +155,40 @@ export function SettingsView({ model, store }: { model: Model; store: ModelStore
                 />
                 {m.naming.mappingTemplate !== DEFAULT_MAPPING_TEMPLATE && (
                   <button type="button" onClick={() => set({ naming: { ...m.naming, mappingTemplate: DEFAULT_MAPPING_TEMPLATE } })}>
-                    Výchozí
+                    {t('Výchozí')}
                   </button>
                 )}
               </div>
             </td>
             <td className="meaning">
-              Zástupné symboly: <code>{'{layer}'}</code> vrstva (schéma), <code>{'{table}'}</code> kód tabulky, <code>{'{pattern}'}</code> vzor plnění
-              (FULL, INC, MERGE, SCD2). Například <code>{exampleId}</code>. Mappingy s ručně zadaným ID se nepřejmenují.
+              {t('Zástupné symboly:')} <code>{'{layer}'}</code> {t('vrstva (schéma),')} <code>{'{table}'}</code> {t('kód tabulky,')} <code>{'{pattern}'}</code> {t('vzor plnění (FULL, INC, MERGE, SCD2). Například')} <code>{exampleId}</code>{t('. Mappingy s ručně zadaným ID se nepřejmenují.')}
             </td>
           </tr>
 
           <tr className="group">
             <th colSpan={3} scope="colgroup">
-              Ukládání
+              {t('Ukládání')}
             </th>
           </tr>
           <tr>
             <th scope="row">
-              <label htmlFor="set-autosave">Ukládat i vygenerované SQL</label>
+              <label htmlFor="set-autosave">{t('Ukládat i vygenerované SQL')}</label>
             </th>
             <td className="value">
               <input id="set-autosave" type="checkbox" checked={!!m.autoSaveSql} onChange={(e) => set({ autoSaveSql: e.target.checked || undefined })} />
             </td>
             <td className="meaning">
-              Při každém uložení modelu se přepíše složka <code>generated/{m.sqlDialect}/</code> (DDL po tabulkách, plnění po mappinzích), aby SQL v gitu
-              odpovídalo modelu.
+              {t('Při každém uložení modelu se přepíše složka')} <code>{t('generated/')}{m.sqlDialect}/</code> {t('(DDL po tabulkách, plnění po mappinzích), aby SQL v gitu odpovídalo modelu.')}
             </td>
           </tr>
           <tr>
-            <th scope="row">Formát modelu</th>
+            <th scope="row">{t('Formát modelu')}</th>
             <td className="value">
-              verze {m.formatVersion}
-              {m.savedWith && <> · uloženo v DWH Studio {m.savedWith}</>}
+              {t('verze')} {m.formatVersion}
+              {m.savedWith && <> {t('· uloženo v DWH Studio')} {m.savedWith}</>}
             </td>
             <td className="meaning">
-              Uloženo v souboru <code>dwh-model.yaml</code>.
+              {t('Uloženo v souboru')} <code>{t('dwh-model.yaml')}</code>.
             </td>
           </tr>
         </tbody>

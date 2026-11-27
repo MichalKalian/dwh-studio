@@ -30,6 +30,7 @@ import { StatusDot, StatusFields, StatusFilter, matchesStatus } from './StatusFi
 import { LayerHeading, listKeyDown, useFolded } from './LayerList.tsx';
 import { ViewBar } from './ViewBar.tsx';
 import type { ModelStore } from './useModelStore.ts';
+import { t } from '../core/i18n.ts';
 
 interface Props {
   model: Model;
@@ -85,27 +86,27 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
   return (
     <div className="split">
       <ViewBar>
-        <input placeholder="Hledat mapping…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input placeholder={t('Hledat mapping…')} value={query} onChange={(e) => setQuery(e.target.value)} />
         <StatusFilter value={status} onChange={setStatus} />
-        <span className="hint">{shown === model.mappings.length ? `${shown} mappingů` : `${shown} z ${model.mappings.length} mappingů`}</span>
+        <span className="hint">{shown === model.mappings.length ? t('{shown} mappingů', { shown }) : t('{shown} z {n} mappingů', { shown, n: model.mappings.length })}</span>
       </ViewBar>
       <ViewBar align="right" className="new-mapping">
-        <select value={newTarget} onChange={(e) => setNewTarget(e.target.value)} title="Tabulka, kterou nový mapping plní">
-          <option value="">Cílová tabulka nového mappingu…</option>
-          {model.tables.map((t) => (
-            <option key={t.uid} value={t.code}>
-              {t.code} – {t.name}
-              {targets.has(t.code) ? ' (má mapping)' : ''}
+        <select value={newTarget} onChange={(e) => setNewTarget(e.target.value)} title={t('Tabulka, kterou nový mapping plní')}>
+          <option value="">{t('Cílová tabulka nového mappingu…')}</option>
+          {model.tables.map((it) => (
+            <option key={it.uid} value={it.code}>
+              {it.code} – {it.name}
+              {targets.has(it.code) ? t(' (má mapping)') : ''}
             </option>
           ))}
         </select>
-        <button className="primary" disabled={!newTarget} onClick={create} title={newTarget ? 'Alt+N' : 'Nejdřív vyberte cílovou tabulku'}>
-          + Nový mapping
+        <button className="primary" disabled={!newTarget} onClick={create} title={newTarget ? t('Alt+N') : t('Nejdřív vyberte cílovou tabulku')}>
+          {t('+ Nový mapping')}
         </button>
       </ViewBar>
       <aside className="sidebar">
         <nav className="table-list" onKeyDown={listKeyDown}>
-          {layers.length === 0 && <p className="muted small pad">Žádné mappingy.</p>}
+          {layers.length === 0 && <p className="muted small pad">{t('Žádné mappingy.')}</p>}
           {layers.map(({ layer, items }) => (
             <div key={layer.code}>
               <LayerHeading layer={layer} count={items.length} folded={hidden(layer.code)} onToggle={() => toggleLayer(layer.code)} />
@@ -133,10 +134,9 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
           />
         ) : (
           <div className="empty">
-            <p>Vyberte mapping vlevo nebo založte nový pro cílovou tabulku.</p>
+            <p>{t('Vyberte mapping vlevo nebo založte nový pro cílovou tabulku.')}</p>
             <p className="muted small">
-              Mapping popisuje, jak se tabulka plní: vzor plnění, Source SQL a výraz pro každý cílový sloupec. {model.mappings.length} mappingů ·
-              výchozí dialekt {dialectLabel(model.manifest.sqlDialect)}
+              {t('Mapping popisuje, jak se tabulka plní: vzor plnění, Source SQL a výraz pro každý cílový sloupec.')} {model.mappings.length} {t('mappingů · výchozí dialekt')} {dialectLabel(model.manifest.sqlDialect)}
             </p>
           </div>
         )}
@@ -187,12 +187,12 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
   /** Maps target columns from source columns and says which ones the Source SQL could not take. */
   const mapSources = (pairs: Parameters<typeof mapFromSource>[1]) => {
     if (pairs.length === 0) {
-      void ask.alert('Žádný další sloupec zdrojových tabulek se podle kódu ani názvu neshoduje s nenamapovaným cílovým sloupcem.');
+      void ask.alert(t('Žádný další sloupec zdrojových tabulek se podle kódu ani názvu neshoduje s nenamapovaným cílovým sloupcem.'));
       return;
     }
     const result = mapFromSource(mapping, pairs, model);
     commit(result.mapping);
-    if (result.manual.length) void ask.alert(`Source SQL nemá jednoduchý vnější SELECT … FROM (například obsahuje UNION), proto do něj nešlo doplnit: ${result.manual.join(', ')}. Doplňte je ručně.`);
+    if (result.manual.length) void ask.alert(t('Source SQL nemá jednoduchý vnější SELECT … FROM (například obsahuje UNION), proto do něj nešlo doplnit: {p0}. Doplňte je ručně.', { p0: result.manual.join(', ') }));
   };
 
   const commit = (next: Mapping) => store.actions.updateMapping(next);
@@ -218,14 +218,14 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
     const found = detectSources(mapping.sourceSql, model, mapping.target);
     const added = found.filter((f) => !mapping.sources.some((s) => s.table === f.table));
     if (added.length === 0) {
-      void ask.alert('V Source SQL nejsou žádné další tabulky modelu.');
+      void ask.alert(t('V Source SQL nejsou žádné další tabulky modelu.'));
       return;
     }
     commit({ ...mapping, sources: [...mapping.sources, ...added] });
   };
 
   const skeleton = async () => {
-    if (mapping.sourceSql.trim() && !(await ask.confirm('Přepsat stávající Source SQL kostrou vygenerovanou ze zdrojů?', { ok: 'Přepsat' }))) return;
+    if (mapping.sourceSql.trim() && !(await ask.confirm(t('Přepsat stávající Source SQL kostrou vygenerovanou ze zdrojů?'), { ok: t('Přepsat') }))) return;
     commit({ ...mapping, sourceSql: sourceSqlSkeleton(mapping, model) });
   };
 
@@ -235,7 +235,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
     <div className="editor">
       <div className="editor-head">
         <div>
-          <h2>Mapping {mapping.id || '(bez ID)'}</h2>
+          <h2>{t('Mapping')} {mapping.id || t('(bez ID)')}</h2>
           <div className="muted">
             →{' '}
             {target ? (
@@ -243,7 +243,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
                 {qualifiedName(target, model)}
               </button>
             ) : (
-              <span className="warn-text">{mapping.target || 'cílová tabulka není zadána'}</span>
+              <span className="warn-text">{mapping.target || t('cílová tabulka není zadána')}</span>
             )}{' '}
             · {pattern?.label ?? mapping.pattern} · {dialectLabel(dialect)}
           </div>
@@ -257,15 +257,15 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
             }
           }}
         >
-          Smazat
+          {t('Smazat')}
         </button>
       </div>
 
       <div className="grid-form">
         <label>
-          Cílová tabulka
+          {t('Cílová tabulka')}
           <select value={target ? mapping.target : ''} onChange={(e) => commit({ ...mapping, target: e.target.value })}>
-            {!target && <option value="">{mapping.target ? `${mapping.target} (neexistuje)` : 'Vyberte…'}</option>}
+            {!target && <option value="">{mapping.target ? `${mapping.target} (neexistuje)` : t('Vyberte…')}</option>}
             {model.tables.map((t) => (
               <option key={t.uid} value={t.code}>
                 {t.code} – {t.name}
@@ -274,37 +274,36 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
           </select>
         </label>
         <label>
-          Vzor plnění
+          {t('Vzor plnění')}
           <select value={mapping.pattern} onChange={(e) => commit({ ...mapping, pattern: e.target.value as LoadPattern })}>
-            {!pattern && <option value={mapping.pattern}>{mapping.pattern} (neznámý)</option>}
+            {!pattern && <option value={mapping.pattern}>{mapping.pattern} {t('(neznámý)')}</option>}
             {LOAD_PATTERNS.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.label}
               </option>
             ))}
           </select>
-          {pattern && <span className="muted small">{pattern.description}</span>}
+          {pattern && <span className="muted small">{t(pattern.description)}</span>}
           {(mapping.pattern === 'merge' || mapping.pattern === 'scd2') && (
-            <span className="inline check small" title="Zapněte, když Source SQL vrací vždy všechny platné záznamy. Záznam, který v něm chybí, se pak označí jako smazaný (merge) nebo se uzavře jeho aktuální verze (SCD2). U přírůstkového zdroje nechte vypnuté.">
-              <input type="checkbox" checked={!!mapping.detectDeletes} onChange={(e) => commit({ ...mapping, detectDeletes: e.target.checked || undefined })} /> zdroj je úplný: chybějící záznamy
-              označit jako smazané
+            <span className="inline check small" title={t('Zapněte, když Source SQL vrací vždy všechny platné záznamy. Záznam, který v něm chybí, se pak označí jako smazaný (merge) nebo se uzavře jeho aktuální verze (SCD2). U přírůstkového zdroje nechte vypnuté.')}>
+              <input type="checkbox" checked={!!mapping.detectDeletes} onChange={(e) => commit({ ...mapping, detectDeletes: e.target.checked || undefined })} /> {t('zdroj je úplný: chybějící záznamy označit jako smazané')}
             </span>
           )}
         </label>
         <label>
-          SQL dialekt
+          {t('SQL dialekt')}
           <select value={mapping.dialect ?? ''} onChange={(e) => commit({ ...mapping, dialect: (e.target.value || undefined) as SqlDialect | undefined })}>
-            <option value="">Podle modelu ({dialectLabel(model.manifest.sqlDialect)})</option>
+            <option value="">{t('Podle modelu (')}{dialectLabel(model.manifest.sqlDialect)})</option>
             {SQL_DIALECTS.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.label}
               </option>
             ))}
           </select>
-          <span className="muted small">Ručně psané Source SQL se při změně dialektu nepřekládá.</span>
+          <span className="muted small">{t('Ručně psané Source SQL se při změně dialektu nepřekládá.')}</span>
         </label>
         <label>
-          ID (název souboru)
+          {t('ID (název souboru)')}
           <div className="row tight">
             <input
               className={mapping.idLocked ? 'locked' : ''}
@@ -312,32 +311,32 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
               onChange={(e) => commit({ ...mapping, id: e.target.value.replace(/[^A-Za-z0-9_.-]/g, '_'), idLocked: true })}
             />
             {mapping.idLocked && (
-              <button type="button" title="ID zase generovat podle standardu pojmenování" onClick={() => commit({ ...mapping, idLocked: undefined })}>
-                Podle standardu
+              <button type="button" title={t('ID zase generovat podle standardu pojmenování')} onClick={() => commit({ ...mapping, idLocked: undefined })}>
+                {t('Podle standardu')}
               </button>
             )}
           </div>
           {idTaken ? (
-            <span className="warn-text small">Toto ID už má jiný mapping.</span>
+            <span className="warn-text small">{t('Toto ID už má jiný mapping.')}</span>
           ) : (
             <span className="muted small">
-              {mapping.idLocked ? 'Zadáno ručně.' : `Podle standardu ${model.manifest.naming.mappingTemplate}.`} Soubor <code>mappings/{mapping.id}.yaml</code>
+              {mapping.idLocked ? t('Zadáno ručně.') : t('Podle standardu {mappingTemplate}.', { mappingTemplate: model.manifest.naming.mappingTemplate })} {t('Soubor')} <code>{t('mappings/')}{mapping.id}{t('.yaml')}</code>
             </span>
           )}
         </label>
         <label className="span2">
-          Popis
+          {t('Popis')}
           <textarea rows={2} value={mapping.description ?? ''} onChange={(e) => commit({ ...mapping, description: e.target.value || undefined })} />
         </label>
         <StatusFields status={mapping.status} note={mapping.note} onChange={(patch) => commit({ ...mapping, ...patch })} />
       </div>
 
-      <h3>Zdroje</h3>
+      <h3>{t('Zdroje')}</h3>
       <div className="chips">
         {mapping.sources.map((s) => {
           const table = model.tables.find((t) => t.code === s.table);
           return (
-            <span key={s.table} className="chip source-chip" title={table ? table.name : 'Tabulka mimo model (externí zdroj)'}>
+            <span key={s.table} className="chip source-chip" title={table ? table.name : t('Tabulka mimo model (externí zdroj)')}>
               {table ? (
                 <button className="link" onClick={() => onOpenTable(table.uid)}>
                   {s.table}
@@ -346,13 +345,13 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
                 <code>{s.table}</code>
               )}
               {s.alias && <span className="muted"> {s.alias}</span>}
-              <button className="chip-x" title="Odebrat zdroj" onClick={() => commit({ ...mapping, sources: mapping.sources.filter((x) => x.table !== s.table) })}>
+              <button className="chip-x" title={t('Odebrat zdroj')} onClick={() => commit({ ...mapping, sources: mapping.sources.filter((x) => x.table !== s.table) })}>
                 ✕
               </button>
             </span>
           );
         })}
-        {mapping.sources.length === 0 && <span className="muted small">Zatím žádné zdroje.</span>}
+        {mapping.sources.length === 0 && <span className="muted small">{t('Zatím žádné zdroje.')}</span>}
       </div>
       <form
         className="row add-row"
@@ -361,7 +360,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
           addSource();
         }}
       >
-        <input list="source-tables" placeholder="Zdrojová tabulka (z modelu nebo externí)" value={newSource} onChange={(e) => setNewSource(e.target.value)} />
+        <input list="source-tables" placeholder={t('Zdrojová tabulka (z modelu nebo externí)')} value={newSource} onChange={(e) => setNewSource(e.target.value)} />
         <datalist id="source-tables">
           {model.tables
             .filter((t) => t.code !== mapping.target)
@@ -371,26 +370,26 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
               </option>
             ))}
         </datalist>
-        <input className="alias" placeholder="Alias" value={newAlias} onChange={(e) => setNewAlias(e.target.value)} />
+        <input className="alias" placeholder={t('Alias')} value={newAlias} onChange={(e) => setNewAlias(e.target.value)} />
         <button type="submit" disabled={!newSource.trim()}>
-          + Přidat zdroj
+          {t('+ Přidat zdroj')}
         </button>
-        <button type="button" disabled={!mapping.sourceSql.trim()} onClick={detect} title="Najde tabulky modelu použité ve FROM a JOIN">
-          Zjistit ze SQL
+        <button type="button" disabled={!mapping.sourceSql.trim()} onClick={detect} title={t('Najde tabulky modelu použité ve FROM a JOIN')}>
+          {t('Zjistit ze SQL')}
         </button>
-        <button type="button" disabled={mapping.sources.length === 0} onClick={skeleton} title="Vytvoří SELECT ze zdrojů jako výchozí bod">
-          Kostra SQL ze zdrojů
+        <button type="button" disabled={mapping.sources.length === 0} onClick={skeleton} title={t('Vytvoří SELECT ze zdrojů jako výchozí bod')}>
+          {t('Kostra SQL ze zdrojů')}
         </button>
       </form>
 
       <div className="row spread">
-        <h3>Source SQL</h3>
+        <h3>{t('Source SQL')}</h3>
         <button
           disabled={!mapping.sourceSql.trim() || formatSql(mapping.sourceSql) === mapping.sourceSql}
           onClick={() => commit({ ...mapping, sourceSql: formatSql(mapping.sourceSql) })}
-          title="Klíčová slova velkými písmeny, každá klauzule a každý sloupec na vlastním řádku. Mění jen mezery a velikost písmen klíčových slov."
+          title={t('Klíčová slova velkými písmeny, každá klauzule a každý sloupec na vlastním řádku. Mění jen mezery a velikost písmen klíčových slov.')}
         >
-          Formátovat SQL
+          {t('Formátovat SQL')}
         </button>
       </div>
       <SqlEditor
@@ -398,54 +397,53 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
         onChange={(sourceSql) => commit({ ...mapping, sourceSql })}
         dialect={dialect}
         schema={schema}
-        placeholder="SELECT … FROM … – dotaz, který vrátí zdrojové řádky"
+        placeholder={t('SELECT … FROM … – dotaz, který vrátí zdrojové řádky')}
       />
       <div className="row sql-check">
-        <label className="inline check small" title={`Dotaz i výrazy sloupců se průběžně kontrolují proti tabulkám modelu v databázi DuckDB v prohlížeči. Při prvním zapnutí se DuckDB stáhne z ${DUCKDB_SOURCE} (asi 36 MB).`}>
-          <input type="checkbox" checked={checking} onChange={(e) => setChecking(e.target.checked)} /> kontrolovat SQL v DuckDB
+        <label className="inline check small" title={t('Dotaz i výrazy sloupců se průběžně kontrolují proti tabulkám modelu v databázi DuckDB v prohlížeči. Při prvním zapnutí se DuckDB stáhne z {DUCKDB_SOURCE} (asi 36 MB).', { DUCKDB_SOURCE })}>
+          <input type="checkbox" checked={checking} onChange={(e) => setChecking(e.target.checked)} /> {t('kontrolovat SQL v DuckDB')}
         </label>
-        {check && 'pending' in check && <span className="muted small">kontroluji…</span>}
-        {check && 'failed' in check && <span className="warn-text small">Kontrolu se nepodařilo spustit: {check.failed}</span>}
-        {check && 'ok' in check && check.ok && <span className="ok-text small">✓ SQL i výrazy sloupců jsou v pořádku</span>}
+        {check && 'pending' in check && <span className="muted small">{t('kontroluji…')}</span>}
+        {check && 'failed' in check && <span className="warn-text small">{t('Kontrolu se nepodařilo spustit:')} {check.failed}</span>}
+        {check && 'ok' in check && check.ok && <span className="ok-text small">{t('✓ SQL i výrazy sloupců jsou v pořádku')}</span>}
         {check && 'ok' in check && !check.ok && (
           <span className="err-text small">
-            ✗ {check.part === 'expressions' ? 'Výrazy sloupců: ' : check.line ? `Řádek ${check.line}: ` : ''}
+            ✗ {check.part === 'expressions' ? t('Výrazy sloupců: ') : check.line ? t('Řádek {line}: ', { line: check.line }) : ''}
             {check.message}
           </span>
         )}
         {checking && dialect !== 'duckdb' && check && 'ok' in check && !check.ok && (
-          <span className="muted small">(SQL je psané pro {dialectLabel(dialect)}; funkci, kterou DuckDB nezná, hlásí jako chybu i když v cílové databázi funguje)</span>
+          <span className="muted small">{t('(SQL je psané pro')} {dialectLabel(dialect)}{t('; funkci, kterou DuckDB nezná, hlásí jako chybu i když v cílové databázi funguje)')}</span>
         )}
       </div>
       <p className="muted small">
-        Zvýraznění podle dialektu {dialectLabel(dialect)}. Ctrl+mezerník nabídne tabulky a sloupce modelu. Výrazy sloupců níže se na výsledek
-        dotazu odkazují aliasem <code>{SOURCE_ALIAS}</code>.
+        {t('Zvýraznění podle dialektu')} {dialectLabel(dialect)}{t('. Ctrl+mezerník nabídne tabulky a sloupce modelu. Výrazy sloupců níže se na výsledek dotazu odkazují aliasem')} <code>{SOURCE_ALIAS}</code>.
       </p>
 
       <div className="row spread">
-        <h3>Sloupce</h3>
+        <h3>{t('Sloupce')}</h3>
         <div className="row">
           {target && (
             <span className="muted small">
-              namapováno {mappedCount} z {target.columns.length}
+              {t('namapováno {mapped} z {all}', { mapped: mappedCount, all: target.columns.length })}
             </span>
           )}
-          <label className="inline check small" title="Skryje standardní sloupce bez výrazu (doplní je vzor plnění)">
-            <input type="checkbox" checked={hideStandard} onChange={(e) => setHideStandard(e.target.checked)} /> Skrýt standardní sloupce
+          <label className="inline check small" title={t('Skryje standardní sloupce bez výrazu (doplní je vzor plnění)')}>
+            <input type="checkbox" checked={hideStandard} onChange={(e) => setHideStandard(e.target.checked)} /> {t('Skrýt standardní sloupce')}
           </label>
           <button
             disabled={!target || sourceCols.length === 0}
             onClick={() => target && mapSources(matchByName(mapping, target, model))}
-            title="Nenamapovaným sloupcům najde ve zdrojových tabulkách sloupec se stejným kódem nebo názvem, doplní ho do Source SQL a nastaví výraz."
+            title={t('Nenamapovaným sloupcům najde ve zdrojových tabulkách sloupec se stejným kódem nebo názvem, doplní ho do Source SQL a nastaví výraz.')}
           >
-            Spárovat se zdroji podle názvu
+            {t('Spárovat se zdroji podle názvu')}
           </button>
           <button
             disabled={!target}
             onClick={() => target && commit(prefillExpressions(mapping, target))}
-            title={`Prázdným sloupcům (mimo standardní) doplní ${SOURCE_ALIAS}.<kód sloupce>`}
+            title={t('Prázdným sloupcům (mimo standardní) doplní {SOURCE_ALIAS}.<kód sloupce>', { SOURCE_ALIAS })}
           >
-            Předvyplnit {SOURCE_ALIAS}.&lt;kód&gt;
+            {t('Předvyplnit')} {SOURCE_ALIAS}{t('.<kód>')}
           </button>
         </div>
       </div>
@@ -453,10 +451,10 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
         <table className="grid">
           <thead>
             <tr>
-              <th>Cílový sloupec</th>
-              <th>Datový typ</th>
-              <th>Výraz</th>
-              {sourceCols.length > 0 && <th title="Vyberte sloupec zdrojové tabulky: doplní se do Source SQL a nastaví se výraz">Ze zdroje</th>}
+              <th>{t('Cílový sloupec')}</th>
+              <th>{t('Datový typ')}</th>
+              <th>{t('Výraz')}</th>
+              {sourceCols.length > 0 && <th title={t('Vyberte sloupec zdrojové tabulky: doplní se do Source SQL a nastaví se výraz')}>{t('Ze zdroje')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -469,22 +467,22 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
                   <FindingMark finding={byColumn.get(c.code)} />
                   {c.pk && <span className="badge">PK</span>}
                   {c.bk && <span className="badge">BK</span>}
-                  {c.origin === 'standard' && <span className="badge">standard</span>}
+                  {c.origin === 'standard' && <span className="badge">{t('standard')}</span>}
                   {columnSources.get(c.code) && (
-                    <div className="muted small lineage-hint" title="Sloupce zdrojových tabulek, ze kterých se hodnota počítá (podle Source SQL a výrazu)">
+                    <div className="muted small lineage-hint" title={t('Sloupce zdrojových tabulek, ze kterých se hodnota počítá (podle Source SQL a výrazu)')}>
                       ← {columnSources.get(c.code)!.map((r) => `${r.table}.${r.column}`).join(', ')}
                     </div>
                   )}
                 </td>
                 <td className="small">
                   {c.type}
-                  {c.nullable === false && <span className="muted"> not null</span>}
+                  {c.nullable === false && <span className="muted"> {t('not null')}</span>}
                 </td>
                 <td>
                   <input
                     className="expr"
                     spellCheck={false}
-                    placeholder={c.origin === 'standard' ? 'doplní vzor plnění' : ''}
+                    placeholder={c.origin === 'standard' ? t('doplní vzor plnění') : ''}
                     value={expressionOf(mapping, c.code)}
                     onChange={(e) => commit(setExpression(mapping, c.code, e.target.value))}
                   />
@@ -498,7 +496,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
                         if (source) mapSources([{ target: c.code, source }]);
                       }}
                     >
-                      <option value="">vybrat…</option>
+                      <option value="">{t('vybrat…')}</option>
                       {sourceCols.map((s, i) => (
                         <option key={i} value={i}>
                           {s.alias}.{s.column}
@@ -513,13 +511,13 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
               <tr key={`orphan-${c.target}`} className="orphan">
                 <td>
                   <code>{c.target}</code>
-                  <span className="badge err">není v tabulce</span>
+                  <span className="badge err">{t('není v tabulce')}</span>
                 </td>
                 <td />
                 <td colSpan={sourceCols.length > 0 ? 2 : 1}>
                   <div className="row tight">
                     <input className="expr" spellCheck={false} value={c.expression} onChange={(e) => commit(setExpression(mapping, c.target, e.target.value))} />
-                    <button title="Odebrat" onClick={() => commit(setExpression(mapping, c.target, ''))}>
+                    <button title={t('Odebrat')} onClick={() => commit(setExpression(mapping, c.target, ''))}>
                       ✕
                     </button>
                   </div>
@@ -529,23 +527,21 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
           </tbody>
         </table>
       ) : (
-        <p className="warn-text">Vyberte existující cílovou tabulku.</p>
+        <p className="warn-text">{t('Vyberte existující cílovou tabulku.')}</p>
       )}
       <p className="muted small">
-        Standardní sloupce (surrogate klíč, auditní sloupce, platnost od–do) doplní vzor plnění při generování SQL. Výraz u nich vyplňte, jen
-        pokud má hodnota přijít ze zdroje.
+        {t('Standardní sloupce (surrogate klíč, auditní sloupce, platnost od–do) doplní vzor plnění při generování SQL. Výraz u nich vyplňte, jen pokud má hodnota přijít ze zdroje.')}
       </p>
 
       <h3>
         <button className="link plain" onClick={() => setShowSql(!showSql)}>
-          {showSql ? '▾' : '▸'} Plnicí SQL
+          {showSql ? '▾' : '▸'} {t('Plnicí SQL')}
         </button>
       </h3>
       {generated && (
         <>
           <p className="muted small">
-            Vygenerováno podle vzoru {pattern?.label ?? mapping.pattern} pro {dialectLabel(dialect)}. Standardní sloupce bez výrazu (časová razítka,
-            dávka, platnost, hash) doplňuje vzor; surrogate klíč generuje databáze.
+            {t('Vygenerováno podle vzoru')} {pattern?.label ?? mapping.pattern} {t('pro')} {dialectLabel(dialect)}{t('. Standardní sloupce bez výrazu (časová razítka, dávka, platnost, hash) doplňuje vzor; surrogate klíč generuje databáze.')}
           </p>
           <SqlOutput sql={generated.sql} problems={generated.sql ? [] : generated.problems} dialect={dialect} fileName={`${mapping.id}.sql`} />
         </>
@@ -553,7 +549,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
 
       {issues.length > 0 && (
         <>
-          <h3>Kontrola</h3>
+          <h3>{t('Kontrola')}</h3>
           <ul className="issues">
             {issues.map((i, n) => (
               <li key={n} className={i.level}>

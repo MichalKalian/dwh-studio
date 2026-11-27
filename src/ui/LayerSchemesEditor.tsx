@@ -4,6 +4,7 @@ import { activeScheme, assignBaseLayer, baseLayers, schemeIdFor, schemeProblems 
 import type { LayerScheme, Model, SchemeLayer } from '../core/types.ts';
 import type { ModelStore } from './useModelStore.ts';
 import { ViewBar } from './ViewBar.tsx';
+import { t } from '../core/i18n.ts';
 
 interface Draft {
   scheme: LayerScheme;
@@ -25,7 +26,7 @@ export function LayerSchemesEditor({ model, store }: { model: Model; store: Mode
 
   const startNew = () => {
     const source = active ?? schemes[0];
-    const name = 'Nové členění';
+    const name = t('Nové členění');
     setDraft({
       isNew: true,
       scheme: { id: schemeIdFor(name, schemes.map((s) => s.id)), name, layers: (source?.layers ?? []).map((l) => ({ ...l, includes: [...(l.includes ?? [])] })) },
@@ -55,20 +56,19 @@ export function LayerSchemesEditor({ model, store }: { model: Model; store: Mode
   return (
     <>
       <ViewBar align="right">
-        <button onClick={startNew} disabled={!!draft} title="Založí nové členění vrstev jako kopii aktivního">
-          + Nové členění vrstev
+        <button onClick={startNew} disabled={!!draft} title={t('Založí nové členění vrstev jako kopii aktivního')}>
+          {t('+ Nové členění vrstev')}
         </button>
       </ViewBar>
-      <h3>Členění vrstev</h3>
+      <h3>{t('Členění vrstev')}</h3>
       <p className="muted small">
-        Vrstva je schéma v databázi. Členění určuje, do kterého schématu patří tabulky jednotlivých typů; kód vrstvy je název schématu. Podle
-        aktivního členění se generuje DDL i plnění.
+        {t('Vrstva je schéma v databázi. Členění určuje, do kterého schématu patří tabulky jednotlivých typů; kód vrstvy je název schématu. Podle aktivního členění se generuje DDL i plnění.')}
       </p>
       <table className="grid compact">
         <thead>
           <tr>
-            <th>Členění</th>
-            <th>Vrstvy = schémata (a vrstvy typů tabulek, které do nich patří)</th>
+            <th>{t('Členění')}</th>
+            <th>{t('Vrstvy = schémata (a vrstvy typů tabulek, které do nich patří)')}</th>
             <th />
           </tr>
         </thead>
@@ -77,7 +77,7 @@ export function LayerSchemesEditor({ model, store }: { model: Model; store: Mode
             <tr key={s.id}>
               <td>
                 {s.name} <span className="muted small">({s.id})</span>
-                {s.id === active?.id && <span className="badge">aktivní</span>}
+                {s.id === active?.id && <span className="badge">{t('aktivní')}</span>}
               </td>
               <td className="small">
                 {s.layers.map((l, i) => (
@@ -89,23 +89,23 @@ export function LayerSchemesEditor({ model, store }: { model: Model; store: Mode
               </td>
               <td className="actions">
                 {s.id !== active?.id && (
-                  <button disabled={!!draft} title="Tabulky se přesunou do schémat tohoto členění" onClick={() => store.actions.setManifest({ ...model.manifest, layerScheme: s.id })}>
-                    Použít
+                  <button disabled={!!draft} title={t('Tabulky se přesunou do schémat tohoto členění')} onClick={() => store.actions.setManifest({ ...model.manifest, layerScheme: s.id })}>
+                    {t('Použít')}
                   </button>
                 )}
                 <button disabled={!!draft} onClick={() => setDraft({ isNew: false, scheme: { ...s, layers: s.layers.map((l) => ({ ...l, includes: [...(l.includes ?? [])] })) } })}>
-                  Upravit
+                  {t('Upravit')}
                 </button>
                 <button
                   className="danger"
                   disabled={!!draft || schemes.length <= 1}
-                  title={schemes.length <= 1 ? 'Poslední členění nelze smazat' : undefined}
+                  title={schemes.length <= 1 ? t('Poslední členění nelze smazat') : undefined}
                   onClick={async () => {
-                    const note = s.id === active?.id ? ' Je aktivní; tabulky se přesunou do schémat jiného členění.' : '';
-                    if (await ask.confirm(`Smazat členění „${s.name}“?${note}`, DELETE)) store.actions.deleteLayerScheme(s.id);
+                    const note = s.id === active?.id ? t(' Je aktivní; tabulky se přesunou do schémat jiného členění.') : '';
+                    if (await ask.confirm(t('Smazat členění „{name}“?{note}', { name: s.name, note }), DELETE)) store.actions.deleteLayerScheme(s.id);
                   }}
                 >
-                  Smazat
+                  {t('Smazat')}
                 </button>
               </td>
             </tr>
@@ -117,22 +117,22 @@ export function LayerSchemesEditor({ model, store }: { model: Model; store: Mode
         <div className="panel form-panel scheme-editor">
           <div className="grid-form">
             <label>
-              Název členění
+              {t('Název členění')}
               <input autoFocus value={draft.scheme.name} onChange={(e) => update({ ...draft.scheme, name: e.target.value })} />
             </label>
             <label>
               ID
               <input value={draft.scheme.id} disabled />
-              <span className="muted small">{draft.isNew ? 'Vznikne z názvu.' : 'ID uloženého členění se nemění.'}</span>
+              <span className="muted small">{draft.isNew ? t('Vznikne z názvu.') : t('ID uloženého členění se nemění.')}</span>
             </label>
           </div>
           <table className="grid compact">
             <thead>
               <tr>
-                <th>Kód vrstvy = název schématu</th>
-                <th>Název</th>
-                <th>Vrstvy typů tabulek v tomto schématu</th>
-                <th title="Počet tabulek modelu, které do schématu připadnou">Tabulek</th>
+                <th>{t('Kód vrstvy = název schématu')}</th>
+                <th>{t('Název')}</th>
+                <th>{t('Vrstvy typů tabulek v tomto schématu')}</th>
+                <th title={t('Počet tabulek modelu, které do schématu připadnou')}>{t('Tabulek')}</th>
                 <th />
               </tr>
             </thead>
@@ -154,7 +154,7 @@ export function LayerSchemesEditor({ model, store }: { model: Model; store: Mode
                             key={b}
                             type="button"
                             className={`chip ${on ? 'on base-on' : ''}`}
-                            title={on ? `${b} patří do tohoto schématu` : `Přesunout ${b} do tohoto schématu`}
+                            title={on ? t('{b} patří do tohoto schématu', { b }) : t('Přesunout {b} do tohoto schématu', { b })}
                             onClick={() => !on && update(assignBaseLayer(draft.scheme, b, i))}
                           >
                             {b}
@@ -165,13 +165,13 @@ export function LayerSchemesEditor({ model, store }: { model: Model; store: Mode
                   </td>
                   <td>{tablesIn(l)}</td>
                   <td className="actions">
-                    <button title="Nahoru" onClick={() => moveLayer(i, -1)}>
+                    <button title={t('Nahoru')} onClick={() => moveLayer(i, -1)}>
                       ↑
                     </button>
-                    <button title="Dolů" onClick={() => moveLayer(i, 1)}>
+                    <button title={t('Dolů')} onClick={() => moveLayer(i, 1)}>
                       ↓
                     </button>
-                    <button title="Odebrat vrstvu" onClick={() => update({ ...draft.scheme, layers: draft.scheme.layers.filter((_, j) => j !== i) })}>
+                    <button title={t('Odebrat vrstvu')} onClick={() => update({ ...draft.scheme, layers: draft.scheme.layers.filter((_, j) => j !== i) })}>
                       ✕
                     </button>
                   </td>
@@ -180,8 +180,8 @@ export function LayerSchemesEditor({ model, store }: { model: Model; store: Mode
             </tbody>
           </table>
           <div className="row">
-            <button onClick={() => update({ ...draft.scheme, layers: [...draft.scheme.layers, { code: '', name: '', includes: [] }] })}>+ Přidat vrstvu</button>
-            <span className="muted small">Každá vrstva typů tabulek ({bases.join(', ')}) patří právě do jednoho schématu; kliknutím ji přesunete.</span>
+            <button onClick={() => update({ ...draft.scheme, layers: [...draft.scheme.layers, { code: '', name: '', includes: [] }] })}>{t('+ Přidat vrstvu')}</button>
+            <span className="muted small">{t('Každá vrstva typů tabulek (')}{bases.join(', ')}{t(') patří právě do jednoho schématu; kliknutím ji přesunete.')}</span>
           </div>
           {problems.length > 0 && (
             <ul className="issues">
@@ -194,20 +194,20 @@ export function LayerSchemesEditor({ model, store }: { model: Model; store: Mode
           )}
           {editingActive && problems.length === 0 && (
             <p className="warn-text small">
-              Toto členění je aktivní: uložením se tabulky přesunou do nových schémat, mappingy se přejmenují a odkazy <code>schéma.tabulka</code>{' '}
-              v Source SQL se přepíšou.
+              {t('Toto členění je aktivní: uložením se tabulky přesunou do nových schémat, mappingy se přejmenují a odkazy')} <code>{t('schéma.tabulka')}</code>{' '}
+              {t('v Source SQL se přepíšou.')}
             </p>
           )}
           <div className="row">
             <button className="primary" disabled={problems.length > 0} onClick={() => save(false)}>
-              Uložit členění
+              {t('Uložit členění')}
             </button>
             {!editingActive && (
-              <button disabled={problems.length > 0} onClick={() => save(true)} title="Uloží členění a hned ho použije pro model">
-                Uložit a použít
+              <button disabled={problems.length > 0} onClick={() => save(true)} title={t('Uloží členění a hned ho použije pro model')}>
+                {t('Uložit a použít')}
               </button>
             )}
-            <button onClick={() => setDraft(undefined)}>Zrušit</button>
+            <button onClick={() => setDraft(undefined)}>{t('Zrušit')}</button>
           </div>
         </div>
       )}

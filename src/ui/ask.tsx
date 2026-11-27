@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import { Modal } from './Modal.tsx';
+import { t } from '../core/i18n.ts';
 
 /**
  * Questions and messages of the app in its own dialog instead of the browser's `confirm`,
@@ -81,7 +82,7 @@ function AskDialog({ request, answer }: { request: Request; answer: (value: bool
           </button>
           {request.kind !== 'alert' && (
             <button type="button" onClick={() => answer(dismissed)}>
-              Zrušit
+              {t('Zrušit')}
             </button>
           )}
         </div>

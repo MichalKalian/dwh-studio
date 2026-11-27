@@ -5,6 +5,7 @@ import { MODEL_FORMAT_VERSION } from './types.ts';
 import { DEFAULT_LAYER_SCHEME, DEFAULT_LAYER_SCHEMES } from './layers.ts';
 import { DEFAULT_MAPPING_TEMPLATE, normalizeMapping, renameMappings } from './mappings.ts';
 import type { Area, Diagram, Glossary, Mapping, Model, ModelManifest, Standards, Table, TestData } from './types.ts';
+import { t } from './i18n.ts';
 
 /**
  * Model ⇄ YAML files. The model is stored as one file per object so that
@@ -186,7 +187,7 @@ export function migrateManifest(raw: Partial<ModelManifest>): ModelManifest {
   const version = raw.formatVersion ?? 1;
   if (version > MODEL_FORMAT_VERSION) {
     throw new ModelFormatError(
-      `Model byl uložen novější verzí DWH Studio (formát ${version}, tato aplikace zná ${MODEL_FORMAT_VERSION}). Aktualizujte aplikaci.`,
+      t('Model byl uložen novější verzí DWH Studio (formát {version}, tato aplikace zná {MODEL_FORMAT_VERSION}). Aktualizujte aplikaci.', { version, MODEL_FORMAT_VERSION }),
     );
   }
   // v9 → v10: the default colours of table types and areas became muted (migrateStandards, loadModel).
@@ -249,7 +250,7 @@ export async function loadModel(storage: ModelStorage): Promise<{ model: Model; 
   };
 
   const manifestText = await readInto(MANIFEST_FILE);
-  if (manifestText === undefined) throw new ModelFormatError(`Ve složce chybí ${MANIFEST_FILE}.`);
+  if (manifestText === undefined) throw new ModelFormatError(t('Ve složce chybí {MANIFEST_FILE}.', { MANIFEST_FILE }));
   const rawManifest = fromYaml<Partial<ModelManifest>>(manifestText);
   const manifest = migrateManifest(rawManifest);
 

@@ -13,6 +13,7 @@ import { TableEditor } from './TableEditor.tsx';
 import { UnknownWords } from './UnknownWords.tsx';
 import type { ModelStore } from './useModelStore.ts';
 import { ViewBar } from './ViewBar.tsx';
+import { t, tp } from '../core/i18n.ts';
 
 interface Props {
   model: Model;
@@ -73,9 +74,9 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
     <div className="split">
       {importing && <ImportDialog model={model} store={store} defaultArea={area} onClose={() => setImporting(false)} onCreated={onSelect} />}
       <ViewBar>
-        <input placeholder="Hledat tabulku…" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <select value={area} onChange={(e) => setArea(e.target.value)} title="Filtr podle oblasti">
-          <option value="">Všechny oblasti</option>
+        <input placeholder={t('Hledat tabulku…')} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <select value={area} onChange={(e) => setArea(e.target.value)} title={t('Filtr podle oblasti')}>
+          <option value="">{t('Všechny oblasti')}</option>
           {model.areas.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
@@ -83,17 +84,17 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
           ))}
         </select>
         <StatusFilter value={status} onChange={setStatus} />
-        <span className="hint">{shown === model.tables.length ? `${shown} tabulek` : `${shown} z ${model.tables.length} tabulek`}</span>
+        <span className="hint">{shown === model.tables.length ? `${shown} ${tp(shown, 'tabulka', 'tabulky', 'tabulek')}` : t('{shown} z {n} tabulek', { shown, n: model.tables.length })}</span>
       </ViewBar>
       <ViewBar align="right">
-        <button className={picked ? 'active-toggle' : ''} onClick={() => setPicked(picked ? undefined : new Set())} title="Vybrat více tabulek a upravit je najednou">
-          Hromadně
+        <button className={picked ? 'active-toggle' : ''} onClick={() => setPicked(picked ? undefined : new Set())} title={t('Vybrat více tabulek a upravit je najednou')}>
+          {t('Hromadně')}
         </button>
-        <button onClick={() => setImporting(true)} title="Vytvořit tabulky ze sešitu Excelu (více tabulek i s vazbami), z CREATE TABLE nebo ze seznamu sloupců">
-          Import…
+        <button onClick={() => setImporting(true)} title={t('Vytvořit tabulky ze sešitu Excelu (více tabulek i s vazbami), z CREATE TABLE nebo ze seznamu sloupců')}>
+          {t('Import…')}
         </button>
         <button className={creating ? 'primary active-toggle' : 'primary'} onClick={() => setCreating(!creating)}>
-          + Nová tabulka
+          {t('+ Nová tabulka')}
         </button>
       </ViewBar>
       {(creating || picked) && (
@@ -105,14 +106,14 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
             defaultArea={area}
             onCancel={() => setCreating(false)}
             onCreate={(name, type, areas) => {
-              const t = createTable(name, type, createModelContext(model), areas);
-              if (model.tables.some((x) => x.code === t.code)) {
-                void ask.alert(`Tabulka s kódem ${t.code} už existuje.`);
+              const it = createTable(name, type, createModelContext(model), areas);
+              if (model.tables.some((x) => x.code === it.code)) {
+                void ask.alert(t('Tabulka s kódem {code} už existuje.', { code: it.code }));
                 return;
               }
-              store.actions.addTable(t);
+              store.actions.addTable(it);
               setCreating(false);
-              onSelect(t.uid);
+              onSelect(it.uid);
             }}
           />
         )}
@@ -132,30 +133,30 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
       )}
       <aside className="sidebar">
         <nav className="table-list" onKeyDown={listKeyDown}>
-          {layers.length === 0 && <p className="muted small pad">Žádné tabulky.</p>}
+          {layers.length === 0 && <p className="muted small pad">{t('Žádné tabulky.')}</p>}
           {layers.map(({ layer, items }) => (
             <div key={layer.code}>
               <LayerHeading layer={layer} count={items.length} folded={hidden(layer.code)} onToggle={() => toggleLayer(layer.code)} />
-              {(hidden(layer.code) ? [] : items).map((t) => (
-                <div key={t.uid} className="table-row">
+              {(hidden(layer.code) ? [] : items).map((it) => (
+                <div key={it.uid} className="table-row">
                   {picked && (
                     <input
                       type="checkbox"
-                      aria-label={`Vybrat ${t.code}`}
-                      checked={picked.has(t.uid!)}
+                      aria-label={t('Vybrat {code}', { code: it.code })}
+                      checked={picked.has(it.uid!)}
                       onChange={(e) => {
                         const next = new Set(picked);
-                        if (e.target.checked) next.add(t.uid!);
-                        else next.delete(t.uid!);
+                        if (e.target.checked) next.add(it.uid!);
+                        else next.delete(it.uid!);
                         setPicked(next);
                       }}
                     />
                   )}
-                <button className={`table-item ${t.uid === selected ? 'active' : ''}`} onClick={() => onSelect(t.uid)}>
-                  <span className="code">{t.code}</span>
-                  <StatusDot status={t.status} />
-                  <span className="name">{t.name}</span>
-                  {issueCount(t.code) > 0 && <span className={`badge ${withError.has(t.code) ? 'err' : 'warn'}`}>{issueCount(t.code)}</span>}
+                <button className={`table-item ${it.uid === selected ? 'active' : ''}`} onClick={() => onSelect(it.uid)}>
+                  <span className="code">{it.code}</span>
+                  <StatusDot status={it.status} />
+                  <span className="name">{it.name}</span>
+                  {issueCount(it.code) > 0 && <span className={`badge ${withError.has(it.code) ? 'err' : 'warn'}`}>{issueCount(it.code)}</span>}
                 </button>
                 </div>
               ))}
@@ -177,9 +178,9 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
           />
         ) : (
           <div className="empty">
-            <p>Vyberte tabulku vlevo nebo založte novou.</p>
+            <p>{t('Vyberte tabulku vlevo nebo založte novou.')}</p>
             <p className="muted small">
-              {model.tables.length} tabulek · {model.areas.length} oblastí · {model.glossary.terms.length} pojmů v glosáři
+              {model.tables.length} {t('tabulek ·')} {model.areas.length} {t('oblastí ·')} {model.glossary.terms.length} {t('pojmů v glosáři')}
             </p>
           </div>
         )}
@@ -216,7 +217,7 @@ function NewTableForm({
         if (name.trim() && type) onCreate(name.trim(), type, defaultArea ? [defaultArea] : []);
       }}
     >
-      <input placeholder="Anglický název, např. Customer Account" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+      <input placeholder={t('Anglický název, např. Customer Account')} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
       <select value={type} onChange={(e) => setType(e.target.value)}>
         {model.standards.tableTypes.map((t) => (
           <option key={t.id} value={t.id}>
@@ -226,7 +227,7 @@ function NewTableForm({
       </select>
       {preview && (
         <div className="small">
-          Kód: <code>{preview}</code>
+          {t('Kód:')} <code>{preview}</code>
           {unknown.length > 0 && (
             <div>
               <UnknownWords words={unknown} model={model} store={store} />
@@ -236,10 +237,10 @@ function NewTableForm({
       )}
       <div className="row">
         <button className="primary" type="submit" disabled={!name.trim()}>
-          Vytvořit
+          {t('Vytvořit')}
         </button>
         <button type="button" onClick={onCancel}>
-          Zrušit
+          {t('Zrušit')}
         </button>
       </div>
     </form>
@@ -263,20 +264,20 @@ function BulkBar({ model, tables, onAll, onApply, onDelete }: { model: Model; ta
   return (
     <div className="bulk-tables">
       <div className="row tight">
-        <strong className="small">Vybráno {tables.length}</strong>
+        <strong className="small">{t('Vybráno')} {tables.length}</strong>
         <button className="link plain small" onClick={onAll}>
-          vybrat vše zobrazené
+          {t('vybrat vše zobrazené')}
         </button>
       </div>
-      {pick('Přidat do oblasti…', model.areas, (id) => onApply(tables.filter((t) => !t.areas.includes(id)).map((t) => ({ ...t, areas: [...t.areas, id] }))))}
-      {pick('Odebrat z oblasti…', model.areas, (id) => onApply(tables.filter((t) => t.areas.includes(id)).map((t) => ({ ...t, areas: t.areas.filter((a) => a !== id) }))))}
+      {pick(t('Přidat do oblasti…'), model.areas, (id) => onApply(tables.filter((t) => !t.areas.includes(id)).map((t) => ({ ...t, areas: [...t.areas, id] }))))}
+      {pick(t('Odebrat z oblasti…'), model.areas, (id) => onApply(tables.filter((t) => t.areas.includes(id)).map((t) => ({ ...t, areas: t.areas.filter((a) => a !== id) }))))}
       {pick(
-        'Nastavit stav…',
-        [...WORK_STATUSES.map((s) => ({ id: s.id as string, name: s.label })), { id: 'none', name: 'Bez stavu' }],
+        t('Nastavit stav…'),
+        [...WORK_STATUSES.map((s) => ({ id: s.id as string, name: s.label })), { id: 'none', name: t('Bez stavu') }],
         (id) => onApply(tables.map((t) => ({ ...t, status: id === 'none' ? undefined : (id as WorkStatus) }))),
       )}
       {pick(
-        'Změnit typ…',
+        t('Změnit typ…'),
         model.standards.tableTypes.map((t) => ({ id: t.id, name: `${t.name} (${t.layer})` })),
         // Generated history tables keep their type: it follows from the table they historize.
         (id) => onApply(tables.filter((t) => !t.historizes && t.type !== id).map((t) => updateTableHeader(t, { type: id }, ctx))),
@@ -285,10 +286,10 @@ function BulkBar({ model, tables, onAll, onApply, onDelete }: { model: Model; ta
         className="danger"
         disabled={none}
         onClick={async () => {
-          if (await ask.confirm(`Smazat ${tables.length} vybraných tabulek?`, DELETE)) onDelete(tables.map((t) => t.uid!));
+          if (await ask.confirm(t('Smazat {n} vybraných tabulek?', { n: tables.length }), DELETE)) onDelete(tables.map((t) => t.uid!));
         }}
       >
-        Smazat vybrané
+        {t('Smazat vybrané')}
       </button>
     </div>
   );

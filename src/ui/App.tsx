@@ -269,9 +269,9 @@ export function App() {
               </button>
             </span>
             <div className="brand">DWH Studio</div>
-            <div className="model-name" title={`${model.manifest.name} · ${session.storage.label}`}>
+            <div className="model-name" title={`${model.manifest.name} · ${t(session.storage.label)}`}>
               {model.manifest.name}
-              <span className="muted small"> · {session.storage.label}</span>
+              <span className="muted small"> · {t(session.storage.label)}</span>
             </div>
             {session.branch && (
               <span className="branch" title={t('Větev gitu ve složce modelu. Přepnete ji v gitu (například ve VS Code); aplikace si změny všimne po návratu do okna.')}>

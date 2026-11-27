@@ -3,8 +3,9 @@ import { mergeGlossary, parseGlossary, planGlossaryImport, type ImportStatus } f
 import type { Model } from '../core/types.ts';
 import { Modal } from './Modal.tsx';
 import type { ModelStore } from './useModelStore.ts';
+import { t, tx } from '../core/i18n.ts';
 
-const STATUS: Record<ImportStatus, string> = { new: 'nový', same: 'beze změny', changed: 'jiná zkratka', conflict: 'zkratka je obsazená', duplicate: 'v importu vícekrát' };
+const STATUS: Record<ImportStatus, string> = { new: tx('nový'), same: tx('beze změny'), changed: tx('jiná zkratka'), conflict: tx('zkratka je obsazená'), duplicate: tx('v importu vícekrát') };
 
 /** Import of glossary terms from a CSV file or from cells pasted from a spreadsheet. */
 export function GlossaryImport({ model, store, onClose }: { model: Model; store: ModelStore; onClose: () => void }) {
@@ -18,10 +19,9 @@ export function GlossaryImport({ model, store, onClose }: { model: Model; store:
   const count = (s: ImportStatus) => plan.filter((r) => r.status === s).length;
 
   return (
-    <Modal title="Import glosáře" onClose={onClose} wide>
+    <Modal title={t('Import glosáře')} onClose={onClose} wide>
       <p className="muted small">
-        Vložte buňky zkopírované z Excelu nebo obsah CSV: anglický pojem, zkratka, případně doména a popis. První řádek může být záhlaví
-        (pojem, zkratka, doména, popis v libovolném pořadí).
+        {t('Vložte buňky zkopírované z Excelu nebo obsah CSV: anglický pojem, zkratka, případně doména a popis. První řádek může být záhlaví (pojem, zkratka, doména, popis v libovolném pořadí).')}
       </p>
       <div className="row import-options">
         <input
@@ -32,24 +32,24 @@ export function GlossaryImport({ model, store, onClose }: { model: Model; store:
             if (file) void file.text().then(setText);
           }}
         />
-        <span className="muted small">Soubor .xlsx přímo načíst nejde; v Excelu ho uložte jako CSV, nebo buňky zkopírujte.</span>
+        <span className="muted small">{t('Soubor .xlsx přímo načíst nejde; v Excelu ho uložte jako CSV, nebo buňky zkopírujte.')}</span>
       </div>
-      <textarea className="csv import-text" rows={7} autoFocus spellCheck={false} placeholder={'Wallet\tWLLT\tbanking\tDigitální peněženka\nLoyalty\tLYL'} value={text} onChange={(e) => setText(e.target.value)} />
-      {text.trim() && imported.length === 0 && <p className="warn-text small">V textu jsem nenašel žádný pojem se zkratkou.</p>}
+      <textarea className="csv import-text" rows={7} autoFocus spellCheck={false} placeholder={t('Wallet	WLLT	banking	Digitální peněženka\nLoyalty	LYL')} value={text} onChange={(e) => setText(e.target.value)} />
+      {text.trim() && imported.length === 0 && <p className="warn-text small">{t('V textu jsem nenašel žádný pojem se zkratkou.')}</p>}
       {plan.length > 0 && (
         <>
           <p className="small">
-            {count('new')} nových · {count('changed')} s jinou zkratkou · {count('same')} beze změny
-            {count('conflict') + count('duplicate') > 0 && <span className="warn-text"> · {count('conflict') + count('duplicate')} se přeskočí</span>}
+            {count('new')} {t('nových ·')} {count('changed')} {t('s jinou zkratkou ·')} {count('same')} {t('beze změny')}
+            {count('conflict') + count('duplicate') > 0 && <span className="warn-text"> · {count('conflict') + count('duplicate')} {t('se přeskočí')}</span>}
           </p>
           <div className="change-list">
             <table className="grid compact">
               <thead>
                 <tr>
-                  <th>Pojem</th>
-                  <th>Zkratka</th>
-                  <th>Doména</th>
-                  <th>Stav</th>
+                  <th>{t('Pojem')}</th>
+                  <th>{t('Zkratka')}</th>
+                  <th>{t('Doména')}</th>
+                  <th>{t('Stav')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -64,9 +64,9 @@ export function GlossaryImport({ model, store, onClose }: { model: Model; store:
                       </td>
                       <td className="small">{r.term.domain}</td>
                       <td className="small">
-                        {STATUS[r.status]}
-                        {r.status === 'changed' && ` (v glosáři ${r.detail})`}
-                        {r.status === 'conflict' && ` (používá ji „${r.detail}“)`}
+                        {t(STATUS[r.status])}
+                        {r.status === 'changed' && t(' (v glosáři {detail})', { detail: r.detail ?? '' })}
+                        {r.status === 'conflict' && t(' (používá ji „{detail}“)', { detail: r.detail ?? '' })}
                       </td>
                     </tr>
                   ))}
@@ -76,11 +76,11 @@ export function GlossaryImport({ model, store, onClose }: { model: Model; store:
         </>
       )}
       <div className="row import-options">
-        <label className="inline check" title="Pojmům, které už v glosáři jsou, se zkratka přepíše tou z importu.">
-          <input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} /> přepsat zkratky existujících pojmů
+        <label className="inline check" title={t('Pojmům, které už v glosáři jsou, se zkratka přepíše tou z importu.')}>
+          <input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} /> {t('přepsat zkratky existujících pojmů')}
         </label>
-        <label className="inline check" title="Po importu přegeneruje kódy tabulek a sloupců, které nejsou zadané ručně.">
-          <input type="checkbox" checked={regenerate} onChange={(e) => setRegenerate(e.target.checked)} /> přegenerovat kódy v modelu
+        <label className="inline check" title={t('Po importu přegeneruje kódy tabulek a sloupců, které nejsou zadané ručně.')}>
+          <input type="checkbox" checked={regenerate} onChange={(e) => setRegenerate(e.target.checked)} /> {t('přegenerovat kódy v modelu')}
         </label>
       </div>
       <div className="row modal-actions">
@@ -93,9 +93,9 @@ export function GlossaryImport({ model, store, onClose }: { model: Model; store:
             onClose();
           }}
         >
-          Importovat ({merged.added} nových{merged.updated ? `, ${merged.updated} změněných` : ''})
+          {t('Importovat (')}{merged.added} {t('nových')}{merged.updated ? t(', {updated} změněných', { updated: merged.updated }) : ''})
         </button>
-        <button onClick={onClose}>Zrušit</button>
+        <button onClick={onClose}>{t('Zrušit')}</button>
       </div>
     </Modal>
   );
