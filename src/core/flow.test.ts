@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { columnUsage, unifyDescriptions, usageCounts } from './columnusage.ts';
 import { deriveTable, suggestedNextType } from './derive.ts';
 import { createCoreExample as createExampleModel } from './example.ts';
 import { humanizeName, importTable, logicalType, parseColumnList, parseDdl, parseImport } from './importer.ts';
@@ -300,5 +301,28 @@ describe('descriptions without a period, findings by property', () => {
     // Untouched objects keep their identity (the change detection relies on it).
     expect(clean.tables.find((t) => t.code === 'ACC')).toBe(dotted.tables.find((t) => t.code === 'ACC'));
     expect(stripDescriptionPeriods(model)).toBe(model);
+  });
+});
+
+describe('usage of columns across the model', () => {
+  it('counts where a column code is used, compares its descriptions and unifies them', () => {
+    const model = exampleModel();
+    const described = model.tables.map((t) =>
+      t.code === 'CUST' ? { ...t, columns: t.columns.map((c) => (c.code === 'EMAIL' ? { ...c, descriptionEn: 'E-mail of the customer', descriptionCz: 'E-mail zákazníka' } : c)) } : t,
+    );
+    const usage = columnUsage({ tables: described });
+    const email = usage.find((u) => u.code === 'EMAIL')!;
+    expect(email.uses.map((u) => `${u.table.code}:${u.column.origin}`)).toEqual(['CUST:user', 'CUST_H:historized', 'STG_CUST:user']);
+    expect(email).toMatchObject({ descriptionsEn: ['E-mail of the customer', ''], descriptionsCz: ['E-mail zákazníka', ''], inconsistent: true, standard: false });
+    expect(email.types).toEqual(['string(200)']);
+    expect(usage.find((u) => u.code === 'BATCH_ID')).toMatchObject({ standard: true });
+    expect(usageCounts({ tables: described }).get('EMAIL')).toBe(3);
+
+    const changed = unifyDescriptions({ tables: described }, 'EMAIL', { descriptionEn: 'E-mail of the customer', descriptionCz: 'E-mail zákazníka' });
+    // The table that already has the texts and the historized copy are not rewritten.
+    expect(changed.map((t) => t.code)).toEqual(['STG_CUST']);
+    expect(changed[0].columns.find((c) => c.code === 'EMAIL')).toMatchObject({ descriptionEn: 'E-mail of the customer', descriptionCz: 'E-mail zákazníka' });
+    expect(unifyDescriptions({ tables: described }, 'BATCH_ID', { descriptionEn: 'x' })).toEqual([]);
+    expect(unifyDescriptions({ tables: described }, 'EMAIL', {}).map((t) => t.code)).toEqual(['CUST']);
   });
 });

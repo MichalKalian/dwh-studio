@@ -3,6 +3,12 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.38.0 – 2026-11-27
+
+- Užití sloupců: v mřížce sloupců tabulky je u každého sloupce vidět, v kolika tabulkách modelu je sloupec se stejným kódem (například „3×“). Najetím myší se vypíšou tabulky, kliknutím se otevře nový pohled Sloupce s tímto sloupcem.
+- Nový pohled Sloupce (podzáložka u Tabulek): všechny sloupce modelu podle kódu s počtem užití, datovým typem a popisy. Sloupec, který je v různých tabulkách popsaný různě nebo někde popis nemá, je zvýrazněný; filtr „jen s rozdílným popisem“ ukáže jen ty.
+- Řádek se rozbalí na jednotlivé výskyty: tabulka (kliknutím se otevře), popis EN a CZ k úpravě na místě a tlačítko „Použít všude“, které dá popis z tohoto řádku všem výskytům sloupce. Standardní sloupce a sloupce přebírané z domény se nepřepisují, ty se řídí typem tabulky a zdrojovou tabulkou.
+
 ## 0.37.0 – 2026-11-27
 
 - Standardní sloupce se v mřížce sloupců tabulky i v mřížce mappingu sbalují tenkým řádkem na prvním místě: „▸ Standardní sloupce (6 skryto, kliknutím zobrazíte)“. Kliknutím se rozbalí, dalším kliknutím zase schovají. Zaškrtávátko „Skrýt standardní sloupce“ nad mřížkou zmizelo; volba se dál pamatuje a platí i pro diagram.

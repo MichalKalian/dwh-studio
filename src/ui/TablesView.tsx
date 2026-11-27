@@ -24,9 +24,11 @@ interface Props {
   onSelect: (uid?: string) => void;
   /** Opens a mapping (by uid) in the mappings view. */
   onOpenMapping: (uid?: string) => void;
+  /** Opens the usage of a column (by code) in the columns view. */
+  onOpenColumn: (code: string) => void;
 }
 
-export function TablesView({ model, store, issues, selected, onSelect, onOpenMapping }: Props) {
+export function TablesView({ model, store, issues, selected, onSelect, onOpenMapping, onOpenColumn }: Props) {
   const [query, setQuery] = useState('');
   const [area, setArea] = useState('');
   const [status, setStatus] = useState('');
@@ -175,6 +177,7 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
             onSelect={selectCode}
             onOpenMapping={onOpenMapping}
             onOpenUid={onSelect}
+            onOpenColumn={onOpenColumn}
           />
         ) : (
           <div className="empty">

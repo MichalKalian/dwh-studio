@@ -38,6 +38,8 @@ interface Props {
   onOpenMapping: (uid?: string) => void;
   /** Opens a table that was just created (by uid; it is not in `model` yet). */
   onOpenUid: (uid?: string) => void;
+  /** Opens the usage of a column (by code) across the model. */
+  onOpenColumn: (code: string) => void;
 }
 
 const ORIGIN_LABEL: Record<string, string> = { standard: tx('standard'), historized: tx('z domény'), user: '' };
@@ -55,7 +57,7 @@ export function FindingMark({ finding }: { finding?: Finding }) {
 /** The column whose flow is shown after jumping to another table from the flow graph. */
 let flowJump: { table: string; column: string } | undefined;
 
-export function TableEditor({ table, model, store, issues, onSelect, onOpenMapping, onOpenUid }: Props) {
+export function TableEditor({ table, model, store, issues, onSelect, onOpenMapping, onOpenUid, onOpenColumn }: Props) {
   const ctx = useMemo(() => createModelContext(model), [model]);
   const type = findTableType(model.standards, table.type);
   const source = table.historizes ? model.tables.find((t) => t.code === table.historizes) : undefined;
@@ -66,6 +68,13 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
   // Recommendations (missing descriptions…) stay on the Kontrola tab; marking them would mark every row.
   const byColumn = useMemo(() => columnFindings(issues.filter((i) => i.level !== 'info')), [issues]);
   const byRelation = useMemo(() => relationFindings(issues.filter((i) => i.level !== 'info')), [issues]);
+  /** Codes of the tables every column code of this table is used in. */
+  const usedIn = useMemo(() => {
+    const own = new Set(table.columns.map((c) => c.code));
+    const result = new Map<string, string[]>();
+    for (const other of model.tables) for (const c of other.columns) if (own.has(c.code)) result.set(c.code, [...(result.get(c.code) ?? []), other.code]);
+    return result;
+  }, [model.tables, table.columns]);
   /** What was found about one cell of the grid; recommendations (a missing description) included. */
   const byCell = useMemo(() => cellFindings(issues), [issues]);
   /** Rows with a finding that belongs to no single cell get the mark at the name. */
@@ -462,6 +471,9 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             <th title={t('Povolit NULL')}>{t('Null')}</th>
             <th>{t('Popis EN')}</th>
             <th>{t('Popis CZ')}</th>
+            <th className="usage" title={t('V kolika tabulkách modelu je sloupec se stejným kódem')}>
+              {t('Užití')}
+            </th>
             <th />
           </tr>
         </thead>
@@ -470,7 +482,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             count={table.columns.filter((c) => c.origin === 'standard').length}
             hidden={hideStandard}
             onToggle={setHideStandard}
-            colSpan={10}
+            colSpan={11}
             title={t('Skryje sloupce, které tabulce dává její typ (klíč, auditní sloupce). Platí i pro diagram a mappingy.')}
           />
           {table.columns.map((c, i) => {
@@ -583,6 +595,15 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                   )}
                   {/* An empty description says so in the field itself; anything else is written under it. */}
                   {c.descriptionCz ? cellNote(cellOf(c, 'descriptionCz')) : null}
+                </td>
+                <td className="usage">
+                  <button
+                    className="link"
+                    title={t('Sloupec {code} je v {n} tabulkách: {tables}. Kliknutím zobrazíte, jak je kde popsaný.', { code: c.code, n: usedIn.get(c.code)?.length ?? 1, tables: (usedIn.get(c.code) ?? []).join(', ') })}
+                    onClick={() => onOpenColumn(c.code)}
+                  >
+                    {usedIn.get(c.code)?.length ?? 1}×
+                  </button>
                 </td>
                 <td className="actions">
                   {!fixed && (

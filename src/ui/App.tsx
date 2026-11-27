@@ -8,6 +8,7 @@ import { countIssues } from '../core/validate.ts';
 import { LANGUAGES, locale, t, tp, tx, type Language } from '../core/i18n.ts';
 import { AreasView } from './AreasView.tsx';
 import { ChecksView } from './ChecksView.tsx';
+import { ColumnsView } from './ColumnsView.tsx';
 import { ChangesDialog, RenamesDialog, ReplaceDialog, SearchPalette } from './Dialogs.tsx';
 import { DiagramView } from './DiagramView.tsx';
 import { DocsView } from './DocsView.tsx';
@@ -25,12 +26,13 @@ import { BarSlot } from './ViewBar.tsx';
 import { useModelStore } from './useModelStore.ts';
 import { Welcome } from './Welcome.tsx';
 
-type View = 'diagram' | 'tables' | 'mappings' | 'sql' | 'migration' | 'test' | 'docs' | 'checks' | 'areas' | 'glossary' | 'standards' | 'settings';
+type View = 'diagram' | 'tables' | 'columns' | 'mappings' | 'sql' | 'migration' | 'test' | 'docs' | 'checks' | 'areas' | 'glossary' | 'standards' | 'settings';
 
 /** Every view with its full name (search, sub-tabs). */
 const VIEWS: { id: View; label: string }[] = [
   { id: 'diagram', label: tx('Diagram') },
   { id: 'tables', label: tx('Tabulky') },
+  { id: 'columns', label: tx('Sloupce') },
   { id: 'mappings', label: tx('Mappingy') },
   { id: 'sql', label: tx('Generované SQL') },
   { id: 'migration', label: tx('Porovnání verzí') },
@@ -46,7 +48,7 @@ const VIEWS: { id: View; label: string }[] = [
 /** Top-level tabs; a tab with several views shows them as sub-tabs. */
 const TABS: { label: string; views: View[] }[] = [
   { label: tx('Diagram'), views: ['diagram'] },
-  { label: tx('Tabulky'), views: ['tables'] },
+  { label: tx('Tabulky'), views: ['tables', 'columns'] },
   { label: tx('Mappingy'), views: ['mappings'] },
   { label: tx('Výstupy'), views: ['sql', 'migration', 'test', 'docs'] },
   { label: tx('Kontrola'), views: ['checks'] },
@@ -93,6 +95,8 @@ export function App() {
   const [dialog, setDialog] = useState<'changes' | 'search' | 'renames' | 'replace' | 'shortcuts'>();
   /** Glossary filter set by the search; changing it remounts the glossary view. */
   const [glossaryQuery, setGlossaryQuery] = useState('');
+  /** Code of the column the Columns view was opened for from a table. */
+  const [columnQuery, setColumnQuery] = useState('');
   const [error, setError] = useState<string>();
   const [theme, setTheme] = useTheme();
   // Reading the language here re-renders the whole application when it changes.
@@ -453,8 +457,13 @@ export function App() {
                 onOpenMapping={(uid) => {
                   go({ mapping: uid, view: 'mappings' });
                 }}
+                onOpenColumn={(code) => {
+                  setColumnQuery(code);
+                  setView('columns');
+                }}
               />
             )}
+            {view === 'columns' && <ColumnsView key={columnQuery} model={model} store={store} initialQuery={columnQuery} onOpenTable={(uid) => go({ table: uid, view: 'tables' })} />}
             {view === 'mappings' && (
               <MappingsView
                 model={model}

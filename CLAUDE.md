@@ -120,6 +120,9 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   **Nepřekládá se nic, co vkládá nebo může vložit uživatel** (přání Michala): názvy a popisy v modelu, názvy typů tabulek,
   vrstev, oblastí a pojmů glosáře, SQL. Nepřekládá se ani generované SQL včetně komentářů v něm, kostra Source SQL,
   dokumentace (`docs.ts`), změnový skript, šablona importu (`importTemplate`) a `CHANGELOG.md`. Testy (jednotkové i v prohlížeči) běží česky.
+- **Užití sloupců** (`src/core/columnusage.ts`, pohled `ColumnsView.tsx`, podzáložka u Tabulek): sloupce se stejným kódem jsou
+  tentýž údaj; pohled ukazuje počet užití, výskyty a popisy a `unifyDescriptions` dá jeden popis všem výskytům (jen sloupcům
+  `origin: user`, standardní a historizované se řídí typem a zdrojovou tabulkou). V mřížce sloupců je počet užití ve sloupci „Užití“.
 - **Sbalení standardních sloupců:** v mřížkách sloupců (tabulka, mapping) je to první tenký řádek `StandardRow`
   (`src/ui/StandardRow.tsx`), ne zaškrtávátko nad mřížkou (přání Michala). Předvolba je společná (`hideStandardColumns`).
 - **Předvolby prohlížeče** (tmavý režim, skrytí standardních sloupců, sbalená karta vlastností tabulky) jsou v localStorage (`src/ui/prefs.ts`),
@@ -277,6 +280,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.34 – základ vícejazyčnosti: přepínač jazyka, přeložená horní lišta a úvodní obrazovka
    ✅ 0.35 – nálezy kontrol přímo v buňkách mřížky sloupců, klávesové zkratky s přehledem (`src/ui/shortcuts.tsx`), jazyky zúžené na CZ, EN, ES, FR
    ✅ 0.36 – celá aplikace přeložená do EN, ES a FR (1 026 textů), včetně hlášek kontrol
+   ✅ 0.38 – užití sloupců napříč modelem a sjednocení jejich popisů (pohled Sloupce)
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

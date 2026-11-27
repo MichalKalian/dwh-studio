@@ -340,6 +340,37 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(await app.texts('.focus-chip')).toEqual([]);
   });
 
+  it('shows where a column is used and unifies its descriptions', async () => {
+    await demo();
+    await app.openTable('CUST');
+    // Every column says in how many tables it is; a click shows them with their descriptions.
+    const usage = await app.page.$$eval('.columns-grid tbody tr:not(.fold-row)', (rows) => rows.map((r) => `${r.children[2].querySelector('input')?.value ?? r.children[2].textContent} ${r.querySelector('td.usage')!.textContent}`));
+    expect(usage).toEqual(expect.arrayContaining(['CUST_KEY 7×', 'EMAIL 3×', 'BATCH_ID 21×']));
+    await app.page.focus('.columns-grid tbody tr[data-index="5"] td:nth-child(8) textarea');
+    await app.page.keyboard.type('E-mail of the customer');
+    await sleep(600);
+    await app.page.$eval('.columns-grid tbody tr[data-index="5"] td.usage button', (b) => (b as HTMLElement).click());
+    await sleep(400);
+    expect(await app.texts('.sub-tabs button.active, .subtabs button.active')).toEqual(['Sloupce']);
+    expect(await app.texts('.usage-grid tr.usage-row code')).toEqual(['EMAIL']);
+    const uses = () => app.page.$$eval('.usage-grid tr.usage-use', (rows) => rows.map((r) => `${r.querySelector('button.link')!.textContent}: ${(r.children[3].querySelector('textarea') as HTMLTextAreaElement | null)?.value ?? r.children[3].textContent}`));
+    expect(await uses()).toEqual(['CUST: E-mail of the customer', 'CUST_H: E-mail of the customer', 'STG_CUST: ']);
+    expect((await app.texts('.view-bar .hint'))[0]).toMatch(/^1 sloupec · \d+ s rozdílným popisem$/);
+    expect((await app.texts('.usage-grid tr.usage-row td:nth-child(5)'))[0]).toBe('2 různé popisy');
+    if (process.env.SHOTS) await app.page.screenshot({ path: join(process.env.SHOTS, 'usage.png') });
+    // The description of one occurrence goes to all the others.
+    await app.click('Použít všude');
+    await sleep(500);
+    expect(await uses()).toEqual(['CUST: E-mail of the customer', 'CUST_H: E-mail of the customer', 'STG_CUST: E-mail of the customer']);
+    expect((await app.texts('.usage-grid tr.usage-row td:nth-child(5)'))[0]).toBe('E-mail of the customer');
+    // Without a filter the whole model is listed; the table of an occurrence opens from here.
+    await app.setValue('.view-bar input', '');
+    expect((await app.texts('.usage-grid tr.usage-row')).length).toBeGreaterThan(40);
+    await app.page.$eval('.usage-grid tr.usage-use button.link', (b) => (b as HTMLElement).click());
+    await sleep(300);
+    expect(await app.texts('.editor-head h2')).toEqual(expect.arrayContaining([expect.stringContaining('Customer')]));
+  });
+
   it('folds the standard columns behind the first row of a grid', async () => {
     await demo();
     const rows = (grid: string) => app.page.$$eval(`${grid} tbody tr:not(.fold-row)`, (r) => r.length);
@@ -674,7 +705,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
   it('produces the outputs: change script, documentation and SQL files in the folder', async () => {
     await folder();
     await app.openTable('PROD');
-    await app.click('Sloupce');
+    await app.click('Sloupce (');
     await app.setValue('.add-row input', 'Product Category');
     await app.click('+ Přidat sloupec');
     await app.click('Výstupy');
