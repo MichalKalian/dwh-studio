@@ -61,7 +61,7 @@ export function UnknownWords({ words, model, store, label = t('Mimo glosář:') 
           <button type="button" onClick={() => setDraft(undefined)}>
             {t('Zrušit')}
           </button>
-          {enExists ? <span>{t('Pojem už v glosáři je.')}</span> : abbrOwner && <span>{t('Zkratku už používá „')}{abbrOwner.en}“.</span>}
+          {enExists ? <span>{t('Pojem už v glosáři je.')}</span> : abbrOwner && <span>{t('Zkratku už používá „{term}“.', { term: abbrOwner.en })}</span>}
         </span>
       )}
     </span>

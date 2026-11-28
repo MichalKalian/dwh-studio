@@ -1,3 +1,4 @@
+import { tj } from './rich.tsx';
 import { useMemo, useRef, useState } from 'react';
 import { parseImport } from '../core/importer.ts';
 import { findTableType } from '../core/tables.ts';
@@ -84,7 +85,7 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
         {file && (
           <>
             <span className="import-file-name">
-              <b>{file.name}</b>: {parsed.tables.length} {t('tabulek,')} {parsed.relations.length} {t('vazeb')}
+              {tj('{file}: {tables} tabulek, {relations} vazeb', { file: <b>{file.name}</b>, tables: parsed.tables.length, relations: parsed.relations.length })}
             </span>
             <button onClick={() => setFile(undefined)}>{t('Zrušit soubor')}</button>
           </>

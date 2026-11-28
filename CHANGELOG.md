@@ -3,6 +3,13 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.42.0 – 2026-11-28
+
+- Lišty všech pohledů jsou na jednom řádku i v užším okně. Generované SQL a Dokumentace mají občasné volby v nabídce „Možnosti“ (schémata, cizí klíče, popisy, parametry běhu; režim návrhu, Source SQL, glosář, sloupce v diagramu), dvě tlačítka CSV v Dokumentaci jsou jeden výběr „Stáhnout CSV…“ a zaškrtávátka v pohledech Sloupce a Porovnání verzí nahradily výběry.
+- Velké modely: diagram jde oddálit až na 5 % a „Přizpůsobit“ ukáže celý model i se stovkami tabulek (dřív se zastavilo na 20 %). Rozložení podle vazeb skládá tabulky bez vazeb do mřížky ve tvaru obrazovky místo čtyř dlouhých sloupců.
+- Tmavý režim: dialogy mají okraj a tmavší pozadí za sebou, takže nesplývají se stránkou.
+- Překlady: věty, které byly v cizích jazycích skládané z kousků kolem čísel a kódů (asi sto míst), jsou teď přeložené jako celé věty se správným slovosledem. V češtině se nic nezměnilo.
+
 ## 0.41.1 – 2026-11-27
 
 - Lišta diagramu je zase jeden řádek: volby vzhledu (sloupce v tabulkách, skrytí standardních sloupců, tabulka v každé oblasti, navázané tabulky z jiných oblastí, zvýraznění po výběru) se přestěhovaly do jedné nabídky „Zobrazení“. V liště zůstal výběr diagramu a vrstvy, hledání tabulky, „Zobrazit jen…“ a vpravo přiblížení, rozložení a export.

@@ -183,7 +183,7 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
           <div className="empty">
             <p>{t('Vyberte tabulku vlevo nebo založte novou.')}</p>
             <p className="muted small">
-              {model.tables.length} {t('tabulek ·')} {model.areas.length} {t('oblastí ·')} {model.glossary.terms.length} {t('pojmů v glosáři')}
+              {t('{tables} tabulek · {areas} oblastí · {terms} pojmů v glosáři', { tables: model.tables.length, areas: model.areas.length, terms: model.glossary.terms.length })}
             </p>
           </div>
         )}
@@ -267,7 +267,7 @@ function BulkBar({ model, tables, onAll, onApply, onDelete }: { model: Model; ta
   return (
     <div className="bulk-tables">
       <div className="row tight">
-        <strong className="small">{t('Vybráno')} {tables.length}</strong>
+        <strong className="small">{t('Vybráno {n}', { n: tables.length })}</strong>
         <button className="link plain small" onClick={onAll}>
           {t('vybrat vše zobrazené')}
         </button>

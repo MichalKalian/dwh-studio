@@ -52,14 +52,14 @@ export function ColumnsView({ model, store, initialQuery, onOpenTable }: Props) 
     <div className="page">
       <ViewBar>
         <input placeholder={t('Hledat sloupec podle kódu nebo názvu…')} value={query} onChange={(e) => setQuery(e.target.value)} />
-        <label className="check" title={t('Jen sloupce, které mají v různých tabulkách různý popis nebo ho někde nemají')}>
-          <input type="checkbox" checked={onlyDifferent} onChange={(e) => setOnlyDifferent(e.target.checked)} />
-          {t('jen s rozdílným popisem')}
-        </label>
-        <label className="check" title={t('Zobrazí i sloupce, které tabulkám dává jejich typ (klíče, auditní sloupce); jejich popis se upravuje v typu tabulky')}>
-          <input type="checkbox" checked={withStandard} onChange={(e) => setWithStandard(e.target.checked)} />
-          {t('včetně standardních')}
-        </label>
+        <select value={onlyDifferent ? 'different' : 'all'} onChange={(e) => setOnlyDifferent(e.target.value === 'different')} title={t('Jen sloupce, které mají v různých tabulkách různý popis nebo ho někde nemají')}>
+          <option value="all">{t('Všechny popisy')}</option>
+          <option value="different">{t('Jen s rozdílným popisem')}</option>
+        </select>
+        <select value={withStandard ? 'standard' : 'own'} onChange={(e) => setWithStandard(e.target.value === 'standard')} title={t('Zobrazí i sloupce, které tabulkám dává jejich typ (klíče, auditní sloupce); jejich popis se upravuje v typu tabulky')}>
+          <option value="own">{t('Vlastní sloupce')}</option>
+          <option value="standard">{t('Včetně standardních')}</option>
+        </select>
         <span className="hint">
           {shown.length} {tp(shown.length, 'sloupec', 'sloupce', 'sloupců')} · {t('{different} s rozdílným popisem', { different })}
         </span>

@@ -1,3 +1,4 @@
+import { tj } from './rich.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { planReplace, type ReplacePlan, type ReplaceScope } from '../core/replace.ts';
 import { searchModel, type SearchHit, type SearchKind } from '../core/search.ts';
@@ -5,7 +6,7 @@ import { pendingSqlChanges, renameLabel, type Rename } from '../core/sqlrewrite.
 import type { Model } from '../core/types.ts';
 import { fileChanges, type FileMap } from '../core/yamlio.ts';
 import { DiffCount, DiffView, Modal } from './Modal.tsx';
-import { t, tx } from '../core/i18n.ts';
+import { t, tp, tx } from '../core/i18n.ts';
 
 const STATUS_LABEL = { added: tx('nový'), modified: tx('změněný'), deleted: tx('smazaný') } as const;
 
@@ -55,8 +56,10 @@ export function RenamesDialog({ model, renames, onResolve, onClose }: { model: M
   return (
     <Modal title={t('Přepsat Source SQL po přejmenování')} onClose={onClose} wide>
       <p className="muted small">
-        {t('Přejmenováno:')} {renames.map(renameLabel).join(', ')}{t('. Přepíšou se odkazy na tabulky a sloupce zapsané s tabulkou nebo jejím aliasem (')}
-        <code>S.EMAIL</code>{t('). Samostatné názvy sloupců, řetězce a komentáře zůstanou beze změny. Když se tím změní název sloupce, který dotaz vrací, upraví se i výrazy cílových sloupců, které ho čtou (')}<code>SRC.EMAIL</code>).
+        {tj(
+          'Přejmenováno: {renames}. Přepíšou se odkazy na tabulky a sloupce zapsané s tabulkou nebo jejím aliasem ({qualified}). Samostatné názvy sloupců, řetězce a komentáře zůstanou beze změny. Když se tím změní název sloupce, který dotaz vrací, upraví se i výrazy cílových sloupců, které ho čtou ({expression}).',
+          { renames: renames.map(renameLabel).join(', '), qualified: <code>S.EMAIL</code>, expression: <code>SRC.EMAIL</code> },
+        )}
       </p>
       <div className="change-list">
         {changes.map((c) => (
@@ -87,7 +90,7 @@ export function RenamesDialog({ model, renames, onResolve, onClose }: { model: M
             onClose();
           }}
         >
-          {t('Přepsat SQL v')} {changes.length} {changes.length === 1 ? 'mappingu' : t('mappinzích')}
+          {t('Přepsat SQL v {n} {mappings}', { n: changes.length, mappings: tp(changes.length, 'mappingu', 'mappinzích', 'mappinzích') })}
         </button>
         <button
           title={t('SQL zůstane, jak je, a upozornění zmizí')}
@@ -217,7 +220,7 @@ export function ReplaceDialog({ model, onApply, onClose }: { model: Model; onApp
               ))}
             </tbody>
           </table>
-          {plan.hits.length > 200 && <p className="muted small">{t('…a dalších')} {plan.hits.length - 200}.</p>}
+          {plan.hits.length > 200 && <p className="muted small">{t('…a dalších {n}.', { n: plan.hits.length - 200 })}</p>}
         </div>
       )}
       <div className="row modal-actions">
@@ -229,7 +232,7 @@ export function ReplaceDialog({ model, onApply, onClose }: { model: Model; onApp
             onClose();
           }}
         >
-          {t('Nahradit na')} {plan.hits.length} {t('místech')}
+          {t('Nahradit na {n} místech', { n: plan.hits.length })}
         </button>
         <button onClick={onClose}>{t('Zrušit')}</button>
         <span className="muted small">{t('Náhradu lze vrátit tlačítkem ↶.')}</span>

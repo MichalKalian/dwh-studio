@@ -551,7 +551,9 @@ export function clip(s: string, n: number): string {
 /** Automatic layout of tables that have nothing to order them by (one layer): columns of similar height. */
 export function layoutGrid(tables: Table[], display: ColumnDisplay | BoxDisplay): Map<string, DiagramNode> {
   const result = new Map<string, DiagramNode>();
-  const heights = new Array<number>(Math.min(4, Math.ceil(Math.sqrt(tables.length)))).fill(0);
+  // As many columns as it takes for the grid to have the shape of a wide screen, however many tables there are.
+  const total = tables.reduce((n, t) => n + boxHeight(t, display) + GAP_Y, 0);
+  const heights = new Array<number>(Math.max(1, Math.min(tables.length, Math.round(Math.sqrt((1.6 * total) / (BOX_WIDTH + GAP_X)))))).fill(0);
   for (const t of [...tables].sort((a, b) => a.code.localeCompare(b.code))) {
     const col = heights.indexOf(Math.min(...heights));
     result.set(t.code, { table: t.code, x: col * (BOX_WIDTH + GAP_X), y: heights[col] });

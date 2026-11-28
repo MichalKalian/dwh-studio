@@ -55,7 +55,7 @@ export function GlossaryView({ model, store, initialQuery = '' }: { model: Model
           ))}
         </select>
         <span className="hint">
-          {filtered.length} z {terms.length} {t('pojmů')}
+          {t('{shown} z {all} pojmů', { shown: filtered.length, all: terms.length })}
         </span>
       </ViewBar>
       <ViewBar align="right">
@@ -83,8 +83,8 @@ export function GlossaryView({ model, store, initialQuery = '' }: { model: Model
         </label>
         <div className="try-result">
           <code>{tried.code || '—'}</code>
-          {tried.unknownWords.length > 0 && <span className="warn-text small"> {t('mimo glosář:')} {tried.unknownWords.join(', ')}</span>}
-          {tried.tooLong && <span className="warn-text small"> {t('delší než')} {model.manifest.naming.maxLength} {t('znaků')}</span>}
+          {tried.unknownWords.length > 0 && <span className="warn-text small"> {t('mimo glosář: {words}', { words: tried.unknownWords.join(', ') })}</span>}
+          {tried.tooLong && <span className="warn-text small"> {t('delší než {n} znaků', { n: model.manifest.naming.maxLength })}</span>}
         </div>
       </div>
 
@@ -108,7 +108,7 @@ export function GlossaryView({ model, store, initialQuery = '' }: { model: Model
           {t('+ Přidat pojem')}
         </button>
         {enExists && <span className="warn-text small">{t('Pojem už v glosáři je.')}</span>}
-        {!enExists && abbrExists && <span className="warn-text small">{t('Zkratku už používá „')}{abbrExists.en}“.</span>}
+        {!enExists && abbrExists && <span className="warn-text small">{t('Zkratku už používá „{term}“.', { term: abbrExists.en })}</span>}
       </form>
 
       <table className="grid glossary-grid">

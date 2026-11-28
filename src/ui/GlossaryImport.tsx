@@ -39,8 +39,8 @@ export function GlossaryImport({ model, store, onClose }: { model: Model; store:
       {plan.length > 0 && (
         <>
           <p className="small">
-            {count('new')} {t('nových ·')} {count('changed')} {t('s jinou zkratkou ·')} {count('same')} {t('beze změny')}
-            {count('conflict') + count('duplicate') > 0 && <span className="warn-text"> · {count('conflict') + count('duplicate')} {t('se přeskočí')}</span>}
+            {t('{added} nových · {changed} s jinou zkratkou · {same} beze změny', { added: count('new'), changed: count('changed'), same: count('same') })}
+            {count('conflict') + count('duplicate') > 0 && <span className="warn-text">{t(' · {n} se přeskočí', { n: count('conflict') + count('duplicate') })}</span>}
           </p>
           <div className="change-list">
             <table className="grid compact">
@@ -93,7 +93,7 @@ export function GlossaryImport({ model, store, onClose }: { model: Model; store:
             onClose();
           }}
         >
-          {t('Importovat (')}{merged.added} {t('nových')}{merged.updated ? t(', {updated} změněných', { updated: merged.updated }) : ''})
+          {merged.updated ? t('Importovat ({added} nových, {updated} změněných)', { added: merged.added, updated: merged.updated }) : t('Importovat ({added} nových)', { added: merged.added })}
         </button>
         <button onClick={onClose}>{t('Zrušit')}</button>
       </div>

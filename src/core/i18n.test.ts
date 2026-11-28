@@ -16,7 +16,7 @@ function usedTexts(): Map<string, string> {
       else if (/\.tsx?$/.test(name) && !name.endsWith('.test.ts') && !path.includes('i18n')) {
         const code = readFileSync(path, 'utf8');
         const literal = String.raw`'((?:[^'\\\n]|\\.)*)'`;
-        for (const m of code.matchAll(new RegExp(String.raw`(?<![\w.])tx?\(\s*${literal}`, 'g'))) used.set(unescape(m[1]), name);
+        for (const m of code.matchAll(new RegExp(String.raw`(?<![\w.])t[xj]?\(\s*${literal}`, 'g'))) used.set(unescape(m[1]), name);
         for (const m of code.matchAll(new RegExp(String.raw`(?<![\w.])tp\([^,]+,\s*${literal},\s*${literal},\s*${literal}`, 'g'))) for (const text of m.slice(1, 4)) used.set(unescape(text), name);
       }
     }

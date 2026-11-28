@@ -36,7 +36,7 @@ export function AreasView({ model, store, onOpenTable }: { model: Model; store: 
     <div className="page">
       <ViewBar>
         <span className="hint">
-          {model.areas.length} {t('oblastí ·')} {model.tables.filter((t) => t.areas.length === 0).length} {t('tabulek bez oblasti')}
+          {t('{areas} oblastí · {tables} tabulek bez oblasti', { areas: model.areas.length, tables: model.tables.filter((x) => x.areas.length === 0).length })}
         </span>
       </ViewBar>
       <ViewBar align="right">

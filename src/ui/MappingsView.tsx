@@ -1,3 +1,4 @@
+import { tj } from './rich.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { DELETE, ask } from './ask.tsx';
 import { mapFromSource, matchByName, sourceColumns } from '../core/mapsource.ts';
@@ -137,7 +138,8 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
           <div className="empty">
             <p>{t('Vyberte mapping vlevo nebo založte nový pro cílovou tabulku.')}</p>
             <p className="muted small">
-              {t('Mapping popisuje, jak se tabulka plní: vzor plnění, Source SQL a výraz pro každý cílový sloupec.')} {model.mappings.length} {t('mappingů · výchozí dialekt')} {dialectLabel(model.manifest.sqlDialect)}
+              {t('Mapping popisuje, jak se tabulka plní: vzor plnění, Source SQL a výraz pro každý cílový sloupec.')}{' '}
+              {t('{n} mappingů · výchozí dialekt {dialect}', { n: model.mappings.length, dialect: dialectLabel(model.manifest.sqlDialect) })}
             </p>
           </div>
         )}
@@ -296,7 +298,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
         <label>
           {t('SQL dialekt')}
           <select value={mapping.dialect ?? ''} onChange={(e) => commit({ ...mapping, dialect: (e.target.value || undefined) as SqlDialect | undefined })}>
-            <option value="">{t('Podle modelu (')}{dialectLabel(model.manifest.sqlDialect)})</option>
+            <option value="">{t('Podle modelu ({dialect})', { dialect: dialectLabel(model.manifest.sqlDialect) })}</option>
             {SQL_DIALECTS.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.label}
@@ -323,7 +325,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
             <span className="warn-text small">{t('Toto ID už má jiný mapping.')}</span>
           ) : (
             <span className="muted small">
-              {mapping.idLocked ? t('Zadáno ručně.') : t('Podle standardu {mappingTemplate}.', { mappingTemplate: model.manifest.naming.mappingTemplate })} {t('Soubor')} <code>{t('mappings/')}{mapping.id}{t('.yaml')}</code>
+              {mapping.idLocked ? t('Zadáno ručně.') : t('Podle standardu {mappingTemplate}.', { mappingTemplate: model.manifest.naming.mappingTemplate })} {tj('Soubor {file}', { file: <code>mappings/{mapping.id}.yaml</code> })}
             </span>
           )}
         </label>
@@ -407,7 +409,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
           <input type="checkbox" checked={checking} onChange={(e) => setChecking(e.target.checked)} /> {t('kontrolovat SQL v DuckDB')}
         </label>
         {check && 'pending' in check && <span className="muted small">{t('kontroluji…')}</span>}
-        {check && 'failed' in check && <span className="warn-text small">{t('Kontrolu se nepodařilo spustit:')} {check.failed}</span>}
+        {check && 'failed' in check && <span className="warn-text small">{t('Kontrolu se nepodařilo spustit: {reason}', { reason: check.failed })}</span>}
         {check && 'ok' in check && check.ok && <span className="ok-text small">{t('✓ SQL i výrazy sloupců jsou v pořádku')}</span>}
         {check && 'ok' in check && !check.ok && (
           <span className="err-text small">
@@ -416,11 +418,11 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
           </span>
         )}
         {checking && dialect !== 'duckdb' && check && 'ok' in check && !check.ok && (
-          <span className="muted small">{t('(SQL je psané pro')} {dialectLabel(dialect)}{t('; funkci, kterou DuckDB nezná, hlásí jako chybu i když v cílové databázi funguje)')}</span>
+          <span className="muted small">{t('(SQL je psané pro {dialect}; funkci, kterou DuckDB nezná, hlásí jako chybu i když v cílové databázi funguje)', { dialect: dialectLabel(dialect) })}</span>
         )}
       </div>
       <p className="muted small">
-        {t('Zvýraznění podle dialektu')} {dialectLabel(dialect)}{t('. Ctrl+mezerník nabídne tabulky a sloupce modelu. Výrazy sloupců níže se na výsledek dotazu odkazují aliasem')} <code>{SOURCE_ALIAS}</code>.
+        {tj('Zvýraznění podle dialektu {dialect}. Ctrl+mezerník nabídne tabulky a sloupce modelu. Výrazy sloupců níže se na výsledek dotazu odkazují aliasem {alias}.', { dialect: dialectLabel(dialect), alias: <code>{SOURCE_ALIAS}</code> })}
       </p>
 
       <div className="row spread">
@@ -443,7 +445,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
             onClick={() => target && commit(prefillExpressions(mapping, target))}
             title={t('Prázdným sloupcům (mimo standardní) doplní {SOURCE_ALIAS}.<kód sloupce>', { SOURCE_ALIAS })}
           >
-            {t('Předvyplnit')} {SOURCE_ALIAS}{t('.<kód>')}
+            {t('Předvyplnit {alias}.<kód>', { alias: SOURCE_ALIAS })}
           </button>
         </div>
       </div>
@@ -548,7 +550,7 @@ function MappingEditor({ mapping, model, store, issues, onClose, onOpenTable }: 
       {generated && (
         <>
           <p className="muted small">
-            {t('Vygenerováno podle vzoru')} {pattern?.label ?? mapping.pattern} {t('pro')} {dialectLabel(dialect)}{t('. Standardní sloupce bez výrazu (časová razítka, dávka, platnost, hash) doplňuje vzor; surrogate klíč generuje databáze.')}
+            {t('Vygenerováno podle vzoru {pattern} pro {dialect}. Standardní sloupce bez výrazu (časová razítka, dávka, platnost, hash) doplňuje vzor; surrogate klíč generuje databáze.', { pattern: pattern?.label ?? mapping.pattern, dialect: dialectLabel(dialect) })}
           </p>
           <SqlOutput sql={generated.sql} problems={generated.sql ? [] : generated.problems} dialect={dialect} fileName={`${mapping.id}.sql`} />
         </>

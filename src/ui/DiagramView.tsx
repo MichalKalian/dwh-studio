@@ -182,7 +182,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
       maxY = Math.max(maxY, p.y + boxHeight(b.table, display));
     }
     const pad = 40;
-    const k = Math.max(0.2, Math.min(1.2, (el.clientWidth - pad * 2) / (maxX - minX), (el.clientHeight - pad * 2) / (maxY - minY)));
+    const k = Math.max(0.05, Math.min(1.2, (el.clientWidth - pad * 2) / (maxX - minX), (el.clientHeight - pad * 2) / (maxY - minY)));
     setView({ k, x: pad - minX * k + (el.clientWidth - pad * 2 - (maxX - minX) * k) / 2, y: pad - minY * k });
   }, [positions, boxes, display]);
 
@@ -310,7 +310,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
     const rect = container.current!.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
-    const k = Math.max(0.15, Math.min(2.5, view.k * Math.exp(-e.deltaY * 0.0015)));
+    const k = Math.max(0.05, Math.min(2.5, view.k * Math.exp(-e.deltaY * 0.0015)));
     setView({ k, x: mx - ((mx - view.x) * k) / view.k, y: my - ((my - view.y) * k) / view.k });
   };
 
@@ -318,7 +318,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
     const el = container.current!;
     const cx = el.clientWidth / 2;
     const cy = el.clientHeight / 2;
-    const k = Math.max(0.15, Math.min(2.5, view.k * f));
+    const k = Math.max(0.05, Math.min(2.5, view.k * f));
     setView({ k, x: cx - ((cx - view.x) * k) / view.k, y: cy - ((cy - view.y) * k) / view.k });
   };
 
@@ -573,7 +573,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
             </label>
           )}
         </BarMenu>
-        {multi.size > 1 && <span className="small muted">{t('vybráno')} {multi.size}</span>}
+        {multi.size > 1 && <span className="small muted">{t('vybráno {n}', { n: multi.size })}</span>}
         <select
           className="focus-select"
           value=""
@@ -589,7 +589,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
         </select>
         {focus && (
           <span className="focus-chip" title={t('Diagram ukazuje jen část modelu')}>
-            {t('Jen')} {focus.label} · {tables.length}
+            {t('Jen {what} · {n}', { what: focus.label, n: tables.length })}
             <button title={t('Zobrazit zase celý diagram')} onClick={() => setFocus(undefined)}>
               ✕
             </button>

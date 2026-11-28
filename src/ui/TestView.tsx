@@ -283,7 +283,7 @@ export function TestView({ model, store, session, onSession }: Props) {
           onClick={() => runBatch(session.batch + 1)}
           title={t('Znovu načte testovací data tabulek bez generovaného klíče (staging) a spustí mappingy s dalším ID dávky. Tak se po úpravě dat ověří změny a nové verze SCD2.')}
         >
-          {t('Další dávka (')}{session.batch + 1})
+          {t('Další dávka ({n})', { n: session.batch + 1 })}
         </button>
       </ViewBar>
       <aside className="sidebar">
@@ -328,7 +328,7 @@ export function TestView({ model, store, session, onSession }: Props) {
           <>
             <h2>{t('Test v DuckDB')}</h2>
             <p className="muted">
-              {t('Vytvoří tabulky modelu v databázi DuckDB přímo v prohlížeči, načte testovací data a spustí mappingy v pořadí podle zdrojů. Nic se neinstaluje a data modelu neopouštějí prohlížeč; z internetu (')}{DUCKDB_SOURCE}{t(') se jen při prvním spuštění stáhne samotná databáze. Tabulku vyberete vlevo: uvidíte její data po testu, testovací data, očekávaný výsledek a kroky, které se jí týkaly.')}
+              {t('Vytvoří tabulky modelu v databázi DuckDB přímo v prohlížeči, načte testovací data a spustí mappingy v pořadí podle zdrojů. Nic se neinstaluje a data modelu neopouštějí prohlížeč; z internetu ({source}) se jen při prvním spuštění stáhne samotná databáze. Tabulku vyberete vlevo: uvidíte její data po testu, testovací data, očekávaný výsledek a kroky, které se jí týkaly.', { source: DUCKDB_SOURCE })}
             </p>
             {foreign && (
               <p className="warn-text small">
@@ -341,7 +341,7 @@ export function TestView({ model, store, session, onSession }: Props) {
                 {isDuckDbStarted() && t(' · běží')}
               </summary>
               <p className="muted">
-                {t('Když síť server')} {DUCKDB_SOURCE} {t('blokuje, stáhněte na jiném počítači tyto dva soubory (verze')} {DUCKDB_WASM_VERSION}{t('), uložte je do jedné složky a vyberte ji. Aplikace si složku zapamatuje.')}
+                {t('Když síť server {source} blokuje, stáhněte na jiném počítači tyto dva soubory (verze {version}), uložte je do jedné složky a vyberte ji. Aplikace si složku zapamatuje.', { source: DUCKDB_SOURCE, version: DUCKDB_WASM_VERSION })}
               </p>
               <ul className="muted">
                 {DUCKDB_FILE_URLS.map((u) => (

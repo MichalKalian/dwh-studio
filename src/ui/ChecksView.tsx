@@ -198,8 +198,7 @@ export function ChecksView({ model, store, issues, onOpenTable, onOpenMapping }:
 
       <details className="check-catalog">
         <summary>
-          {t('Všechny kontroly (')}{CHECKS.length}
-          {offCount > 0 && t(', vypnuté: {offCount}', { offCount })})
+          {offCount > 0 ? t('Všechny kontroly ({n}, vypnuté: {off})', { n: CHECKS.length, off: offCount }) : t('Všechny kontroly ({n})', { n: CHECKS.length })}
         </summary>
         {groups.map((group) => (
           <div key={group}>

@@ -432,7 +432,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
       </div>
       {pickedList.length > 0 && (
         <div className="bulk-bar row">
-          <strong>{t('Vybráno')} {pickedList.length}</strong>
+          <strong>{t('Vybráno {n}', { n: pickedList.length })}</strong>
           <input list="logical-types" placeholder={t('Datový typ')} value={bulkType} onChange={(e) => setBulkType(e.target.value)} />
           <button disabled={!bulkType.trim()} onClick={() => bulk({ type: bulkType.trim() })}>
             {t('Nastavit typ')}
@@ -709,7 +709,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
         >
           {t('Vytvořit s mappingem')}
         </button>
-        {nextTaken && <span className="warn-text small">{t('Tabulka')} {nextPreview?.table.code} {t('už existuje.')}</span>}
+        {nextTaken && <span className="warn-text small">{t('Tabulka {code} už existuje.', { code: nextPreview?.table.code ?? '' })}</span>}
       </form>
         </>
       )}
@@ -865,7 +865,7 @@ function ColumnLineage({ table, model, onSelect, onOpenMapping }: { table: Table
             ))}
           </select>
         </label>
-        <span className="muted small">{t('Zleva zdroje, vpravo vše, co se z')} {column ? t('tohoto sloupce') : t('této tabulky')} {t('plní. Klik na box otevře tabulku, klik na šipku mapping.')}</span>
+        <span className="muted small">{column ? t('Zleva zdroje, vpravo vše, co se z tohoto sloupce plní. Klik na box otevře tabulku, klik na šipku mapping.') : t('Zleva zdroje, vpravo vše, co se z této tabulky plní. Klik na box otevře tabulku, klik na šipku mapping.')}</span>
       </div>
       {flow.nodes.length > 1 ? (
         <FlowGraph
@@ -878,7 +878,7 @@ function ColumnLineage({ table, model, onSelect, onOpenMapping }: { table: Table
           onOpenMapping={openMapping}
         />
       ) : (
-        <p className="muted">{column ? t('Tento sloupec') : t('Tuto tabulku')} {t('zatím žádný mapping neplní ani nečte.')}</p>
+        <p className="muted">{column ? t('Tento sloupec zatím žádný mapping neplní ani nečte.') : t('Tuto tabulku zatím žádný mapping neplní ani nečte.')}</p>
       )}
       <h3 className="flow-title">{t('Sloupce: odkud se plní a co plní')}</h3>
       <p className="muted small">

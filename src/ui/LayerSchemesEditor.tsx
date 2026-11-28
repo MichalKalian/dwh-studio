@@ -1,3 +1,4 @@
+import { tj } from './rich.tsx';
 import { useState } from 'react';
 import { DELETE, ask } from './ask.tsx';
 import { activeScheme, assignBaseLayer, baseLayers, schemeIdFor, schemeProblems } from '../core/layers.ts';
@@ -181,7 +182,7 @@ export function LayerSchemesEditor({ model, store }: { model: Model; store: Mode
           </table>
           <div className="row">
             <button onClick={() => update({ ...draft.scheme, layers: [...draft.scheme.layers, { code: '', name: '', includes: [] }] })}>{t('+ Přidat vrstvu')}</button>
-            <span className="muted small">{t('Každá vrstva typů tabulek (')}{bases.join(', ')}{t(') patří právě do jednoho schématu; kliknutím ji přesunete.')}</span>
+            <span className="muted small">{t('Každá vrstva typů tabulek ({layers}) patří právě do jednoho schématu; kliknutím ji přesunete.', { layers: bases.join(', ') })}</span>
           </div>
           {problems.length > 0 && (
             <ul className="issues">
@@ -194,8 +195,7 @@ export function LayerSchemesEditor({ model, store }: { model: Model; store: Mode
           )}
           {editingActive && problems.length === 0 && (
             <p className="warn-text small">
-              {t('Toto členění je aktivní: uložením se tabulky přesunou do nových schémat, mappingy se přejmenují a odkazy')} <code>{t('schéma.tabulka')}</code>{' '}
-              {t('v Source SQL se přepíšou.')}
+              {tj('Toto členění je aktivní: uložením se tabulky přesunou do nových schémat, mappingy se přejmenují a odkazy {reference} v Source SQL se přepíšou.', { reference: <code>{t('schéma.tabulka')}</code> })}
             </p>
           )}
           <div className="row">

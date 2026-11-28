@@ -1,3 +1,4 @@
+import { tj } from './rich.tsx';
 import { useFlag } from './prefs.ts';
 import { activeScheme } from '../core/layers.ts';
 import { DEFAULT_MAPPING_TEMPLATE, mappingIdFor } from '../core/mappings.ts';
@@ -13,8 +14,7 @@ export function StandardsView({ model, store }: { model: Model; store: ModelStor
     <div className="page">
       <h2>{t('Standardy')}</h2>
       <p className="muted">
-        {t('Členění vrstev a typy tabulek s povinnými sloupci jsou standardy modelu. Upravují se zde a ukládají do')}{' '}
-        <code>{TABLE_TYPES_FILE}</code> {t('v repozitáři modelu.')}
+        {tj('Členění vrstev a typy tabulek s povinnými sloupci jsou standardy modelu. Upravují se zde a ukládají do {file} v repozitáři modelu.', { file: <code>{TABLE_TYPES_FILE}</code> })}
       </p>
       <LayerSchemesEditor model={model} store={store} />
 
@@ -100,7 +100,7 @@ export function SettingsView({ model, store }: { model: Model; store: ModelStore
               </select>
             </td>
             <td className="meaning">
-              {t('Vrstva je schéma v databázi: změna přesune tabulky do jiných schémat (DDL, plnění, názvy mappingů). Odkazy')} <code>{t('schéma.tabulka')}</code> {t('v Source SQL se přepíšou samy.')}
+              {tj('Vrstva je schéma v databázi: změna přesune tabulky do jiných schémat (DDL, plnění, názvy mappingů). Odkazy {reference} v Source SQL se přepíšou samy.', { reference: <code>{t('schéma.tabulka')}</code> })}
             </td>
           </tr>
           <tr>
@@ -163,7 +163,12 @@ export function SettingsView({ model, store }: { model: Model; store: ModelStore
               </div>
             </td>
             <td className="meaning">
-              {t('Zástupné symboly:')} <code>{'{layer}'}</code> {t('vrstva (schéma),')} <code>{'{table}'}</code> {t('kód tabulky,')} <code>{'{pattern}'}</code> {t('vzor plnění (FULL, INC, MERGE, SCD2). Například')} <code>{exampleId}</code>{t('. Mappingy s ručně zadaným ID se nepřejmenují.')}
+              {tj('Zástupné symboly: {layer} vrstva (schéma), {table} kód tabulky, {pattern} vzor plnění (FULL, INC, MERGE, SCD2). Například {example}. Mappingy s ručně zadaným ID se nepřejmenují.', {
+                layer: <code>{'{layer}'}</code>,
+                table: <code>{'{table}'}</code>,
+                pattern: <code>{'{pattern}'}</code>,
+                example: <code>{exampleId}</code>,
+              })}
             </td>
           </tr>
 
@@ -180,7 +185,7 @@ export function SettingsView({ model, store }: { model: Model; store: ModelStore
               <input id="set-autosave" type="checkbox" checked={!!m.autoSaveSql} onChange={(e) => set({ autoSaveSql: e.target.checked || undefined })} />
             </td>
             <td className="meaning">
-              {t('Při každém uložení modelu se přepíše složka')} <code>{t('generated/')}{m.sqlDialect}/</code> {t('(DDL po tabulkách, plnění po mappinzích), aby SQL v gitu odpovídalo modelu.')}
+              {tj('Při každém uložení modelu se přepíše složka {folder} (DDL po tabulkách, plnění po mappinzích), aby SQL v gitu odpovídalo modelu.', { folder: <code>generated/{m.sqlDialect}/</code> })}
             </td>
           </tr>
           <tr className="group">
@@ -202,11 +207,10 @@ export function SettingsView({ model, store }: { model: Model; store: ModelStore
           <tr>
             <th scope="row">{t('Formát modelu')}</th>
             <td className="value">
-              {t('verze')} {m.formatVersion}
-              {m.savedWith && <> {t('· uloženo v DWH Studio')} {m.savedWith}</>}
+              {m.savedWith ? t('verze {format} · uloženo v DWH Studio {app}', { format: m.formatVersion, app: m.savedWith }) : t('verze {format}', { format: m.formatVersion })}
             </td>
             <td className="meaning">
-              {t('Uloženo v souboru')} <code>{t('dwh-model.yaml')}</code>.
+              {tj('Uloženo v souboru {file}.', { file: <code>dwh-model.yaml</code> })}
             </td>
           </tr>
         </tbody>

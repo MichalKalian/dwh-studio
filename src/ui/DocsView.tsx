@@ -5,7 +5,7 @@ import { columnsCsv, modelDocHtml, scopeLabel, scopeModel, tablesCsv, type DocSc
 import { modelLayers, tableLayer } from '../core/layers.ts';
 import type { Model } from '../core/types.ts';
 import { downloadFile } from './SqlOutput.tsx';
-import { ViewBar } from './ViewBar.tsx';
+import { BarMenu, ViewBar } from './ViewBar.tsx';
 import { t } from '../core/i18n.ts';
 
 const fileName = (text: string) => text.replace(/[^\p{L}\p{N}_-]+/gu, '_').replace(/^_|_$/g, '');
@@ -71,25 +71,27 @@ export function DocsView({ model }: { model: Model }) {
             )}
           </select>
         </label>
-        <label className="inline">
-          {t('Diagram')}{' '}
-          <select value={diagramColumns} onChange={(e) => setDiagramColumns(e.target.value as ColumnDisplay)} title={t('Které sloupce ukazují tabulky v diagramu')}>
-            <option value="keys">{t('jen klíče')}</option>
-            <option value="all">{t('všechny sloupce')}</option>
-            <option value="none">{t('jen názvy tabulek')}</option>
-          </select>
-        </label>
-        <label className="inline check" title={t('Označí dokument jako návrh k připomínkám a doplní stavy rozpracovanosti a poznámky pro tým')}>
-          <input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} /> {t('jako návrh')}
-        </label>
-        <label className="inline check">
-          <input type="checkbox" checked={sql} onChange={(e) => setSql(e.target.checked)} /> {t('včetně Source SQL')}
-        </label>
-        <label className="inline check">
-          <input type="checkbox" checked={glossary} onChange={(e) => setGlossary(e.target.checked)} /> {t('včetně glosáře')}
-        </label>
+        <BarMenu label={t('Možnosti')} title={t('Co dokumentace obsahuje: sloupce v diagramu, režim návrhu, Source SQL a glosář')}>
+          <label className="check" title={t('Označí dokument jako návrh k připomínkám a doplní stavy rozpracovanosti a poznámky pro tým')}>
+            <input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} /> {t('jako návrh')}
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={sql} onChange={(e) => setSql(e.target.checked)} /> {t('včetně Source SQL')}
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={glossary} onChange={(e) => setGlossary(e.target.checked)} /> {t('včetně glosáře')}
+          </label>
+          <label title={t('Které sloupce ukazují tabulky v diagramu')}>
+            {t('Diagram')}
+            <select value={diagramColumns} onChange={(e) => setDiagramColumns(e.target.value as ColumnDisplay)}>
+              <option value="keys">{t('jen klíče')}</option>
+              <option value="all">{t('všechny sloupce')}</option>
+              <option value="none">{t('jen názvy tabulek')}</option>
+            </select>
+          </label>
+        </BarMenu>
         <span className="hint">
-          {scoped.tables.length} {t('tabulek ·')} {scoped.mappings.length} {t('mappingů')}
+          {t('{tables} tabulek · {mappings} mappingů', { tables: scoped.tables.length, mappings: scoped.mappings.length })}
         </span>
       </ViewBar>
       <ViewBar align="right">
@@ -99,12 +101,18 @@ export function DocsView({ model }: { model: Model }) {
         <button onClick={openInWindow} title={t('Otevře dokumentaci na nové kartě prohlížeče, odkud ji lze číst, vytisknout nebo uložit jako PDF')}>
           {t('Otevřít v novém okně')}
         </button>
-        <button onClick={() => downloadFile(`${base}-sloupce.csv`, columnsCsv(scoped), 'text/csv')} title={t('Jeden řádek na každý sloupec každé tabulky ve zvoleném rozsahu')}>
-          {t('Sloupce (CSV)')}
-        </button>
-        <button onClick={() => downloadFile(`${base}-tabulky.csv`, tablesCsv(scoped), 'text/csv')} title={t('Jeden řádek na tabulku ve zvoleném rozsahu, s mappingy a zdroji')}>
-          {t('Tabulky (CSV)')}
-        </button>
+        <select
+          value=""
+          title={t('Stáhne slovník jako CSV pro tabulkový procesor: jeden řádek na sloupec, nebo jeden řádek na tabulku (s mappingy a zdroji)')}
+          onChange={(e) => {
+            if (e.target.value === 'columns') downloadFile(`${base}-sloupce.csv`, columnsCsv(scoped), 'text/csv');
+            if (e.target.value === 'tables') downloadFile(`${base}-tabulky.csv`, tablesCsv(scoped), 'text/csv');
+          }}
+        >
+          <option value="">{t('Stáhnout CSV…')}</option>
+          <option value="columns">{t('Sloupce (CSV)')}</option>
+          <option value="tables">{t('Tabulky (CSV)')}</option>
+        </select>
       </ViewBar>
       {/* Scripts are allowed for the links inside the document; without allow-same-origin the frame still cannot reach the application. */}
       <iframe className="doc-preview" title={t('Náhled dokumentace')} srcDoc={html} sandbox="allow-scripts" />

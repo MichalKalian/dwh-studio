@@ -1,3 +1,4 @@
+import { tj } from './rich.tsx';
 import { useState } from 'react';
 import { DELETE, ask } from './ask.tsx';
 import { activeScheme, baseLayers, schemaOf } from '../core/layers.ts';
@@ -41,9 +42,16 @@ export function TableTypesEditor({ model, store }: { model: Model; store: ModelS
       </ViewBar>
       <h3>{t('Typy tabulek')}</h3>
       <p className="muted small">
-        {t('Typ určuje vrstvu tabulky, prefix a sufix jejího kódu a povinné (standardní) sloupce. Zástupné symboly v názvu a kódu sloupce:')}{' '}
-        <code>{'{base_code}'}</code> {t('kód tabulky bez prefixu a sufixu,')} <code>{'{code}'}</code> {t('celý kód,')} <code>{'{name}'}</code> {t('název tabulky,')}{' '}
-        <code>{'{source_base_code}'}</code> a <code>{'{source_name}'}</code> {t('totéž pro tabulku, kterou historizovaná tabulka historizuje. Role říká generátoru SQL, co do sloupce patří.')}
+        {tj(
+          'Typ určuje vrstvu tabulky, prefix a sufix jejího kódu a povinné (standardní) sloupce. Zástupné symboly v názvu a kódu sloupce: {base} kód tabulky bez prefixu a sufixu, {code} celý kód, {name} název tabulky, {sourceBase} a {sourceName} totéž pro tabulku, kterou historizovaná tabulka historizuje. Role říká generátoru SQL, co do sloupce patří.',
+          {
+            base: <code>{'{base_code}'}</code>,
+            code: <code>{'{code}'}</code>,
+            name: <code>{'{name}'}</code>,
+            sourceBase: <code>{'{source_base_code}'}</code>,
+            sourceName: <code>{'{source_name}'}</code>,
+          },
+        )}
       </p>
       {draft?.isNew && <TypeForm draft={draft} model={model} onChange={update} onSave={save} onCancel={() => setDraft(undefined)} />}
       {types.map((t) =>
@@ -323,7 +331,7 @@ function TypeForm({ draft, model, onChange, onSave, onCancel }: { draft: Draft; 
       )}
       {used > 0 && problems.length === 0 && (
         <p className="warn-text small">
-          {t('Typ používá')} {used} {t('tabulek. Uložením se jim přegenerují standardní sloupce a kódy podle prefixu a sufixu; vazby, mappingy, diagramy a testovací data se přizpůsobí. Odebraný sloupec z tabulek zmizí i s výrazy v mappingech.')}
+          {t('Typ používá {n} tabulek. Uložením se jim přegenerují standardní sloupce a kódy podle prefixu a sufixu; vazby, mappingy, diagramy a testovací data se přizpůsobí. Odebraný sloupec z tabulek zmizí i s výrazy v mappingech.', { n: used })}
         </p>
       )}
       <div className="row">

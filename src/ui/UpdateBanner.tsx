@@ -1,3 +1,4 @@
+import { tj } from './rich.tsx';
 import { useEffect, useState } from 'react';
 import { checkForUpdate, compareVersions, type ReleaseInfo } from '../core/version.ts';
 import changelog from '../../CHANGELOG.md?raw';
@@ -72,7 +73,7 @@ export function UpdateBanner() {
       {release && (
         <div className="update-banner">
           <span>
-            <b>{t('K dispozici je nová verze DWH Studio')} {release.version}</b> ({release.name}{t('). Používáte')} {__APP_VERSION__}.
+            {tj('{headline} ({name}). Používáte {current}.', { headline: <b>{t('K dispozici je nová verze DWH Studio {version}', { version: release.version })}</b>, name: release.name, current: __APP_VERSION__ })}
           </span>
           <details>
             <summary>{t('Co je nového')}</summary>
@@ -94,7 +95,7 @@ export function UpdateBanner() {
       {whatsNew && (
         <div className="modal-backdrop" onClick={() => setWhatsNew(undefined)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2>{t('Co je nového ve verzi')} {__APP_VERSION__}</h2>
+            <h2>{t('Co je nového ve verzi {version}', { version: __APP_VERSION__ })}</h2>
             <Notes text={whatsNew} />
             <button className="primary" onClick={() => setWhatsNew(undefined)}>
               {t('Rozumím')}

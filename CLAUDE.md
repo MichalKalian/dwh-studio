@@ -125,7 +125,8 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
 - **Jazyk aplikace (CZ + EN, ES, FR; rozhodnutí Michala: jen čeština a tři nejpoužívanější jazyky):** texty v kódu se píšou česky a obalují se `t('Český text', { param })` z
   `src/core/i18n.ts`; český text je klíč do tabulky `src/i18n/texts.ts` (řádek = překlady v pořadí EN, ES, FR).
   Konstanty mimo render značí `tx('…')` a přeloží se až při zobrazení (`t(x.label)`), tvary podle počtu dává
-  `tp(n, 'tabulka', 'tabulky', 'tabulek')`. Větu neskládej z kousků, dej ji celou s `{parametry}`. `i18n.test.ts` hlídá,
+  `tp(n, 'tabulka', 'tabulky', 'tabulek')`. Větu neskládej z kousků, dej ji celou s `{parametry}`; když jsou ve větě prvky
+  (`<code>`, odkaz), použij `tj('Text s {kód} uvnitř', { kód: <code>…</code> })` ze `src/ui/rich.tsx`. `i18n.test.ts` hlídá,
   že každý použitý text má všechny tři překlady, že tabulka nemá nepoužité řádky a že sedí `{parametry}`. Jazyk je
   předvolba prohlížeče (`useLanguage` v `prefs.ts`, čte ji `App.tsx`, takže se po změně překreslí vše), výchozí čeština.
   Přeložená je celá aplikace (UI i hlášky jádra: kontroly, problémy generátoru SQL, import, test); každý nový text piš rovnou
@@ -298,6 +299,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.39 – rozložení diagramu do více sloupců na vrstvu a rozložení podle vazeb
    ✅ 0.40 – odkaz na založení pull requestu z aktuální větve (GitHub, Azure DevOps), zapíná se v Nastavení
    ✅ 0.41 – zvýraznění tabulek a vazeb souvisejících s vybranou tabulkou, výřez na vše propojené
+   ✅ 0.42 – lišty všech pohledů na jednom řádku (nabídka Možnosti), oddálení diagramu pro stovky tabulek, celé věty v překladech
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

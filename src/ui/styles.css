@@ -2806,3 +2806,15 @@ table.usage-grid tr.usage-use td:first-child {
 .bar-menu-panel select {
   width: 170px;
 }
+.bar-menu-panel input:not([type='checkbox']) {
+  width: 170px;
+}
+
+/* On a dark page a dialog needs an edge and a darker veil to stand out */
+[data-theme='dark'] .modal-backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+[data-theme='dark'] .modal {
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.5);
+}

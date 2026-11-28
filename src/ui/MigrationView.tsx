@@ -57,7 +57,7 @@ export function MigrationView({ model, saved }: Props) {
           {t('Porovnat s')}
           <select value={other ? 'other' : 'saved'} onChange={(e) => e.target.value === 'saved' && setOther(undefined)}>
             <option value="saved">{t('posledním uloženým stavem')}</option>
-            {other && <option value="other">{t('složkou „')}{other.label}“</option>}
+            {other && <option value="other">{t('složkou „{label}“', { label: other.label })}</option>}
           </select>
         </label>
         <button
@@ -77,9 +77,10 @@ export function MigrationView({ model, saved }: Props) {
             ))}
           </select>
         </label>
-        <label className="inline check" title={t('Vypnuto: DROP TABLE a DROP COLUMN se zapíšou jen jako komentář, aby skript nesmazal data omylem.')}>
-          <input type="checkbox" checked={drops} onChange={(e) => setDrops(e.target.checked)} /> {t('včetně mazání (DROP)')}
-        </label>
+        <select value={drops ? 'drop' : 'comment'} onChange={(e) => setDrops(e.target.value === 'drop')} title={t('Jako komentář: DROP TABLE a DROP COLUMN se zapíšou jen jako komentář, aby skript nesmazal data omylem.')}>
+          <option value="comment">{t('Mazání jen jako komentář')}</option>
+          <option value="drop">{t('Včetně mazání (DROP)')}</option>
+        </select>
       </ViewBar>
       {error && <p className="warn-text">{error}</p>}
 
@@ -109,9 +110,9 @@ export function MigrationView({ model, saved }: Props) {
         </div>
       )}
 
-      <h3>{t('Co se změnilo (')}{changes.length})</h3>
+      <h3>{t('Co se změnilo ({n})', { n: changes.length })}</h3>
       {changes.length === 0 ? (
-        <p className="muted">{t('Model je stejný jako')} {other ? t('ve složce „{label}“', { label: other.label }) : t('poslední uložený stav')}.</p>
+        <p className="muted">{other ? t('Model je stejný jako ve složce „{label}“.', { label: other.label }) : t('Model je stejný jako poslední uložený stav.')}</p>
       ) : (
         groups.map((g) => (
           <div key={g}>
@@ -129,9 +130,9 @@ export function MigrationView({ model, saved }: Props) {
         ))
       )}
 
-      <h3>{t('Změnový skript (')}{migration.summary.length} {t('změn struktury)')}</h3>
+      <h3>{t('Změnový skript ({n} změn struktury)', { n: migration.summary.length })}</h3>
       {migration.summary.length === 0 ? (
-        <p className="muted">{t('Struktura tabulek je stejná jako')} {other ? t('ve složce „{label}“', { label: other.label }) : t('v posledním uloženém stavu')}.</p>
+        <p className="muted">{other ? t('Struktura tabulek je stejná jako ve složce „{label}“.', { label: other.label }) : t('Struktura tabulek je stejná jako v posledním uloženém stavu.')}</p>
       ) : (
         <>
           <SqlOutput sql={migration.sql} problems={migration.problems} dialect={dialect} fileName={`zmeny-${dialect}.sql`} />
