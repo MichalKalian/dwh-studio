@@ -265,6 +265,9 @@ komentář s autorem, licencí a přibalenými knihovnami a generuje `THIRD_PART
 v balíčku (commituj ho spolu s `dwh-studio.html`). Přidání knihovny s jinou než permisivní licencí (GPL apod.) by zveřejnění
 zkomplikovalo; nejdřív se zeptej.
 
+**Příspěvky:** odkaz „Podpořit vývoj“ na úvodní obrazovce a v README vede na Ko-fi (`SUPPORT` ve `vite.config.ts`,
+tlačítko Sponsor u repa zapíná `.github/FUNDING.yml`). Je to jen odkaz, do `connect-src` nepatří.
+
 ## Dokumentace
 `README.md` (úvod pro GitHub), `docs/uzivatelska-prirucka.md` (pro uživatele, se snímky z `docs/img`),
 `docs/format-modelu.md` (YAML soubory a konflikty v gitu), `docs/vyvoj.md` (pro vývojáře) a `SECURITY.md`.

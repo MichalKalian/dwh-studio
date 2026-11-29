@@ -157,6 +157,7 @@ export const TEXTS: Record<string, Row> = {
   ],
   'Velký demo model (104 tabulek)': ['Large demo model (104 tables)', 'Modelo de demostración grande (104 tablas)', 'Grand modèle de démonstration (104 tables)'],
   'verze {version}': ['version {version}', 'versión {version}', 'version {version}'],
+  'Podpořit vývoj': ['Support the development', 'Apoyar el desarrollo', 'Soutenir le développement'],
   'Klávesové zkratky': ['Keyboard shortcuts', 'Atajos de teclado', 'Raccourcis clavier'],
   'Klávesové zkratky (? nebo F1)': ['Keyboard shortcuts (? or F1)', 'Atajos de teclado (? o F1)', 'Raccourcis clavier (? ou F1)'],
   'Všude': ['Everywhere', 'En todas partes', 'Partout'],

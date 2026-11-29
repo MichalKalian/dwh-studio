@@ -73,6 +73,11 @@ anglický text v souboru [LICENSE](LICENSE).
 
 Licence knihoven, ze kterých je aplikace sestavená, jsou v [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+## Podpořte vývoj
+
+DWH Studio vzniká ve volném čase a je zdarma. Jestli vám šetří práci, můžete vývoj podpořit drobným
+příspěvkem na [ko-fi.com/michalkalian](https://ko-fi.com/michalkalian).
+
 ## Stav projektu
 
 Ověřené spuštěním je SQL pro DuckDB a PostgreSQL. SQL pro Oracle, MS SQL, Databricks a Snowflake vzniká ze

@@ -9,6 +9,8 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 const AUTHOR = 'Michal Kalian';
 const HOME = 'https://github.com/MichalKalian/dwh-studio';
 const YEAR = 2026;
+// Where a user can send the author a small contribution; a plain link, the application sends nothing.
+const SUPPORT = 'https://ko-fi.com/michalkalian';
 
 /**
  * The application is handed around as one file, so the file itself says whose it is and under
@@ -94,6 +96,7 @@ export default defineConfig({
     __APP_AUTHOR__: JSON.stringify(AUTHOR),
     __APP_YEAR__: JSON.stringify(String(YEAR)),
     __APP_HOME__: JSON.stringify(HOME),
+    __APP_SUPPORT__: JSON.stringify(SUPPORT),
   },
   test: {
     include: ['src/**/*.test.ts'],

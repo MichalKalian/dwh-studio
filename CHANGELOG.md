@@ -5,6 +5,7 @@ Formát: `## <verze> – <datum>` a odrážky.
 
 ## 0.44.1 – 2026-11-29
 
+- Na úvodní obrazovce je odkaz „Podpořit vývoj“ (Ko-fi). Je to obyčejný odkaz; aplikace sama nic neodesílá.
 - Aplikace je zveřejněná pod licencí MIT s dodatkem Commons Clause: smí se zdarma používat, upravovat a šířit, nesmí se prodávat. Autor a licence jsou uvedené na úvodní obrazovce a přímo v souboru `dwh-studio.html`, spolu se seznamem knihoven, ze kterých je sestavený.
 
 ## 0.44.0 – 2026-11-29
