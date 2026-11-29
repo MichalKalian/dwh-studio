@@ -259,6 +259,12 @@ rozbije. Používej seznamy objektů. Při změně formátu zvyš `MODEL_FORMAT_
 Bez externích UI knihoven kromě CodeMirroru 6 pro editor SQL (`src/ui/SqlEditor.tsx`): diagram je vlastní SVG,
 styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~1,3 MB, z toho CodeMirror asi 400 kB a DuckDB API s Arrow asi 210 kB).
 
+## Dokumentace
+`README.md` (úvod pro GitHub), `docs/uzivatelska-prirucka.md` (pro uživatele, se snímky z `docs/img`),
+`docs/format-modelu.md` (YAML soubory a konflikty v gitu), `docs/vyvoj.md` (pro vývojáře) a `SECURITY.md`.
+Při změně ovládání nebo přidání funkce uprav i příručku; snímky přegeneruje `npm run docs:screenshots`
+(`e2e/screenshots.ts`, po `npm run build`). Dokumentace je česky.
+
 ## Příkazy
 ```bash
 npm install
