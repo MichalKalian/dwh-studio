@@ -5,6 +5,7 @@ import { createContext as createModelContext, createTable, findTableType, update
 import { WORK_STATUSES, type WorkStatus } from '../core/types.ts';
 import type { Model } from '../core/types.ts';
 import type { Issue } from '../core/validate.ts';
+import { blocking, impactLines, tableImpact } from '../core/impact.ts';
 import { ImportDialog } from './ImportDialog.tsx';
 import { useKeys } from './shortcuts.tsx';
 import { LayerHeading, listKeyDown, useFolded } from './LayerList.tsx';
@@ -289,7 +290,15 @@ function BulkBar({ model, tables, onAll, onApply, onDelete }: { model: Model; ta
         className="danger"
         disabled={none}
         onClick={async () => {
-          if (await ask.confirm(t('Smazat {n} vybraných tabulek?', { n: tables.length }), DELETE)) onDelete(tables.map((t) => t.uid!));
+          // Dependencies inside the selection go with it; what stays in the model and would break is listed.
+          const going = new Set(tables.map((x) => x.code));
+          const affected = tables.flatMap((x) =>
+            blocking(tableImpact(model, x))
+              .filter((i) => i.kind !== 'data' && !(i.table && going.has(i.table)))
+              .map((i) => ({ ...i, text: `${x.code}: ${i.text}` })),
+          );
+          const detail = affected.length ? `\n\n${t('Na tabulkách závisí:')}\n${impactLines(affected)}\n\n${t('Vazby a mappingy se nesmažou: zůstanou v modelu rozbité a ohlásí je Kontrola.')}` : '';
+          if (await ask.confirm(t('Smazat {n} vybraných tabulek?', { n: tables.length }) + detail, DELETE)) onDelete(tables.map((x) => x.uid!));
         }}
       >
         {t('Smazat vybrané')}

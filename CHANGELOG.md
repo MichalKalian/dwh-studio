@@ -3,6 +3,13 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.43.0 – 2026-11-29
+
+- Dopad změny: editor tabulky má novou sekci „Dopad změny“, která ukazuje, co na tabulce a na každém jejím sloupci závisí – vazby z jiných tabulek, mappingy, které ji plní nebo z ní čtou, sloupce, které se z ní počítají, tabulky dál po toku dat, historizovaná tabulka a testovací data. Z každé položky jde závislou tabulku nebo mapping rovnou otevřít.
+- Najde i sloupec, který se v Source SQL jen čte (ve spojení nebo podmínce) a žádný výstup se z něj nepočítá.
+- Před smazáním tabulky nebo sloupce se dialog zeptá s výpisem toho, co na nich závisí, a upozorní, že vazby a mappingy se nesmažou, jen zůstanou rozbité. Sloupec, na kterém nic nezávisí, se smaže hned jako dosud.
+- Hromadné smazání tabulek vypíše jen závislosti, které v modelu zůstanou (ne ty mezi mazanými tabulkami).
+
 ## 0.42.0 – 2026-11-28
 
 - Lišty všech pohledů jsou na jednom řádku i v užším okně. Generované SQL a Dokumentace mají občasné volby v nabídce „Možnosti“ (schémata, cizí klíče, popisy, parametry běhu; režim návrhu, Source SQL, glosář, sloupce v diagramu), dvě tlačítka CSV v Dokumentaci jsou jeden výběr „Stáhnout CSV…“ a zaškrtávátka v pohledech Sloupce a Porovnání verzí nahradily výběry.

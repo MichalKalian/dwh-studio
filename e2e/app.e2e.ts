@@ -270,7 +270,7 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     await app.click('Tables');
     await app.page.evaluate(() => ([...document.querySelectorAll('.table-item')].find((x) => x.querySelector('.code')!.textContent === 'CUST') as HTMLElement).click());
     await sleep(300);
-    expect((await app.texts('.sections button')).map((b) => b.replace(/ \(.*/, ''))).toEqual(['Columns', 'Relations', 'Mappings', 'Data flow', 'DDL', 'Checks']);
+    expect((await app.texts('.sections button')).map((b) => b.replace(/ \(.*/, ''))).toEqual(['Columns', 'Relations', 'Mappings', 'Data flow', 'Impact of a change', 'DDL', 'Checks']);
     expect(await app.page.$$eval('.columns-grid td.cell-finding.info textarea', (a) => [...new Set(a.map((x) => (x as HTMLTextAreaElement).placeholder))])).toEqual(['⚠ description missing']);
     expect(await app.page.$eval('.props textarea', (a) => (a as HTMLTextAreaElement).value)).toBe('Bank customers');
     expect(await app.texts('.chip.area-chip')).toEqual(expect.arrayContaining([expect.stringContaining('Zákazník')]));
@@ -369,6 +369,43 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     await app.page.$eval('.usage-grid tr.usage-use button.link', (b) => (b as HTMLElement).click());
     await sleep(300);
     expect(await app.texts('.editor-head h2')).toEqual(expect.arrayContaining([expect.stringContaining('Customer')]));
+  });
+
+  it('shows the impact of a change and asks before deleting what something depends on', async () => {
+    await demo();
+    await app.openTable('CUST');
+    await app.click('Dopad změny');
+    const items = await app.texts('.impact-list li');
+    expect(items.some((x) => x.startsWith('Vazba z tabulky ACC (CUST_KEY → CUST_KEY)'))).toBe(true);
+    expect(items.some((x) => x.startsWith('Mapping CORE_CUST_MERGE tuto tabulku plní'))).toBe(true);
+    const email = await app.page.$$eval('.impact-grid tbody tr', (rows) => rows.find((r) => r.querySelector('code')!.textContent === 'EMAIL')!.textContent);
+    expect(email).toContain('Počítá se z něj CUST_H.EMAIL');
+    if (process.env.SHOTS) await app.page.screenshot({ path: join(process.env.SHOTS, 'impact.png') });
+    // A click on a dependent opens it.
+    await app.page.$eval('.impact-list button.link', (b) => (b as HTMLElement).click());
+    await sleep(300);
+    expect((await app.texts('.editor-head h2'))[0]).not.toContain('Customer ●');
+
+    // Deleting a column something depends on asks with the list; one nothing depends on goes without a question.
+    await app.openTable('CUST');
+    await app.click('Sloupce (');
+    const remove = (code: string) =>
+      app.page.evaluate((c) => {
+        const row = [...document.querySelectorAll('.columns-grid tbody tr:not(.fold-row)')].find((r) => [...r.querySelectorAll('input')].some((i) => i.value === c))!;
+        (row.querySelector('td.actions button:last-child') as HTMLElement).click();
+      }, code);
+    await remove('EMAIL');
+    await sleep(500);
+    expect(app.dialogs).toHaveLength(1);
+    expect(app.dialogs[0]).toMatch(/^Smazat sloupec EMAIL\?\n\nNa sloupcích závisí:\n• EMAIL: /);
+    expect(app.dialogs[0]).toContain('EMAIL: Mapping CORE_CUST_MERGE má pro sloupec výraz');
+    await app.setValue('.add-row input', 'Loyalty Number');
+    await app.click('+ Přidat sloupec');
+    await sleep(500);
+    await remove('LOYALTY_NUM');
+    await sleep(400);
+    expect(app.dialogs).toHaveLength(1);
+    expect(await app.page.$$eval('.columns-grid tbody input', (i) => i.map((x) => (x as HTMLInputElement).value))).not.toContain('LOYALTY_NUM');
   });
 
   it('folds the standard columns behind the first row of a grid', async () => {
@@ -602,7 +639,11 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     await app.openTable('CARD');
     await app.click('Smazat');
     await sleep(300);
-    expect(app.dialogs).toEqual(['Smazat tabulku CARD?']);
+    // The question lists what depends on the table and what a delete leaves broken.
+    expect(app.dialogs).toHaveLength(1);
+    expect(app.dialogs[0]).toMatch(/^Smazat tabulku CARD\?\n\nNa tabulce závisí:\n• /);
+    expect(app.dialogs[0]).toContain('• Mapping CORE_CARD_MERGE tuto tabulku plní');
+    expect(app.dialogs[0]).toContain('Vazby a mappingy se nesmažou');
     expect(await app.page.$('.ask-dialog')).toBeNull();
     expect(await app.texts('.table-item .code')).not.toContain('CARD');
     // A prompt takes the typed text.

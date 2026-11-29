@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { DELETE, ask } from './ask.tsx';
 import { deriveTable, suggestedNextType } from '../core/derive.ts';
+import { blocking, columnImpact, impactLines, tableImpact, type ImpactItem } from '../core/impact.ts';
 import { dataFlow, tableColumnLineage } from '../core/lineage.ts';
 import {
   baseCodeOf,
@@ -118,7 +119,26 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
   /** Indices of the columns ticked for a bulk action. */
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [bulkType, setBulkType] = useState('');
-  const SECTIONS = ['columns', 'relations', 'mappings', 'lineage', 'ddl', 'checks'];
+  const SECTIONS = ['columns', 'relations', 'mappings', 'lineage', 'impact', 'ddl', 'checks'];
+  /** What depends on the table; the count is on the tab of the section, the list is asked about before a delete. */
+  const dependents = useMemo(() => tableImpact(model, table), [model, table]);
+  const KEPT_BROKEN = t('Vazby a mappingy se nesmažou: zůstanou v modelu rozbité a ohlásí je Kontrola.');
+  /** Removes columns; when something depends on them, it is listed and confirmed first. */
+  const removeColumns = async (indices: number[]): Promise<boolean> => {
+    // The copy in the historized table goes with the column by itself; that alone breaks nothing.
+    const affected = indices.flatMap((i) =>
+      blocking(columnImpact(model, table, table.columns[i].code))
+        .filter((item) => item.kind !== 'history')
+        .map((item) => ({ ...item, text: `${table.columns[i].code}: ${item.text}` })),
+    );
+    const question = indices.length === 1 ? t('Smazat sloupec {code}?', { code: table.columns[indices[0]].code }) : t('Smazat {n} vybraných sloupců?', { n: indices.length });
+    if (affected.length || indices.length > 1) {
+      const detail = affected.length ? `\n\n${t('Na sloupcích závisí:')}\n${impactLines(affected)}\n\n${KEPT_BROKEN}` : '';
+      if (!(await ask.confirm(question + detail, DELETE))) return false;
+    }
+    setColumns(table.columns.filter((_, i) => !indices.includes(i)));
+    return true;
+  };
   useKeys((e) => {
     if (!e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.code === 'KeyC') {
@@ -155,8 +175,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
       focusColumn(to);
     } else if (e.altKey && e.key === 'Delete') {
       e.preventDefault();
-      setColumns(table.columns.filter((_, j) => j !== index));
-      focusColumn(Math.min(index, table.columns.length - 2));
+      void removeColumns([index]).then((removed) => removed && focusColumn(Math.min(index, table.columns.length - 2)));
     }
   };
   /** Drag and drop of rows: the dragged row and where it would land (index to insert before). */
@@ -178,9 +197,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
   const moveColumn = (index: number, delta: number) => moveTo([index], delta < 0 ? index - 1 : index + 2);
   const bulk = (patch: Partial<Column>) => setColumns(table.columns.map((c, i) => (picked.has(i) && editable(i) ? { ...c, ...patch } : c)));
   const bulkDelete = async () => {
-    if (!(await ask.confirm(t('Smazat {n} vybraných sloupců?', { n: pickedList.length }), DELETE))) return;
-    setColumns(table.columns.filter((_, i) => !(picked.has(i) && editable(i))));
-    setPicked(new Set());
+    if (await removeColumns(pickedList.filter(editable))) setPicked(new Set());
   };
   const drop = () => {
     if (dragged !== undefined && dropAt !== undefined) moveTo(picked.has(dragged) ? pickedList : [dragged], dropAt);
@@ -275,7 +292,9 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
           <button
             className="danger"
             onClick={async () => {
-              if (await ask.confirm(`Smazat tabulku ${table.code}?`, DELETE)) {
+              const affected = blocking(dependents);
+              const detail = affected.length ? `\n\n${t('Na tabulce závisí:')}\n${impactLines(affected)}\n\n${KEPT_BROKEN}` : '';
+              if (await ask.confirm(t('Smazat tabulku {code}?', { code: table.code }) + detail, DELETE)) {
                 store.actions.deleteTable(table.uid!);
                 onSelect(undefined);
               }
@@ -415,6 +434,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
             ['relations', t('Vazby ({n})', { n: table.relations.length })],
             ['mappings', t('Mappingy ({n})', { n: model.mappings.filter((m) => m.target === table.code).length })],
             ['lineage', t('Tok dat')],
+            ['impact', t('Dopad změny ({n})', { n: dependents.length })],
             ['ddl', 'DDL'],
             ['checks', t('Kontrola ({n})', { n: issues.length })],
           ] as const
@@ -614,7 +634,7 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                       <button title={t('Dolů')} onClick={() => moveColumn(i, 1)}>
                         ↓
                       </button>
-                      <button title={t('Odebrat')} onClick={() => setColumns(table.columns.filter((_, j) => j !== i))}>
+                      <button title={t('Odebrat')} onClick={() => void removeColumns([i])}>
                         ✕
                       </button>
                     </>
@@ -725,6 +745,8 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
 
       {section === 'lineage' && <ColumnLineage table={table} model={model} onSelect={onSelect} onOpenMapping={onOpenMapping} />}
 
+      {section === 'impact' && <Impact table={table} model={model} dependents={dependents} onSelect={onSelect} onOpenMapping={onOpenMapping} />}
+
       {section === 'checks' &&
         (issues.length > 0 ? (
           <ul className="issues">
@@ -828,6 +850,60 @@ function Relations({ table, model, commit, onSelect, findings }: { table: Table;
         </button>
         <span className="muted small">{t('Chybějící sloupce cizího klíče se přidají automaticky.')}</span>
       </div>
+    </>
+  );
+}
+
+/** What depends on the table and on each of its columns: what a rename has to follow and what a delete breaks. */
+function Impact({ table, model, dependents, onSelect, onOpenMapping }: { table: Table; model: Model; dependents: ImpactItem[]; onSelect: (code?: string) => void; onOpenMapping: (uid?: string) => void }) {
+  const byColumn = useMemo(() => table.columns.map((c) => ({ column: c, items: columnImpact(model, table, c.code) })).filter((x) => x.items.length > 0), [model, table]);
+  const item = (i: ImpactItem, n: number) => (
+    <li key={n}>
+      {i.text}
+      {i.table && model.tables.some((x) => x.code === i.table) && (
+        <button className="link small" title={t('Otevřít tabulku')} onClick={() => onSelect(i.table)}>
+          {i.table}
+        </button>
+      )}
+      {i.mapping && (
+        <button className="link small" title={t('Otevřít mapping')} onClick={() => onOpenMapping(model.mappings.find((m) => m.id === i.mapping)?.uid)}>
+          {i.mapping}
+        </button>
+      )}
+    </li>
+  );
+  return (
+    <>
+      <p className="muted small">
+        {t('Co na tabulce a jejích sloupcích závisí. Přejmenování se do vazeb, mappingů a historie propíše samo a přepis Source SQL aplikace nabídne; smazání nechá vazby a mappingy rozbité. Před smazáním se na totéž zeptá i dialog.')}
+      </p>
+      <h3 className="flow-title">{t('Tabulka {code}', { code: table.code })}</h3>
+      {dependents.length === 0 ? <p className="muted">{t('Na tabulce nic nezávisí.')}</p> : <ul className="impact-list">{dependents.map(item)}</ul>}
+      <h3 className="flow-title">{t('Sloupce')}</h3>
+      {byColumn.length === 0 ? (
+        <p className="muted">{t('Na žádném sloupci nic nezávisí.')}</p>
+      ) : (
+        <table className="grid compact impact-grid">
+          <thead>
+            <tr>
+              <th>{t('Sloupec')}</th>
+              <th>{t('Co na něm závisí')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {byColumn.map(({ column, items }) => (
+              <tr key={column.code}>
+                <td>
+                  <code>{column.code}</code>
+                </td>
+                <td>
+                  <ul className="impact-list">{items.map(item)}</ul>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </>
   );
 }

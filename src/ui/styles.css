@@ -2818,3 +2818,19 @@ table.usage-grid tr.usage-use td:first-child {
   border: 1px solid var(--border-strong);
   box-shadow: 0 10px 40px rgb(0 0 0 / 0.5);
 }
+
+/* Impact of a change: what depends on a table and its columns */
+.impact-list {
+  margin: 0;
+  padding-left: 18px;
+}
+.impact-list li {
+  padding: 1px 0;
+}
+.impact-list button.link {
+  margin-left: 8px;
+}
+table.impact-grid td:first-child {
+  width: 220px;
+  vertical-align: top;
+}

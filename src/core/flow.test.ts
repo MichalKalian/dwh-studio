@@ -3,6 +3,7 @@ import { columnUsage, unifyDescriptions, usageCounts } from './columnusage.ts';
 import { deriveTable, suggestedNextType } from './derive.ts';
 import { boxHeight, layoutByRelations, layoutDiagram, relatedTables } from './diagram.ts';
 import { createLargeExample, createCoreExample as createExampleModel } from './example.ts';
+import { blocking, columnImpact, impactLines, tableImpact } from './impact.ts';
 import { humanizeName, importTable, logicalType, parseColumnList, parseDdl, parseImport } from './importer.ts';
 import { LINEAGE_DIAGRAM, dataFlow, layoutLineage, lineageChain, lineageEdges, lineageLevels, lineageTables } from './lineage.ts';
 import { loadSql } from './sqlgen.ts';
@@ -386,5 +387,43 @@ describe('tables tied to a selected one', () => {
     expect(all.size).toBeGreaterThan(direct.size);
     expect([...relatedTables(model.tables, ['NOWHERE'], true)]).toEqual(['NOWHERE']);
     expect(relatedTables(model.tables, [], true).size).toBe(0);
+  });
+});
+
+describe('impact of a change', () => {
+  const model = exampleModel();
+  const table = (code: string) => model.tables.find((t) => t.code === code)!;
+  const texts = (items: { text: string }[]) => items.map((i) => i.text);
+
+  it('lists what depends on a table', () => {
+    const impact = texts(tableImpact(model, table('CUST')));
+    expect(impact).toEqual(
+      expect.arrayContaining([
+        'Vazba z tabulky ACC (CUST_KEY → CUST_KEY)',
+        'Historizovaná tabulka CUST_H se z ní synchronizuje',
+        'Mapping CORE_CUST_MERGE tuto tabulku plní',
+        'Mapping HIST_CUST_H_SCD2 z ní čte a plní tabulku CUST_H',
+        'Mapping MART_D_CUST_SCD2 z ní čte a plní tabulku D_CUST',
+      ]),
+    );
+    // A staging table with test data: its data go with it, and everything loaded from it is named.
+    const stage = texts(tableImpact(model, table('STG_CUST')));
+    expect(stage.some((x) => /^Testovací data \(\d+ řádků\)$/.test(x))).toBe(true);
+    expect(stage).toContain('Mapping CORE_CUST_MERGE z ní čte a plní tabulku CUST');
+    expect(stage.find((x) => x.startsWith('Dál po toku dat ovlivní:'))).toContain('D_CUST');
+    // Nothing depends on a table nobody reads or refers to.
+    expect(blocking(tableImpact({ ...model, mappings: [], testData: [], expected: [] }, table('CUST_H')))).toEqual([]);
+  });
+
+  it('lists what depends on a column', () => {
+    const email = texts(columnImpact(model, table('CUST'), 'EMAIL'));
+    expect(email).toEqual(expect.arrayContaining(['Mapping CORE_CUST_MERGE má pro sloupec výraz', 'Počítá se z něj CUST_H.EMAIL (mapping HIST_CUST_H_SCD2)', 'Sloupec je i v historizované tabulce CUST_H; změna se do ní propíše']));
+    const key = columnImpact(model, table('CUST'), 'CUST_KEY');
+    expect(texts(key)).toEqual(expect.arrayContaining(['Je primární klíč tabulky', 'Vazba z ACC.CUST_KEY']));
+    expect(blocking(key).some((i) => i.kind === 'key')).toBe(false);
+    // A column used only to join in a Source SQL is still found.
+    expect(texts(columnImpact(model, table('REF_CNTRY'), 'CNTRY_CD'))).toContain('Source SQL mappingu CORE_CUST_MERGE sloupec čte');
+    expect(impactLines(tableImpact(model, table('CUST')), 2).split('\n')).toHaveLength(3);
+    expect(impactLines([])).toBe('');
   });
 });

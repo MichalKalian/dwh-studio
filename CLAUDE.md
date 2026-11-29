@@ -135,6 +135,10 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   **Nepřekládá se nic, co vkládá nebo může vložit uživatel** (přání Michala): názvy a popisy v modelu, názvy typů tabulek,
   vrstev, oblastí a pojmů glosáře, SQL. Nepřekládá se ani generované SQL včetně komentářů v něm, kostra Source SQL,
   dokumentace (`docs.ts`), změnový skript, šablona importu (`importTemplate`) a `CHANGELOG.md`. Testy (jednotkové i v prohlížeči) běží česky.
+- **Dopad změny** (`src/core/impact.ts`): `tableImpact` a `columnImpact` vracejí, co na tabulce nebo sloupci závisí (vazby,
+  mappingy, odvozené sloupce, tok dat, historie, testovací data; čtení sloupce v Source SQL hledá přes `pendingSqlChanges`).
+  Editor tabulky je ukazuje v sekci „Dopad změny“ a před smazáním tabulky nebo sloupce se na ně ptá (`blocking`, `impactLines`).
+  Smazání vazby ani mappingy nemaže, nechá je rozbité; novou destruktivní akci napoj na stejný dotaz.
 - **Užití sloupců** (`src/core/columnusage.ts`, pohled `ColumnsView.tsx`, podzáložka u Tabulek): sloupce se stejným kódem jsou
   tentýž údaj; pohled ukazuje počet užití, výskyty a popisy a `unifyDescriptions` dá jeden popis všem výskytům (jen sloupcům
   `origin: user`, standardní a historizované se řídí typem a zdrojovou tabulkou). V mřížce sloupců je počet užití ve sloupci „Užití“.
@@ -300,6 +304,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.40 – odkaz na založení pull requestu z aktuální větve (GitHub, Azure DevOps), zapíná se v Nastavení
    ✅ 0.41 – zvýraznění tabulek a vazeb souvisejících s vybranou tabulkou, výřez na vše propojené
    ✅ 0.42 – lišty všech pohledů na jednom řádku (nabídka Možnosti), oddálení diagramu pro stovky tabulek, celé věty v překladech
+   ✅ 0.43 – dopad změny: co závisí na tabulce a sloupci, dotaz s výpisem před smazáním
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.
