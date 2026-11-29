@@ -89,7 +89,7 @@ export function Welcome({ store, onError }: { store: ModelStore; onError: (e: un
         <p className="version">
           {t('verze {version}', { version: __APP_VERSION__ })} · © {__APP_YEAR__} {__APP_AUTHOR__} ·{' '}
           <a href={`${__APP_HOME__}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">
-            MIT License
+            MIT License + Commons Clause
           </a>
         </p>
       </div>

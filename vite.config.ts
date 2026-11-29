@@ -12,7 +12,7 @@ const YEAR = 2026;
 
 /**
  * The application is handed around as one file, so the file itself says whose it is and under
- * which licence (the MIT licence asks for the notice in every copy), and which libraries are
+ * which licence (MIT with the Commons Clause; both ask for their notice in every copy), and which libraries are
  * built into it. Their licences in full are written to THIRD_PARTY_NOTICES.md by the same build,
  * from the modules that really ended up in the bundle.
  */

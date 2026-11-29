@@ -2,7 +2,7 @@
   "name": "dwh-studio",
   "version": "0.44.1",
   "private": true,
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "Michal Kalian",
   "homepage": "https://github.com/MichalKalian/dwh-studio",
   "description": "DWH Studio – webový modelovací nástroj pro datové sklady, model ukládá do YAML.",

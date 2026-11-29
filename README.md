@@ -61,9 +61,15 @@ Bez vlastního modelu si aplikaci vyzkoušíte tlačítkem **Vyzkoušet demo mod
 
 ## Licence
 
-DWH Studio je volně dostupné pod [licencí MIT](LICENSE). Autorem je Michal Kalian. Aplikaci smíte používat,
-upravovat i šířit dál, i komerčně; podmínkou je ponechat v kopiích uvedení autora a text licence. Soubor
-`dwh-studio.html` obojí nese v sobě.
+DWH Studio je volně dostupné pod [licencí MIT s dodatkem Commons Clause](LICENSE). Autorem je Michal Kalian.
+
+- **Smíte** aplikaci zdarma používat (i v práci a ve firmě), upravovat a šířit dál.
+- **Nesmíte** ji prodávat: ani samotnou aplikaci, ani placenou službu (hosting, podporu), jejíž hodnota stojí
+  hlavně na ní.
+- V kopiích musí zůstat uvedení autora a text licence. Soubor `dwh-studio.html` obojí nese v sobě.
+
+Kvůli zákazu prodeje nejde o open source ve smyslu definice OSI; zdrojový kód je ale veřejný. Rozhodující je
+anglický text v souboru [LICENSE](LICENSE).
 
 Licence knihoven, ze kterých je aplikace sestavená, jsou v [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

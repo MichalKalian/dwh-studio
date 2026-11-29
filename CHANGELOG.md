@@ -5,7 +5,7 @@ Formát: `## <verze> – <datum>` a odrážky.
 
 ## 0.44.1 – 2026-11-29
 
-- Aplikace je zveřejněná pod licencí MIT. Autor a licence jsou uvedené na úvodní obrazovce a přímo v souboru `dwh-studio.html`, spolu se seznamem knihoven, ze kterých je sestavený.
+- Aplikace je zveřejněná pod licencí MIT s dodatkem Commons Clause: smí se zdarma používat, upravovat a šířit, nesmí se prodávat. Autor a licence jsou uvedené na úvodní obrazovce a přímo v souboru `dwh-studio.html`, spolu se seznamem knihoven, ze kterých je sestavený.
 
 ## 0.44.0 – 2026-11-29
 
