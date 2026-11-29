@@ -3,6 +3,7 @@ import { activeScheme, schemeProblems } from './layers.ts';
 import { loadPlan } from './loadplan.ts';
 import { orphanColumns } from './mappings.ts';
 import { loadSql, physicalType } from './sqlgen.ts';
+import { isFileId, isIdentifier, isSafeType, oneLine } from './safe.ts';
 import { columnRoles, endsWithPeriod, findTableType } from './tables.ts';
 import { testDataSql } from './testdata.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS, type Model, type Table } from './types.ts';
@@ -25,6 +26,7 @@ export interface Check {
  */
 export const CHECKS = [
   { id: 'table_code', level: 'error', group: tx('Tabulky'), label: tx('Tabulka bez kódu nebo se stejným kódem jako jiná') },
+  { id: 'code_invalid', level: 'error', group: tx('Pojmenování'), label: tx('Kód, datový typ nebo ID obsahuje znaky, které nepatří do identifikátoru') },
   { id: 'table_type', level: 'error', group: tx('Tabulky'), label: tx('Neznámý typ tabulky') },
   { id: 'column_duplicate', level: 'error', group: tx('Sloupce'), label: tx('Sloupec je v tabulce vícekrát') },
   { id: 'relation_broken', level: 'error', group: tx('Vazby'), label: tx('Vazba na neexistující tabulku nebo sloupec') },
@@ -142,6 +144,10 @@ export function validateModel(model: Model): Issue[] {
     if (periods.length) add('description_period', t('Typ tabulky „{name}“: popisy standardních sloupců končí tečkou ({p1}).', { name: type.name, p1: periods.join(', ') }));
   }
 
+  for (const a of model.areas) {
+    if (!isFileId(a.id)) add('code_invalid', t('ID oblasti „{id}“ smí obsahovat jen písmena bez diakritiky, číslice, tečku, pomlčku a podtržítko.', { id: oneLine(a.id).slice(0, 40) }));
+  }
+
   const index = new GlossaryIndex(model.glossary);
   const naming = model.manifest.naming;
   const codes = new Map<string, number>();
@@ -154,6 +160,17 @@ export function validateModel(model: Model): Issue[] {
     const at = { table: it.code };
     const type = findTableType(model.standards, it.type);
     if (!it.code) add('table_code', t('Tabulka „{name}“ nemá kód.', { name: it.name }), { ...at, field: 'code' });
+    // Codes are written into SQL and file names as they are; anything but an identifier would become code of its own.
+    const shown = (text: string) => oneLine(text).slice(0, 40);
+    if (it.code && !isIdentifier(it.code)) add('code_invalid', t('Kód tabulky „{code}“ není platný identifikátor (písmena bez diakritiky, číslice a podtržítko, nezačíná číslicí).', { code: shown(it.code) }), { ...at, field: 'code' });
+    for (const c of it.columns) {
+      if (!isIdentifier(c.code)) add('code_invalid', t('Kód sloupce „{code}“ není platný identifikátor.', { code: shown(c.code) }), { ...at, columns: [c.code], columnField: 'code' });
+      if (!isSafeType(c.type)) add('code_invalid', t('Datový typ sloupce {code} obsahuje znaky, které do typu nepatří: „{type}“.', { code: shown(c.code), type: shown(c.type) }), { ...at, columns: [c.code], columnField: 'type' });
+    }
+    it.relations.forEach((r, relation) => {
+      const names = [r.name, ...r.columns.flatMap((rc) => [rc.from, rc.to])].filter((n): n is string => !!n && !isIdentifier(n));
+      if (names.length) add('code_invalid', t('Vazba na {to}: „{name}“ není platný identifikátor.', { to: shown(r.to), name: shown(names[0]) }), { ...at, relation });
+    });
     if ((codes.get(it.code) ?? 0) > 1) add('table_code', t('Kód tabulky {code} je použit vícekrát.', { code: it.code }), { ...at, field: 'code' });
     if (it.code.length > naming.maxLength) add('code_length', t('Kód {code} je delší než {maxLength} znaků.', { code: it.code, maxLength: naming.maxLength }), { ...at, field: 'code' });
     if (!type) add('table_type', t('Neznámý typ tabulky „{type}“.', { type: it.type }), { ...at, field: 'type' });
@@ -239,6 +256,7 @@ export function validateModel(model: Model): Issue[] {
   for (const mp of model.mappings) {
     const at = { mapping: mp.id };
     if (!mp.id) add('mapping_broken', t('Mapping na tabulku {target} nemá ID.', { target: mp.target }), at);
+    else if (!isFileId(mp.id)) add('code_invalid', t('ID mappingu „{id}“ smí obsahovat jen písmena bez diakritiky, číslice, tečku, pomlčku a podtržítko.', { id: oneLine(mp.id).slice(0, 40) }), at);
     if ((mappingIds.get(mp.id) ?? 0) > 1) add('mapping_broken', t('ID mappingu {id} je použito vícekrát.', { id: mp.id }), at);
     if (!LOAD_PATTERNS.some((p) => p.id === mp.pattern)) add('mapping_broken', t('Neznámý vzor plnění „{pattern}“.', { pattern: mp.pattern }), at);
     if (mp.dialect && !SQL_DIALECTS.some((d) => d.id === mp.dialect)) add('mapping_broken', t('Neznámý SQL dialekt „{dialect}“.', { dialect: mp.dialect }), at);

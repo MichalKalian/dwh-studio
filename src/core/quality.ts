@@ -1,4 +1,5 @@
-import { PARAM_PLACEHOLDERS, qualifiedName, roleValue } from './sqlgen.ts';
+import { oneLine } from './safe.ts';
+import { PARAM_PLACEHOLDERS, qualifiedName, roleValue, unsafeNames } from './sqlgen.ts';
 import { columnRoles } from './tables.ts';
 import type { Model, SqlDialect, Table } from './types.ts';
 
@@ -27,6 +28,8 @@ export interface QualityCheck {
 /** Checks of one table, in the order primary key, business key, foreign keys. */
 export function tableQualityChecks(table: Table, model: Model, dialect: SqlDialect): QualityCheck[] {
   const checks: QualityCheck[] = [];
+  // Codes go into the queries as they are; a table whose codes are not identifiers gets none.
+  if (unsafeNames(table, model).length) return checks;
   const name = qualifiedName(table, model);
   const roles = columnRoles(table, model);
   const byRole = (role: string) => table.columns.find((c) => roles.get(c.code) === role);
@@ -83,7 +86,7 @@ export function qualityScript(checks: QualityCheck[]): string {
   if (checks.length === 0) return '';
   return (
     '-- Kontroly kvality dat: každý dotaz vrací řádky, které pravidlo porušují. Prázdný výsledek = v pořádku.\n\n' +
-    checks.map((c) => `-- ${c.id}: ${c.table} – ${c.title}\n${c.sql};`).join('\n\n') +
+    checks.map((c) => `-- ${oneLine(c.id)}: ${oneLine(c.table)} – ${oneLine(c.title)}\n${c.sql};`).join('\n\n') +
     '\n'
   );
 }

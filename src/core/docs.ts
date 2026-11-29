@@ -14,6 +14,7 @@ import { diagramSvg, type SvgDiagram } from './diagramsvg.ts';
 import { modelLayers, schemaOf, tableLayer } from './layers.ts';
 import { lineageEdges } from './lineage.ts';
 import { FALLBACK_COLOR } from './palette.ts';
+import { csvText, safeColor } from './safe.ts';
 import { qualifiedName } from './sqlgen.ts';
 import { findTableType } from './tables.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS, WORK_STATUSES, type Model, type Table, type WorkStatus } from './types.ts';
@@ -184,8 +185,9 @@ function link(code: string, ctx: DocContext): string {
   return ctx.codes.has(code) ? `<a href="#${anchor(code)}" class="code">${escapeHtml(code)}</a>` : `<span class="code">${escapeHtml(code)}</span>`;
 }
 
-const statusTag = (status: WorkStatus | undefined) => (status ? `<span class="status ${status}">${escapeHtml(statusLabel(status))}</span>` : '');
-const tag = (name: string, color: string | undefined) => `<span class="tag"><i style="background:${escapeHtml(color ?? FALLBACK_COLOR)}"></i>${escapeHtml(name)}</span>`;
+// Only a known status becomes a class; anything else in the YAML is shown as text at most.
+const statusTag = (status: WorkStatus | undefined) => (status ? `<span class="status${WORK_STATUSES.some((s) => s.id === status) ? ` ${status}` : ''}">${escapeHtml(statusLabel(status))}</span>` : '');
+const tag = (name: string, color: string | undefined) => `<span class="tag"><i style="background:${safeColor(color, FALLBACK_COLOR)}"></i>${escapeHtml(name)}</span>`;
 
 function descriptionCell(en: string | undefined, cz: string | undefined): string {
   if (en && cz) return `${escapeHtml(en)}<div class="cz">${escapeHtml(cz)}</div>`;
@@ -204,7 +206,7 @@ function tableSection(t: Table, ctx: DocContext): string {
       return `<tr${c.origin === 'standard' ? ' class="std"' : ''}><td class="code">${escapeHtml(c.code)}</td><td>${escapeHtml(c.name)}</td><td class="code">${escapeHtml(c.type)}</td><td class="flag">${flags}</td><td class="nn">${c.nullable === false ? 'NOT NULL' : ''}</td><td>${descriptionCell(c.descriptionEn, c.descriptionCz)}</td></tr>`;
     })
     .join('\n');
-  const relations = t.relations.map((r) => `<li>${link(r.to, ctx)} <span class="muted">(${r.cardinality}; ${escapeHtml(r.columns.map((c) => `${c.from} → ${c.to}`).join(', '))})</span></li>`).join('');
+  const relations = t.relations.map((r) => `<li>${link(r.to, ctx)} <span class="muted">(${escapeHtml(String(r.cardinality))}; ${escapeHtml(r.columns.map((c) => `${c.from} → ${c.to}`).join(', '))})</span></li>`).join('');
   const mappings = loadedBy
     .map((m) => {
       const sources = m.sources.map((s) => link(s.table, ctx)).join(', ') || '<span class="muted">neuvedeny</span>';
@@ -270,7 +272,7 @@ export function modelDocHtml(model: Model, options: DocOptions = { sql: true }):
   const width = Number(/ width="(\d+)"/.exec(svg)?.[1] ?? 0);
   const usedTypes = model.standards.tableTypes.filter((tt) => diagram.boxes.some((b) => b.table.type === tt.id));
   const legend = [
-    ...usedTypes.map((tt) => `<span><i style="background:${escapeHtml(tt.color ?? FALLBACK_COLOR)}"></i>${escapeHtml(tt.name)}</span>`),
+    ...usedTypes.map((tt) => `<span><i style="background:${safeColor(tt.color, FALLBACK_COLOR)}"></i>${escapeHtml(tt.name)}</span>`),
     '<span>PK primární klíč · BK business klíč · FK cizí klíč · * povinný</span>',
     ...(diagram.external.size ? ['<span>čárkovaný rámeček = tabulka mimo tento dokument</span>'] : []),
   ].join('');
@@ -367,8 +369,9 @@ ${glossary}
 
 /** CSV for a spreadsheet: semicolons and a byte order mark, which Excel opens correctly with Czech settings. */
 function csv(rows: string[][]): string {
-  const cell = (v: string) => (/[";\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  return `﻿${rows.map((r) => r.map(cell).join(';')).join('\r\n')}\r\n`;
+  const quote = (v: string) => (/[";\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  // The header row is ours; in the data a text that starts like a formula must not run in the spreadsheet.
+  return `﻿${rows.map((r, i) => r.map((v) => quote(i === 0 ? v : csvText(v))).join(';')).join('\r\n')}\r\n`;
 }
 
 /** One row per column of every table: the data dictionary as a flat list. */

@@ -46,10 +46,11 @@ export async function checkForUpdate(
     if (!data.tag_name) return undefined;
     if (compareVersions(data.tag_name, currentVersion) <= 0) return undefined;
     return {
-      version: data.tag_name.replace(/^v/i, ''),
-      name: data.name || data.tag_name,
-      notes: data.body ?? '',
-      url: data.html_url ?? `https://github.com/${repository}/releases/latest`,
+      version: String(data.tag_name).replace(/^v/i, '').slice(0, 40),
+      name: String(data.name || data.tag_name).slice(0, 200),
+      notes: String(data.body ?? '').slice(0, 20000),
+      // The address becomes a link in the app: only a page of the repository on github.com is taken from the answer.
+      url: typeof data.html_url === 'string' && data.html_url.startsWith(`https://github.com/${repository}/`) ? data.html_url : `https://github.com/${repository}/releases/latest`,
       publishedAt: data.published_at,
     };
   } catch {

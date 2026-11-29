@@ -3,6 +3,18 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.44.0 – 2026-11-29
+
+Bezpečnostní prověrka: aplikace teď počítá s tím, že model může přijít od někoho jiného (cizí repozitář, pull request, sešit Excelu) a jeho obsah se pokusí uniknout z místa, kam patří.
+
+- Testovací databáze DuckDB je uzavřená navenek: dotaz už nemůže číst z internetu ani na něj zapisovat (`read_csv('https://…')`, `COPY … TO 'https://…'`) a toto nastavení nejde dotazem vrátit. Dřív mohlo Source SQL cizího modelu při spuštění testu odeslat data ven.
+- Generované SQL: název nebo popis se zalomením řádku už nemůže „vypadnout“ z komentáře a stát se příkazem. Kód tabulky, sloupce nebo datový typ, který není platný identifikátor, se do SQL vůbec nedostane – SQL té tabulky se negeneruje a Kontrola to hlásí jako chybu („Kód, datový typ nebo ID obsahuje znaky, které nepatří do identifikátoru“). Totéž platí pro změnový skript, kontroly kvality dat a Airflow DAG.
+- Dokumentace (HTML): stav, kardinalita a barva z modelu už nemohou vložit vlastní atribut, značku nebo styl.
+- Export CSV: buňka začínající jako vzorec (`=`, `+`, `-`, `@`) dostane apostrof, aby ji tabulkový procesor nespustil.
+- Import ze sešitu Excelu má limity velikosti; soubor, který se po rozbalení nafoukne do stovek megabajtů, se odmítne.
+- Aplikace má zásadu Content Security Policy: nenačte skript odjinud a smí se spojit jen se dvěma adresami, které potřebuje (kontrola nové verze, stažení enginu DuckDB).
+- Odkaz na novou verzi se z odpovědi GitHubu bere jen tehdy, vede-li na repozitář aplikace na github.com.
+
 ## 0.43.0 – 2026-11-29
 
 - Dopad změny: editor tabulky má novou sekci „Dopad změny“, která ukazuje, co na tabulce a na každém jejím sloupci závisí – vazby z jiných tabulek, mappingy, které ji plní nebo z ní čtou, sloupce, které se z ní počítají, tabulky dál po toku dat, historizovaná tabulka a testovací data. Z každé položky jde závislou tabulku nebo mapping rovnou otevřít.

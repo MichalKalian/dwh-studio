@@ -15,6 +15,7 @@ import {
 } from './diagram.ts';
 import { tableLayer } from './layers.ts';
 import { FALLBACK_COLOR, HISTORY_COLOR } from './palette.ts';
+import { safeColor } from './safe.ts';
 import { findTableType } from './tables.ts';
 import type { DiagramNode, Model, Table } from './types.ts';
 
@@ -58,7 +59,7 @@ function endMarker(x: number, y: number, dir: number, kind: 'one' | 'many'): str
 function tableBox(box: DiagramBox, p: DiagramNode, model: Model, d: SvgDiagram, options: SvgOptions): string {
   const t = box.table;
   const external = d.external.has(t.code) || !!box.area;
-  const color = findTableType(model.standards, t.type)?.color ?? FALLBACK_COLOR;
+  const color = safeColor(findTableType(model.standards, t.type)?.color, FALLBACK_COLOR);
   const layer = t.type ? tableLayer(t, model).code : '';
   const cols = visibleColumns(t, d.display);
   const hidden = t.columns.length - cols.length;
@@ -121,7 +122,7 @@ export function diagramSvg(model: Model, d: SvgDiagram, options: SvgOptions = {}
 
   const parts: string[] = [];
   for (const { g, f } of frames) {
-    const color = esc(g.area?.color ?? C.line);
+    const color = safeColor(g.area?.color, C.line);
     const n = g.tables.length;
     parts.push(
       `<g><rect x="${f!.x}" y="${f!.y}" width="${f!.width}" height="${f!.height}" rx="12" fill="${color}" fill-opacity="0.07" stroke="${color}" stroke-opacity="0.55" stroke-width="1.5"${g.area ? '' : ' stroke-dasharray="6 4"'}/>` +

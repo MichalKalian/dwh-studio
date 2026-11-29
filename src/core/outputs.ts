@@ -1,7 +1,7 @@
 import { airflowDag, loadPlan, loadPlanJson, withoutSteps } from './loadplan.ts';
 import { qualityScript, qualitySummarySql, tableQualityChecks } from './quality.ts';
 import { foreignKeyDdl, loadSql, modelDdl, tableScript, type DdlOptions } from './sqlgen.ts';
-import type { Model, SqlDialect } from './types.ts';
+import { SQL_DIALECTS, type Model, type SqlDialect } from './types.ts';
 import { fileNameFor, type FileMap, type ModelStorage } from './yamlio.ts';
 
 /**
@@ -17,7 +17,8 @@ import { fileNameFor, type FileMap, type ModelStorage } from './yamlio.ts';
 
 export const GENERATED_DIR = 'generated';
 
-export const generatedRoot = (dialect: SqlDialect) => `${GENERATED_DIR}/${dialect}`;
+/** Folder of a dialect. The dialect may come straight from a YAML file, so anything but a known one gets a harmless name. */
+export const generatedRoot = (dialect: SqlDialect) => `${GENERATED_DIR}/${SQL_DIALECTS.some((d) => d.id === dialect) ? dialect : 'unknown'}`;
 
 /** Files of the generated SQL for a dialect. The texts carry no dates, so unchanged models give unchanged files. */
 export function generatedSqlFiles(model: Model, dialect: SqlDialect, options: DdlOptions = {}): FileMap {

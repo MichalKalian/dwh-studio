@@ -38,6 +38,8 @@ export function ImportDialog({ model, store, defaultArea, onClose, onCreated }: 
   const loadFile = async (picked: File | undefined) => {
     if (!picked) return;
     try {
+      // A workbook of table definitions has kilobytes; a huge file is a mistake or an attempt to choke the browser.
+      if (picked.size > 50 * 1024 * 1024) throw new Error(t('Soubor je větší než 50 MB.'));
       const workbook = parseWorkbook(await readXlsx(new Uint8Array(await picked.arrayBuffer())));
       setFile({ name: picked.name, workbook });
       setFileError(workbook.tables.length ? '' : t('V sešitu jsem nenašel žádnou tabulku. Zkuste šablonu, ukazuje očekávané záhlaví listů.'));

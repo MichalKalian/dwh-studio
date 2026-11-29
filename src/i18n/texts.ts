@@ -2225,4 +2225,51 @@ export const TEXTS: Record<string, Row> = {
   'Na žádném sloupci nic nezávisí.': ['Nothing depends on any column.', 'Nada depende de ninguna columna.', 'Rien ne dépend d’aucune colonne.'],
   'Co na něm závisí': ['What depends on it', 'Qué depende de ella', 'Ce qui en dépend'],
   'Na tabulkách závisí:': ['The following depends on the tables:', 'De las tablas depende:', 'Ceci dépend des tables :'],
+  'Tabulka {code}: SQL se negeneruje, protože kód nebo datový typ není platný identifikátor ({names}).': [
+    'Table {code}: no SQL is generated, because a code or a data type is not a valid identifier ({names}).',
+    'Tabla {code}: no se genera SQL porque un código o un tipo de dato no es un identificador válido ({names}).',
+    'Table {code} : aucun SQL n’est généré, car un code ou un type de données n’est pas un identifiant valide ({names}).',
+  ],
+  'Kód, datový typ nebo ID obsahuje znaky, které nepatří do identifikátoru': [
+    'A code, data type or ID contains characters that do not belong in an identifier',
+    'Un código, tipo de dato o ID contiene caracteres que no corresponden a un identificador',
+    'Un code, un type de données ou un ID contient des caractères qui n’ont pas leur place dans un identifiant',
+  ],
+  'ID oblasti „{id}“ smí obsahovat jen písmena bez diakritiky, číslice, tečku, pomlčku a podtržítko.': [
+    'The area ID “{id}” may contain only letters without diacritics, digits, dot, dash and underscore.',
+    'El ID de área «{id}» solo puede contener letras sin diacríticos, dígitos, punto, guion y guion bajo.',
+    'L’ID de domaine « {id} » ne peut contenir que des lettres sans diacritiques, des chiffres, le point, le tiret et le tiret bas.',
+  ],
+  'Kód tabulky „{code}“ není platný identifikátor (písmena bez diakritiky, číslice a podtržítko, nezačíná číslicí).': [
+    'The table code “{code}” is not a valid identifier (letters without diacritics, digits and underscore, not starting with a digit).',
+    'El código de tabla «{code}» no es un identificador válido (letras sin diacríticos, dígitos y guion bajo, sin empezar por un dígito).',
+    'Le code de table « {code} » n’est pas un identifiant valide (lettres sans diacritiques, chiffres et tiret bas, sans commencer par un chiffre).',
+  ],
+  'Kód sloupce „{code}“ není platný identifikátor.': [
+    'The column code “{code}” is not a valid identifier.',
+    'El código de columna «{code}» no es un identificador válido.',
+    'Le code de colonne « {code} » n’est pas un identifiant valide.',
+  ],
+  'Datový typ sloupce {code} obsahuje znaky, které do typu nepatří: „{type}“.': [
+    'The data type of column {code} contains characters that do not belong in a type: “{type}”.',
+    'El tipo de dato de la columna {code} contiene caracteres que no corresponden a un tipo: «{type}».',
+    'Le type de données de la colonne {code} contient des caractères qui n’ont pas leur place dans un type : « {type} ».',
+  ],
+  'Vazba na {to}: „{name}“ není platný identifikátor.': [
+    'Relation to {to}: “{name}” is not a valid identifier.',
+    'Relación con {to}: «{name}» no es un identificador válido.',
+    'Relation vers {to} : « {name} » n’est pas un identifiant valide.',
+  ],
+  'ID mappingu „{id}“ smí obsahovat jen písmena bez diakritiky, číslice, tečku, pomlčku a podtržítko.': [
+    'The mapping ID “{id}” may contain only letters without diacritics, digits, dot, dash and underscore.',
+    'El ID de mapeo «{id}» solo puede contener letras sin diacríticos, dígitos, punto, guion y guion bajo.',
+    'L’ID de mapping « {id} » ne peut contenir que des lettres sans diacritiques, des chiffres, le point, le tiret et le tiret bas.',
+  ],
+  'Soubor v archivu je po rozbalení příliš velký.': [
+    'A file in the archive is too large when unpacked.',
+    'Un archivo del paquete es demasiado grande al descomprimirlo.',
+    'Un fichier de l’archive est trop volumineux une fois décompressé.',
+  ],
+  'Archiv obsahuje příliš mnoho souborů.': ['The archive contains too many files.', 'El paquete contiene demasiados archivos.', 'L’archive contient trop de fichiers.'],
+  'Soubor je větší než 50 MB.': ['The file is larger than 50 MB.', 'El archivo supera los 50 MB.', 'Le fichier dépasse 50 Mo.'],
 };

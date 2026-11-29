@@ -135,6 +135,19 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   **Nepřekládá se nic, co vkládá nebo může vložit uživatel** (přání Michala): názvy a popisy v modelu, názvy typů tabulek,
   vrstev, oblastí a pojmů glosáře, SQL. Nepřekládá se ani generované SQL včetně komentářů v něm, kostra Source SQL,
   dokumentace (`docs.ts`), změnový skript, šablona importu (`importTemplate`) a `CHANGELOG.md`. Testy (jednotkové i v prohlížeči) běží česky.
+- **Bezpečnost: model je nedůvěryhodný vstup** (může přijít v cizím repu, pull requestu nebo sešitu Excelu). Pravidla, která hlídá
+  `src/core/security.test.ts` (nepřátelský model `hostileTexts` v `testing.ts`) a test „shows a hostile model…“ v prohlížeči:
+  - Text modelu jde do HTML jen přes `escapeHtml`, do atributu `style`/`fill` jen přes `safeColor`, do třídy jen ze známého výčtu.
+  - Do SQL a Pythonu jde text modelu jen jako komentář na jednom řádku (`oneLine`, `lines` v `src/core/safe.ts`) nebo jako
+    řetězec (`quote` v `commentDdl`, `pyString`). Kódy jdou do SQL tak, jak jsou, proto každý generátor nejdřív volá
+    `unsafeNames` a pro tabulku s neplatným identifikátorem nebo typem nic negeneruje; validace to hlásí jako `code_invalid`.
+  - Názvy souborů jen přes `fileNameFor`, složka výstupů jen přes `generatedRoot` (neznámý dialekt → `unknown`).
+  - CSV pro tabulkový procesor přes `csvText` (vzorce). Klíče YAML `__proto__`/`constructor` se zahazují (`mapKeys`).
+  - DuckDB běží s `enable_external_access = false` a `lock_configuration = true` (`CLOSED` v `duckdb.ts`): žádné čtení ani zápis
+    přes http, nejde to dotazem vrátit. Nastavuje se jednou po startu; další připojení už `SET` nevolají (zamčeno).
+  - Sestavená aplikace má CSP (`vite.config.ts`); nová síťová adresa se musí přidat do `connect-src`, jinak ji prohlížeč zablokuje.
+  - **Source SQL a výrazy sloupců jsou kód** a spouštějí se tak, jak jsou napsané; to je záměr, ne díra. Model od cizího autora
+    se má číst jako kód.
 - **Dopad změny** (`src/core/impact.ts`): `tableImpact` a `columnImpact` vracejí, co na tabulce nebo sloupci závisí (vazby,
   mappingy, odvozené sloupce, tok dat, historie, testovací data; čtení sloupce v Source SQL hledá přes `pendingSqlChanges`).
   Editor tabulky je ukazuje v sekci „Dopad změny“ a před smazáním tabulky nebo sloupce se na ně ptá (`blocking`, `impactLines`).
@@ -221,6 +234,7 @@ src/core/                logika bez UI, pokrytá testy (core.test.ts)
   testrun.ts             běh testu: DDL → testovací data → mappingy (testrun.test.ts)
   yamlio.ts              model ⇄ YAML (jeden soubor na objekt, snake_case klíče), migrace formátu
   validate.ts            kontrola modelu: katalog pravidel CHECKS
+  safe.ts                ochrana textů modelu na cestě do SQL, HTML, CSV a názvů souborů (security.test.ts)
   version.ts             porovnání verzí, kontrola GitHub Releases
   engine.ts              verze a otisky souborů DuckDB-WASM
   git.ts                 větev gitu ze složky modelu (`.git/HEAD`)
@@ -305,6 +319,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.41 – zvýraznění tabulek a vazeb souvisejících s vybranou tabulkou, výřez na vše propojené
    ✅ 0.42 – lišty všech pohledů na jednom řádku (nabídka Možnosti), oddálení diagramu pro stovky tabulek, celé věty v překladech
    ✅ 0.43 – dopad změny: co závisí na tabulce a sloupci, dotaz s výpisem před smazáním
+   ✅ 0.44 – bezpečnostní prověrka: uzavřená DuckDB, ochrana generovaného SQL a dokumentace proti vloženému obsahu, CSP
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

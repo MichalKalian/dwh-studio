@@ -48,12 +48,15 @@ export type FileMap = Record<string, string>;
 const toSnake = (k: string) => k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 const toCamel = (k: string) => k.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function mapKeys(value: unknown, fn: (k: string) => string): unknown {
   if (Array.isArray(value)) return value.map((v) => mapKeys(v, fn));
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value)) {
-      if (v === undefined) continue;
+      // A key of a YAML file must never become the prototype of an object of the model.
+      if (v === undefined || UNSAFE_KEYS.has(k) || UNSAFE_KEYS.has(fn(k))) continue;
       out[fn(k)] = mapKeys(v, fn);
     }
     return out;
@@ -71,7 +74,8 @@ export function fromYaml<T>(text: string): T {
 
 /** File-name-safe version of a code or id. */
 export function fileNameFor(id: string, extension = 'yaml'): string {
-  return `${id.replace(/[^A-Za-z0-9_.-]/g, '_')}.${extension}`;
+  // No separators, no "..", no hidden file: the name stays one plain file in its folder.
+  return `${id.replace(/[^A-Za-z0-9_.-]/g, '_').replace(/\.{2,}/g, '_').replace(/^\./, '_') || '_'}.${extension}`;
 }
 
 /**

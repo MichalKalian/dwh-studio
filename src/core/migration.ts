@@ -1,5 +1,6 @@
 import { schemaOf } from './layers.ts';
-import { columnType, qualifiedName, tableDdl, type GeneratedSql, type Problem } from './sqlgen.ts';
+import { lines as textLines, oneLine } from './safe.ts';
+import { columnType, qualifiedName, tableDdl, unsafeNames, type GeneratedSql, type Problem } from './sqlgen.ts';
 import type { Rename } from './sqlrewrite.ts';
 import { SQL_DIALECTS, type Column, type Model, type SqlDialect, type Table } from './types.ts';
 
@@ -99,16 +100,27 @@ export function suggestRenames(before: Model, after: Model): Rename[] {
 }
 
 /** SQL bringing a database of the `before` model to the structure of the `after` model. */
-export function migrationSql(before: Model, after: Model, dialect: SqlDialect, options: MigrationOptions = {}): Migration {
+export function migrationSql(beforeModel: Model, afterModel: Model, dialect: SqlDialect, options: MigrationOptions = {}): Migration {
   const renames = options.renames ?? [];
   const problems: Problem[] = [];
+  // Codes go into the script as they are: a table whose codes are not identifiers (in either version) is left out of it.
+  const unsafe = new Set<string | undefined>();
+  for (const model of [beforeModel, afterModel]) {
+    for (const table of model.tables) {
+      if (unsafeNames(table, model).length === 0) continue;
+      if (!unsafe.has(table.uid)) problems.push({ level: 'error', message: `${oneLine(table.code).slice(0, 40)}: neplatný identifikátor, tabulka ve skriptu není.` });
+      unsafe.add(table.uid);
+    }
+  }
+  const before = unsafe.size ? { ...beforeModel, tables: beforeModel.tables.filter((x) => !unsafe.has(x.uid)) } : beforeModel;
+  const after = unsafe.size ? { ...afterModel, tables: afterModel.tables.filter((x) => !unsafe.has(x.uid)) } : afterModel;
   const summary: string[] = [];
   const create: string[] = [];
   const alter: string[] = [];
   const drop: string[] = [];
   const note = (message: string) => problems.push({ level: 'warning', message });
   /** A destructive statement: real only when asked for. */
-  const destructive = (sql: string) => drop.push(options.drops ? sql : sql.split('\n').map((l) => `-- ${l}`).join('\n'));
+  const destructive = (sql: string) => drop.push(options.drops ? sql : textLines(sql).map((l) => `-- ${l}`).join('\n'));
   const { pairs, created, dropped } = pairTables(before, after, renames);
   const mssql = dialect === 'mssql';
   const oracle = dialect === 'oracle';
@@ -222,7 +234,7 @@ export function migrationSql(before: Model, after: Model, dialect: SqlDialect, o
   }
 
   if (summary.length === 0) return { sql: '', problems, summary };
-  const blocks = [`-- Změnový skript modelu „${after.manifest.name}“ · ${dialectLabel(dialect)}`];
+  const blocks = [`-- Změnový skript modelu „${oneLine(after.manifest.name)}“ · ${dialectLabel(dialect)}`];
   if (create.length) blocks.push('-- Nové tabulky', ...create);
   if (alter.length) blocks.push('-- Změny existujících tabulek', ...alter);
   if (drop.length) blocks.push(options.drops ? '-- Odebrané tabulky a sloupce (maže data!)' : '-- Odebrané tabulky a sloupce: příkazy jsou zakomentované, mazání dat potvrďte ručně', ...drop);

@@ -69,6 +69,16 @@ export async function useLocalDuckDb(folder: FileSystemDirectoryHandle): Promise
  */
 const OFFLINE = 'SET autoinstall_known_extensions = false; SET autoload_known_extensions = false;';
 
+/**
+ * The database is closed to the outside. DuckDB-WASM can read from and write to any http(s)
+ * address on its own (`read_csv('https://…')`, `COPY … TO 'https://…'`), so a Source SQL of a
+ * model that came from someone else could send the test data away when the test is run.
+ * External access is switched off for the whole database and the configuration is locked, so
+ * that no later statement can switch it on again. Set once, right after the start: the settings
+ * are global and every other connection inherits them.
+ */
+const CLOSED = 'SET enable_external_access = false; SET lock_configuration = true;';
+
 /** URL the worker "downloads" the binary from when it is handed over from a local file. */
 const LOCAL_WASM = 'https://duckdb.invalid/duckdb.wasm';
 
@@ -187,6 +197,7 @@ async function start(): Promise<{ db: DuckDbDatabase; engine: SqlEngine }> {
   await Promise.race([db.instantiate(LOCAL_WASM), failed]);
   const connection = await db.connect();
   await connection.query(OFFLINE);
+  await connection.query(CLOSED);
   const engine: SqlEngine = {
     run: async (sql) => {
       await connection.query(sql);
@@ -227,9 +238,8 @@ let queue: Promise<unknown> = Promise.resolve();
 
 async function checkOnce(model: Model, mapping: Mapping): Promise<SqlCheck> {
   checker ??= database().then(async (d) => {
-    const connection = await d.db.connect();
-    await connection.query(OFFLINE);
-    return connection;
+    // The offline and closed settings of the database are global; this connection has them already.
+    return d.db.connect();
   });
   const connection = await checker;
   const ddl = modelDdl(model, 'duckdb', { schemas: true }).sql;

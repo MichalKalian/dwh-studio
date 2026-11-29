@@ -14,9 +14,31 @@ export interface Sheet {
 const u16 = (b: Uint8Array, at: number) => b[at] | (b[at + 1] << 8);
 const u32 = (b: Uint8Array, at: number) => (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16) | (b[at + 3] << 24)) >>> 0;
 
-async function inflate(data: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+/** Limits of an archive that is read: a workbook of table definitions is small, a "zip bomb" is not. */
+export const ZIP_LIMITS = { files: 5000, fileBytes: 100 * 1024 * 1024, totalBytes: 300 * 1024 * 1024 };
+
+/** Inflates one entry, giving up as soon as it grows over the limit (whatever size the archive claims). */
+async function inflate(data: Uint8Array, limit: number): Promise<Uint8Array> {
+  const reader = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > limit) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error(t('Soubor v archivu je po rozbalení příliš velký.'));
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.length;
+  }
+  return out;
 }
 
 /** Files of a ZIP archive: path → content. */
@@ -28,8 +50,10 @@ export async function unzip(data: Uint8Array): Promise<Map<string, Uint8Array>> 
   const count = u16(data, end + 10);
   let at = u32(data, end + 16);
   if (at === 0xffffffff) throw new Error(t('Příliš velký soubor (ZIP64 není podporován).'));
+  if (count > ZIP_LIMITS.files) throw new Error(t('Archiv obsahuje příliš mnoho souborů.'));
   const files = new Map<string, Uint8Array>();
   const decoder = new TextDecoder();
+  let total = 0;
   for (let i = 0; i < count; i++) {
     if (u32(data, at) !== 0x02014b50) throw new Error(t('Poškozený archiv ZIP.'));
     const method = u16(data, at + 10);
@@ -40,8 +64,11 @@ export async function unzip(data: Uint8Array): Promise<Map<string, Uint8Array>> 
     at += 46 + nameLength + u16(data, at + 30) + u16(data, at + 32);
     const start = local + 30 + u16(data, local + 26) + u16(data, local + 28);
     const body = data.subarray(start, start + size);
-    if (method === 0) files.set(name, body);
-    else if (method === 8) files.set(name, await inflate(body));
+    const content = method === 0 ? body : method === 8 ? await inflate(body, Math.min(ZIP_LIMITS.fileBytes, ZIP_LIMITS.totalBytes - total)) : undefined;
+    if (content && content.length > ZIP_LIMITS.fileBytes) throw new Error(t('Soubor v archivu je po rozbalení příliš velký.'));
+    total += content?.length ?? 0;
+    if (total > ZIP_LIMITS.totalBytes) throw new Error(t('Soubor v archivu je po rozbalení příliš velký.'));
+    if (content) files.set(name, content);
     else throw new Error(t('Nepodporovaná komprese v archivu ({method}).', { method }));
   }
   return files;

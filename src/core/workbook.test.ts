@@ -78,6 +78,13 @@ describe('xlsx', () => {
     ]);
     await expect(readXlsx(new TextEncoder().encode('not a zip at all, just some text'))).rejects.toThrow('ZIP');
   });
+
+  it('refuses an archive that inflates into something huge', async () => {
+    // 120 MB of zeros compress to about a hundred kilobytes: the size is counted while inflating, not believed.
+    const bomb = deflatedZip({ 'xl/workbook.xml': '\0'.repeat(120 * 1024 * 1024) });
+    expect(bomb.length).toBeLessThan(1024 * 1024);
+    await expect(readXlsx(bomb)).rejects.toThrow('příliš velký');
+  }, 60000);
 });
 
 describe('import of a workbook', () => {

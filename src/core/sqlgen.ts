@@ -4,6 +4,7 @@ import { columnRoles, findTableType } from './tables.ts';
 import { LOAD_PATTERNS, SQL_DIALECTS } from './types.ts';
 import type { Column, ColumnRole, Mapping, Model, SqlDialect, Table } from './types.ts';
 import { t } from './i18n.ts';
+import { isIdentifier, isSafeType, lines as textLines, oneLine } from './safe.ts';
 
 /**
  * Generated SQL: DDL from logical types and load statements from mappings, per SQL dialect.
@@ -201,6 +202,38 @@ export function columnType(dialect: SqlDialect, c: Column): string {
   return physicalType(dialect, c.type) ?? c.type.trim().toUpperCase();
 }
 
+/**
+ * Why no SQL may be generated for the table: its codes go into SQL as they are, so a code that
+ * is not an identifier (or a data type that is more than a type) would become SQL of its own.
+ * Empty when everything is safe.
+ */
+export function unsafeNames(table: Table, model: Model): string[] {
+  const bad: string[] = [];
+  const check = (what: string | undefined) => {
+    if (!isIdentifier(what)) bad.push(oneLine(what ?? '').slice(0, 40) || '∅');
+  };
+  check(table.code);
+  const schema = schemaOf(table, model);
+  if (schema) check(schema);
+  for (const c of table.columns) {
+    check(c.code);
+    if (!isSafeType(c.type)) bad.push(oneLine(c.type).slice(0, 40));
+  }
+  for (const r of table.relations) {
+    if (r.name) check(r.name);
+    for (const rc of r.columns) {
+      check(rc.from);
+      check(rc.to);
+    }
+  }
+  return [...new Set(bad)];
+}
+
+const unsafeProblem = (table: Table, bad: string[]): Problem => ({
+  level: 'error',
+  message: t('Tabulka {code}: SQL se negeneruje, protože kód nebo datový typ není platný identifikátor ({names}).', { code: oneLine(table.code).slice(0, 40), names: bad.slice(0, 5).join(', ') }),
+});
+
 export function qualifiedName(table: Table, model: Model): string {
   const schema = schemaOf(table, model);
   return schema ? `${schema}.${table.code}` : table.code;
@@ -223,6 +256,8 @@ const indent = (text: string, n = 2) =>
 /** CREATE TABLE (and the key sequence where the dialect needs one) for one table. */
 export function tableDdl(table: Table, model: Model, dialect: SqlDialect): GeneratedSql {
   const spec = SPECS[dialect];
+  const unsafe = unsafeNames(table, model);
+  if (unsafe.length) return { sql: '', problems: [unsafeProblem(table, unsafe)] };
   const problems: Problem[] = [];
   const roles = columnRoles(table, model);
   const name = qualifiedName(table, model);
@@ -251,7 +286,8 @@ export function tableDdl(table: Table, model: Model, dialect: SqlDialect): Gener
     return { sql: '', problems: [{ level: 'error', message: t('Tabulka {code} nemá žádné sloupce.', { code: table.code }) }] };
   }
 
-  const comment = [`-- ${name}: ${table.name} (${typeName})`, ...(table.descriptionEn ?? table.descriptionCz ?? '').split('\n').filter(Boolean).map((l) => `-- ${l}`)];
+  // Whatever the model says stays on its comment line: a line break in a name must not start a statement.
+  const comment = [`-- ${name}: ${oneLine(table.name)} (${oneLine(typeName)})`, ...textLines(table.descriptionEn ?? table.descriptionCz).map((l) => `-- ${l}`)];
   const sql = [...comment, ...before, `CREATE TABLE ${name} (\n${indent(lines.join(',\n'))}\n);`].join('\n');
   return { sql, problems };
 }
@@ -267,6 +303,7 @@ function describe(item: { descriptionEn?: string; descriptionCz?: string }, lang
 /** Statements that store the descriptions of the table and of its columns in the database. */
 export function commentDdl(table: Table, model: Model, dialect: SqlDialect, language: CommentLanguage = 'en'): string[] {
   const spec = SPECS[dialect];
+  if (unsafeNames(table, model).length) return [];
   const name = qualifiedName(table, model);
   const quote = (text: string) => `'${(spec.backslashEscapes ? text.replace(/\\/g, '\\\\') : text).replace(/'/g, "''")}'`;
   const statement = (text: string, column?: string): string => {
@@ -291,11 +328,11 @@ export function commentDdl(table: Table, model: Model, dialect: SqlDialect, lang
 
 /** ALTER TABLE statements for the table's relations; empty when the dialect cannot add them. */
 export function foreignKeyDdl(table: Table, model: Model, dialect: SqlDialect): string[] {
-  if (!SPECS[dialect].alterForeignKey) return [];
+  if (!SPECS[dialect].alterForeignKey || unsafeNames(table, model).length) return [];
   const result: string[] = [];
   for (const r of table.relations) {
     const parent = model.tables.find((t) => t.code === r.to);
-    if (!parent || r.columns.length === 0) continue;
+    if (!parent || r.columns.length === 0 || unsafeNames(parent, model).length) continue;
     const name = r.name || `${table.code}_${parent.code}_FK`;
     result.push(
       `ALTER TABLE ${qualifiedName(table, model)} ADD CONSTRAINT ${name}\n` +
@@ -338,10 +375,10 @@ export function modelDdl(model: Model, dialect: SqlDialect, options: DdlOptions 
   const spec = SPECS[dialect];
   const problems: Problem[] = [];
   const tables = [...model.tables].sort((a, b) => layerRank(a, model) - layerRank(b, model) || a.code.localeCompare(b.code));
-  const blocks: string[] = [`-- DDL modelu „${model.manifest.name}“ · ${dialectLabel(dialect)}`];
+  const blocks: string[] = [`-- DDL modelu „${oneLine(model.manifest.name)}“ · ${dialectLabel(dialect)}`];
 
   if (options.schemas) {
-    const used = new Set(tables.map((t) => schemaOf(t, model)).filter((s): s is string => !!s));
+    const used = new Set(tables.map((t) => schemaOf(t, model)).filter((s): s is string => isIdentifier(s)));
     // In the order of the layers, not of the first table that happens to use them.
     const schemas = [...modelLayers(model).map((l) => l.code).filter((c) => used.has(c)), ...[...used].filter((c) => !modelLayers(model).some((l) => l.code === c))];
     if (spec.createSchema) blocks.push(schemas.map(spec.createSchema).join('\n'));
@@ -433,6 +470,8 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
   const target = model.tables.find((t) => t.code === mapping.target);
   if (!target) return fail(t('Cílová tabulka {p0} neexistuje.', { p0: mapping.target || t('(nezadána)') }));
   if (!spec) return fail(t('Neznámý SQL dialekt „{dialect}“.', { dialect }));
+  const unsafe = unsafeNames(target, model);
+  if (unsafe.length) return { sql: '', problems: [unsafeProblem(target, unsafe)] };
   // Hand-written SQL may use the run parameters too, e.g. CAST({{LOAD_TS}} AS DATE) for a snapshot date.
   const source = withParams(mapping.sourceSql.trim().replace(/;\s*$/, ''), params);
   if (!source) return fail(t('Chybí Source SQL.'));
@@ -606,7 +645,7 @@ export function loadSql(mapping: Mapping, model: Model, options: { dialect?: Sql
   }
 
   const body = statements.join('\n\n');
-  const header = [`-- Mapping ${mapping.id} → ${name} · ${patternLabel} · ${dialectLabel(dialect)}`];
+  const header = [`-- Mapping ${oneLine(mapping.id)} → ${name} · ${oneLine(patternLabel)} · ${dialectLabel(dialect)}`];
   const used = [
     body.includes(PARAM_PLACEHOLDERS.batchId) ? `${PARAM_PLACEHOLDERS.batchId} = ID dávky` : '',
     body.includes(PARAM_PLACEHOLDERS.loadTs) ? `${PARAM_PLACEHOLDERS.loadTs} = čas načtení (timestamp)` : '',
@@ -639,7 +678,7 @@ export function modelLoadSql(model: Model, options: { dialect?: SqlDialect; para
   for (const m of orderMappings(model)) {
     const generated = loadSql(m, model, options);
     problems.push(...generated.problems.map((p) => ({ ...p, message: `${m.id}: ${p.message}` })));
-    blocks.push(generated.sql || `-- Mapping ${m.id}: SQL nelze vygenerovat (${generated.problems.filter((p) => p.level === 'error').map((p) => p.message).join(' ')})\n`);
+    blocks.push(generated.sql || `-- Mapping ${oneLine(m.id)}: SQL nelze vygenerovat (${oneLine(generated.problems.filter((p) => p.level === 'error').map((p) => p.message).join(' '))})\n`);
   }
   return { sql: blocks.join('\n'), problems };
 }
