@@ -3,6 +3,10 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.44.1 – 2026-11-29
+
+- Aplikace je zveřejněná pod licencí MIT. Autor a licence jsou uvedené na úvodní obrazovce a přímo v souboru `dwh-studio.html`, spolu se seznamem knihoven, ze kterých je sestavený.
+
 ## 0.44.0 – 2026-11-29
 
 Bezpečnostní prověrka: aplikace teď počítá s tím, že model může přijít od někoho jiného (cizí repozitář, pull request, sešit Excelu) a jeho obsah se pokusí uniknout z místa, kam patří.

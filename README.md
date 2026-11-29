@@ -59,6 +59,14 @@ Bez vlastního modelu si aplikaci vyzkoušíte tlačítkem **Vyzkoušet demo mod
   [příručka](docs/uzivatelska-prirucka.md#práce-bez-internetu).
 - Podrobnosti jsou v [SECURITY.md](SECURITY.md).
 
+## Licence
+
+DWH Studio je volně dostupné pod [licencí MIT](LICENSE). Autorem je Michal Kalian. Aplikaci smíte používat,
+upravovat i šířit dál, i komerčně; podmínkou je ponechat v kopiích uvedení autora a text licence. Soubor
+`dwh-studio.html` obojí nese v sobě.
+
+Licence knihoven, ze kterých je aplikace sestavená, jsou v [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## Stav projektu
 
 Ověřené spuštěním je SQL pro DuckDB a PostgreSQL. SQL pro Oracle, MS SQL, Databricks a Snowflake vzniká ze

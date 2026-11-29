@@ -259,6 +259,12 @@ rozbije. Používej seznamy objektů. Při změně formátu zvyš `MODEL_FORMAT_
 Bez externích UI knihoven kromě CodeMirroru 6 pro editor SQL (`src/ui/SqlEditor.tsx`): diagram je vlastní SVG,
 styly jsou v `src/ui/styles.css`. Udržuj soubor malý (dnes ~1,3 MB, z toho CodeMirror asi 400 kB a DuckDB API s Arrow asi 210 kB).
 
+## Licence
+MIT, autor Michal Kalian (`LICENSE`; jméno a rok jsou i ve `vite.config.ts`). Sestavení vkládá do `dwh-studio.html` úvodní
+komentář s autorem, licencí a přibalenými knihovnami a generuje `THIRD_PARTY_NOTICES.md` z modulů, které jsou opravdu
+v balíčku (commituj ho spolu s `dwh-studio.html`). Přidání knihovny s jinou než permisivní licencí (GPL apod.) by zveřejnění
+pod MIT zkomplikovalo; nejdřív se zeptej.
+
 ## Dokumentace
 `README.md` (úvod pro GitHub), `docs/uzivatelska-prirucka.md` (pro uživatele, se snímky z `docs/img`),
 `docs/format-modelu.md` (YAML soubory a konflikty v gitu), `docs/vyvoj.md` (pro vývojáře) a `SECURITY.md`.
