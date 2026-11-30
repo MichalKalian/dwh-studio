@@ -46,11 +46,11 @@ The application is available in English, Czech, Spanish and French; the language
 
 ## Documentation
 
-The detailed documentation is currently in Czech only.
+The user guide is in English and Czech; the other documents are currently in Czech only.
 
 | Document | For whom |
 |---|---|
-| [User guide](docs/uzivatelska-prirucka.md) | everyone who models in the application |
+| [User guide](docs/user-guide.md) | everyone who models in the application |
 | [Model format](docs/format-modelu.md) | those who read or edit the YAML files and resolve git conflicts |
 | [Development](docs/vyvoj.md) | developers of the application |
 | [Security](SECURITY.md) | what the application does with data and how to report a vulnerability |
@@ -61,7 +61,7 @@ The detailed documentation is currently in Czech only.
 - The model and the test data stay on your computer. The application sends them nowhere.
 - The application connects to two addresses only: GitHub, to check for a new version, and
   `cdn.jsdelivr.net`, from which the DuckDB database (about 36 MB) is downloaded on the first test run. Both
-  can be avoided, see the [user guide](docs/uzivatelska-prirucka.md#práce-bez-internetu).
+  can be avoided, see the [user guide](docs/user-guide.md#working-offline).
 - Details are in [SECURITY.md](SECURITY.md).
 
 ## Licence

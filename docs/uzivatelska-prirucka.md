@@ -1,5 +1,7 @@
 # DWH Studio – uživatelská příručka
 
+**[English](user-guide.md)** · Česky
+
 Příručka je pro každého, kdo v DWH Studiu modeluje datový sklad. Nepředpokládá znalost programování; hodí se
 vědět, co je tabulka, primární klíč a co dělá git.
 
