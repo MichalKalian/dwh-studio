@@ -353,7 +353,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.43 – dopad změny: co závisí na tabulce a sloupci, dotaz s výpisem před smazáním
    ✅ 0.44 – bezpečnostní prověrka: uzavřená DuckDB, ochrana generovaného SQL a dokumentace proti vloženému obsahu, CSP
    ✅ 0.45 – skrytí levého seznamu a sbalení horní lišty (Alt+B, Alt+H)
-   ✅ 0.46 – vložení sloupců z Excelu, šířky tažením, oblíbené a naposledy otevřené tabulky, příkazy v hledání, naposledy otevřené složky
+   ✅ 0.46 – (0.46.1: README, příručka a SECURITY i anglicky) vložení sloupců z Excelu, šířky tažením, oblíbené a naposledy otevřené tabulky, příkazy v hledání, naposledy otevřené složky
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

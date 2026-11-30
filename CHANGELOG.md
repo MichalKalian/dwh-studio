@@ -3,6 +3,13 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.46.1 – 2026-11-30
+
+- Mřížka sloupců: sloupce s popisy jsou širší, takže se upozornění „chybí popis“ (hlavně v jiných jazycích) neláme uprostřed slova.
+- Horní lišta se v užším okně víc stáhne, než se zalomí na druhý řádek; v angličtině a španělštině se při šířce 1440 px vejde na jeden.
+- Test v DuckDB: krok „Vytvoření tabulek“ se po přepnutí jazyka přeloží jako zbytek aplikace.
+- README, uživatelská příručka (se snímky) a SECURITY.md jsou nově i anglicky.
+
 ## 0.46.0 – 2026-11-30
 
 - Sloupce z Excelu: blok buněk zkopírovaný v Excelu (název, kód, typ, PK, BK, Null, popis EN, popis CZ) vložený do pole pro nový sloupec přidá sloupce najednou. Blok vložený do buňky mřížky přepíše pole od této buňky doprava a dolů.

@@ -2593,13 +2593,13 @@ table.columns-grid th.pick {
   width: 64px;
 }
 table.columns-grid th:nth-child(2) {
-  width: 22%;
-}
-table.columns-grid th:nth-child(3) {
   width: 17%;
 }
+table.columns-grid th:nth-child(3) {
+  width: 13%;
+}
 table.columns-grid th:nth-child(4) {
-  width: 11%;
+  width: 10%;
 }
 table.columns-grid th:nth-child(5),
 table.columns-grid th:nth-child(6),
@@ -2939,4 +2939,23 @@ button.favourite.on {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Longer texts of the other languages: the top bar tightens further before it wraps, and a note in a cell
+   of a grid breaks between words, never inside one. */
+@media (max-width: 1500px) {
+  .topbar {
+    gap: 4px 6px;
+    padding: 0 10px;
+  }
+  .topbar .tabs button {
+    padding: 0 7px;
+  }
+  .topbar .model-name {
+    max-width: 130px;
+  }
+}
+table.grid td.cell-finding textarea::placeholder {
+  overflow-wrap: normal;
+  word-break: normal;
 }

@@ -246,7 +246,7 @@ export function TestView({ model, store, session, onSession }: Props) {
               <td className="center">{s.ok ? '✓' : '✗'}</td>
               <td>{t(KIND_LABEL[s.kind])}</td>
               <td>
-                <code>{s.name}</code>
+                <code>{s.kind === 'ddl' ? (s.tables !== undefined ? t('Vytvoření {n} tabulek', { n: s.tables }) : t('Vytvoření tabulek')) : s.name}</code>
               </td>
               <td>{s.rows ?? ''}</td>
               <td className="step-error">{s.message}</td>

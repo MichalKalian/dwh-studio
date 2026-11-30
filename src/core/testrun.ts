@@ -24,6 +24,8 @@ export interface TestStep {
   kind: 'ddl' | 'data' | 'mapping' | 'check' | 'quality';
   /** Table code, mapping id or a title. */
   name: string;
+  /** Step `ddl`: number of created tables, so that the title can follow the language of the application. */
+  tables?: number;
   ok: boolean;
   /** Error of the database or the reason the SQL could not be generated. */
   message?: string;
@@ -87,7 +89,7 @@ export async function runModelTest(engine: SqlEngine, model: Model, options: Tes
     const sql = `${drop}\n\n${ddl.sql}`;
     try {
       await engine.run(sql);
-      add({ kind: 'ddl', name: t('Vytvoření {n} tabulek', { n: model.tables.length }), ok: true, sql });
+      add({ kind: 'ddl', name: t('Vytvoření {n} tabulek', { n: model.tables.length }), tables: model.tables.length, ok: true, sql });
     } catch (e) {
       add({ kind: 'ddl', name: t('Vytvoření tabulek'), ok: false, message: errorText(e), sql });
       return steps;
