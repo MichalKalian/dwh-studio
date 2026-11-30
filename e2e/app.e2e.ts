@@ -282,9 +282,12 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect((await app.texts('.level-filter')).map((b) => b.replace(/^\d+\s*/, ''))).toEqual(['Errors', 'Warnings', 'Recommendations']);
     await app.select('.language-select', 'es');
     expect(await app.texts('.tabs button')).toEqual(['Diagrama', 'Tablas', 'Mapeos', 'Salidas', 'Comprobación', 'Áreas', 'Ajustes']);
-    // The choice is a preference of the browser: it survives a reload.
-    await app.page.reload();
+    // The choice is a preference of the browser: it survives a reload. The browser commits localStorage
+    // asynchronously, so a reload right after the write could (rarely, on a loaded machine) still see the old value.
+    expect(await app.page.evaluate(() => localStorage.getItem('dwh-studio.language'))).toBe('es');
     await sleep(500);
+    await app.page.reload();
+    await app.page.waitForSelector('.language-select');
     expect(await app.page.$eval('.language-select', (s) => (s as HTMLSelectElement).value)).toBe('es');
     expect((await app.texts('.welcome button')).some((b) => b.startsWith('Probar el modelo de demostración'))).toBe(true);
   });
