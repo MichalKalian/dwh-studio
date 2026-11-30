@@ -71,7 +71,7 @@ výběrů a tlačítek; občasné volby patří do nabídky `BarMenu`.
 **Barvy jen přes proměnné CSS** ve `styles.css`, jinak se rozbije tmavý režim.
 
 **Model je nedůvěryhodný vstup.** Může přijít v cizím repozitáři. Text modelu smí do HTML, SQL, Pythonu, CSV
-a názvů souborů jen přes funkce v `src/core/safe.ts`; viz [SECURITY.md](../SECURITY.md) a
+a názvů souborů jen přes funkce v `src/core/safe.ts`; viz [SECURITY.cs.md](../SECURITY.cs.md) a
 `src/core/security.test.ts`.
 
 **Změna formátu modelu** znamená zvýšit `MODEL_FORMAT_VERSION` a přidat migraci do `yamlio.ts`.

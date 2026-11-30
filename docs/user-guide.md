@@ -5,8 +5,6 @@ English · **[Česky](uzivatelska-prirucka.md)**
 This guide is for everyone who models a data warehouse in DWH Studio. It does not assume any programming
 knowledge; it helps to know what a table and a primary key are and what git does.
 
-The screenshots show the application in Czech. The button and tab names in the text are the English ones.
-
 **Contents**
 
 1. [Before you start](#before-you-start)
@@ -51,14 +49,14 @@ You need three things:
    - **Recently opened** offers the folders you worked with before (eight at most). The cross removes a
      folder from the list; nothing changes on the disk.
 
-![Welcome screen](img/uvod.png)
+![Welcome screen](img/en/uvod.png)
 
 In the top right corner you switch the **language** (CZ, EN, ES, FR) and the **dark mode**. The browser
 remembers both.
 
 ## How the application is laid out
 
-![Table editor](img/tabulka.png)
+![Table editor](img/en/tabulka.png)
 
 - **The dark top bar** is the same everywhere: tabs (Diagram, Tables, Mappings, Outputs, Checks, Areas,
   Settings), search, the number of check findings, and saving on the right.
@@ -168,7 +166,7 @@ from–to. Its columns are then synchronised automatically whenever the original
 The **Columns** sub-tab shows all columns of the model by code: in how many tables the column is, what type
 it has, and how it is described in each place.
 
-![Column usage](img/sloupce.png)
+![Column usage](img/en/sloupce.png)
 
 A column described differently in different tables is highlighted. Click a row to unfold it; you can fix the
 description at each occurrence, or give one description to all of them with **Use everywhere**.
@@ -189,7 +187,7 @@ the names from the source are kept as codes; for the other types the codes are g
 
 ## Diagram
 
-![Diagram with a selected table](img/diagram-vyber.png)
+![Diagram with a selected table](img/en/diagram-vyber.png)
 
 In the bar you choose **what** is drawn:
 
@@ -197,7 +195,7 @@ In the bar you choose **what** is drawn:
   the mappings from the sources to the data marts), or a single area.
 - **Layer** limits the diagram to one schema.
 
-![Data lineage](img/datova-linie.png)
+![Data lineage](img/en/datova-linie.png)
 
 ### Working in the diagram
 
@@ -225,7 +223,7 @@ whole diagram. The layout in this focused view is temporary and is not saved.
 
 A mapping says how one table is loaded.
 
-![Mapping](img/mapping.png)
+![Mapping](img/en/mapping.png)
 
 1. On the **Mappings** tab choose the target table in the bar and click **+ New mapping** (`Alt+N`).
 2. Choose the **load pattern**:
@@ -271,12 +269,12 @@ I change it".
 everything that is loaded from it further on. Use the selection above the graph to switch from the table to
 a single column.
 
-![Data flow](img/tok-dat.png)
+![Data flow](img/en/tok-dat.png)
 
 **Impact of a change** lists what depends on the table and on each column: relations, mappings, derived
 columns, tables further down the flow, the historized table and the test data.
 
-![Impact of a change](img/dopad-zmeny.png)
+![Impact of a change](img/en/dopad-zmeny.png)
 
 The same list is shown in the dialog **before deleting** a table or a column. Deleting removes neither
 relations nor mappings; they stay in the model broken, and Checks reports them. A column nothing depends on
@@ -295,7 +293,7 @@ Findings are visible where they arose: the row of a column has a coloured stripe
 right in the cell, a field in the properties card has a frame, a table in the diagram has a mark. An empty
 description carries the text "⚠ description missing".
 
-![Checks](img/kontrola.png)
+![Checks](img/en/kontrola.png)
 
 The **Checks** tab shows all findings together, by rule or by table. Warnings and recommendations can be
 switched off; errors cannot. The **Remove periods from descriptions** button fixes the periods in the whole
@@ -308,7 +306,7 @@ model at once.
 The DDL of the whole model, the load order, the load SQL of all mappings and the data quality checks for the
 chosen dialect.
 
-![Generated SQL](img/sql.png)
+![Generated SQL](img/en/sql.png)
 
 - In the **Options** menu you switch on `CREATE SCHEMA`, foreign keys and descriptions as comments in the
   database, and enter the values of the run parameters.
@@ -329,7 +327,7 @@ ones. Deletions are in the script only as comments until you explicitly switch t
 Creates the tables of the model in a database right in the browser, loads the test data and runs the
 mappings in the order given by their sources.
 
-![Test in DuckDB](img/test.png)
+![Test in DuckDB](img/en/test.png)
 
 1. Select a table on the left (typically a staging or reference table) and enter rows in the **Test data**
    section. You can paste cells from Excel into the grid.
@@ -350,7 +348,7 @@ closed: a query can neither read from the internet nor write to it.
 A data dictionary for people who do not work with the tool: the diagram, tables by layer with their columns,
 descriptions, relations and loading.
 
-![Documentation](img/dokumentace.png)
+![Documentation](img/en/dokumentace.png)
 
 - The **Scope** is the whole model, one layer or one area.
 - In **Options** you switch on the draft mode (with statuses and notes), the Source SQL and the glossary.

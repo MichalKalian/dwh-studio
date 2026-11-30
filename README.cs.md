@@ -46,7 +46,7 @@ Bez vlastního modelu si aplikaci vyzkoušíte tlačítkem **Vyzkoušet demo mod
 | [Uživatelská příručka](docs/uzivatelska-prirucka.md) | pro každého, kdo v aplikaci modeluje |
 | [Formát modelu](docs/format-modelu.md) | pro ty, kdo čtou nebo upravují YAML soubory a řeší konflikty v gitu |
 | [Vývoj](docs/vyvoj.md) | pro vývojáře aplikace |
-| [Bezpečnost](SECURITY.md) | co aplikace dělá s daty a jak nahlásit chybu |
+| [Bezpečnost](SECURITY.cs.md) | co aplikace dělá s daty a jak nahlásit chybu |
 | [Novinky](CHANGELOG.md) | co přibylo v jednotlivých verzích |
 
 ## Data a soukromí
@@ -55,7 +55,7 @@ Bez vlastního modelu si aplikaci vyzkoušíte tlačítkem **Vyzkoušet demo mod
 - Aplikace se připojuje jen ke dvěma adresám: k GitHubu kvůli kontrole nové verze a k `cdn.jsdelivr.net`,
   odkud se při prvním testu stáhne databáze DuckDB (asi 36 MB). Obojí lze obejít, viz
   [příručka](docs/uzivatelska-prirucka.md#práce-bez-internetu).
-- Podrobnosti jsou v [SECURITY.md](SECURITY.md).
+- Podrobnosti jsou v [SECURITY.cs.md](SECURITY.cs.md).
 
 ## Licence
 

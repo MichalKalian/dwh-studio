@@ -287,8 +287,8 @@ tlačítko Sponsor u repa zapíná `.github/FUNDING.yml`). Je to jen odkaz, do `
 
 ## Dokumentace
 `README.md` (úvod pro GitHub, **anglicky**, výchozí) a `README.cs.md` (totéž česky; měň vždy oba), `docs/uzivatelska-prirucka.md` (pro uživatele, se snímky z `docs/img`) a její anglický překlad `docs/user-guide.md` (měň vždy obě; názvy tlačítek ber z anglických textů v `texts.ts`),
-`docs/format-modelu.md` (YAML soubory a konflikty v gitu), `docs/vyvoj.md` (pro vývojáře) a `SECURITY.md`.
-Při změně ovládání nebo přidání funkce uprav i příručku; snímky přegeneruje `npm run docs:screenshots`
+`docs/format-modelu.md` (YAML soubory a konflikty v gitu), `docs/vyvoj.md` (pro vývojáře) a `SECURITY.md` (anglicky, výchozí pro GitHub) se `SECURITY.cs.md` (česky; měň vždy oba).
+Při změně ovládání nebo přidání funkce uprav i příručku; snímky přegeneruje `npm run docs:screenshots` (české do `docs/img`) a `npm run docs:screenshots -- en` (anglické do `docs/img/en` pro `user-guide.md`)
 (`e2e/screenshots.ts`, po `npm run build`). Dokumentace je česky.
 
 ## Příkazy

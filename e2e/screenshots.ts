@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, launch, openApp, sleep } from './helpers.ts';
 
@@ -5,13 +6,19 @@ import { ROOT, launch, openApp, sleep } from './helpers.ts';
  * Screenshots for the documentation (docs/img), taken from the built application with the demo
  * model. Run `npm run build` first, then `npm run docs:screenshots`.
  */
-const out = join(ROOT, 'docs/img');
+// `npm run docs:screenshots -- en` takes the same screenshots in another language into docs/img/<language>.
+// The script drives the Czech application and switches the language only for the moment of the screenshot.
+const language = process.argv[2] ?? 'cs';
+const out = language === 'cs' ? join(ROOT, 'docs/img') : join(ROOT, 'docs/img', language);
+mkdirSync(out, { recursive: true });
 const browser = await launch();
 const app = await openApp(browser);
 await app.page.setViewport({ width: 1440, height: 860 });
 const shot = async (name: string) => {
+  if (language !== 'cs') await app.select('.language-select', language);
   await sleep(400);
   await app.page.screenshot({ path: join(out, `${name}.png`) });
+  if (language !== 'cs') await app.select('.language-select', 'cs');
   console.log(name);
 };
 const openItem = (code: string) => app.page.evaluate((c) => ([...document.querySelectorAll('.table-item')].find((x) => x.textContent!.includes(c)) as HTMLElement).click(), code);

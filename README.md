@@ -6,7 +6,7 @@ like code.
 
 English · **[Česky](README.cs.md)**
 
-![Data model diagram](docs/img/diagram.png)
+![Data model diagram](docs/img/en/diagram.png)
 
 ## What it does
 
