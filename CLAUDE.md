@@ -286,7 +286,7 @@ zkomplikovalo; nejdřív se zeptej.
 tlačítko Sponsor u repa zapíná `.github/FUNDING.yml`). Je to jen odkaz, do `connect-src` nepatří.
 
 ## Dokumentace
-`README.md` (úvod pro GitHub), `docs/uzivatelska-prirucka.md` (pro uživatele, se snímky z `docs/img`),
+`README.md` (úvod pro GitHub, **anglicky**, výchozí) a `README.cs.md` (totéž česky; měň vždy oba), `docs/uzivatelska-prirucka.md` (pro uživatele, se snímky z `docs/img`),
 `docs/format-modelu.md` (YAML soubory a konflikty v gitu), `docs/vyvoj.md` (pro vývojáře) a `SECURITY.md`.
 Při změně ovládání nebo přidání funkce uprav i příručku; snímky přegeneruje `npm run docs:screenshots`
 (`e2e/screenshots.ts`, po `npm run build`). Dokumentace je česky.
