@@ -2868,3 +2868,75 @@ table.impact-grid td:first-child {
 .topbar-min button:hover {
   opacity: 1;
 }
+
+/* Widths set by dragging: the list on the left and the columns of the grid of columns */
+.sidebar {
+  width: var(--side-w, 300px);
+}
+.side-resizer {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 3;
+}
+.side-resizer:hover,
+body.resizing .side-resizer {
+  background: var(--accent-border);
+}
+table.columns-grid th {
+  position: relative;
+}
+.col-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  border-right: 2px solid transparent;
+}
+.col-resizer:hover {
+  border-right-color: var(--accent);
+}
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+.paste-note {
+  margin: 4px 0 0;
+}
+
+/* Favourite and recently opened tables above the layers */
+.quick-group .layer {
+  font-style: italic;
+}
+button.favourite.on {
+  color: var(--accent);
+}
+
+/* Models opened lately, on the welcome screen */
+.recent-models {
+  margin: 10px 0 0;
+}
+.recent-models h3 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.recent-model {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 2px 0;
+}
+.recent-model > button:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

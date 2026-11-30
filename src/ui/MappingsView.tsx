@@ -25,11 +25,13 @@ import { useKeys } from './shortcuts.tsx';
 import { StandardRow } from './StandardRow.tsx';
 import { DUCKDB_SOURCE, checkSql } from './duckdb.ts';
 import { useFlag } from './prefs.ts';
+import { useCommands } from './commands.ts';
 import { SqlEditor } from './SqlEditor.tsx';
 import { modelSqlSchema } from './sqlSchema.ts';
 import { SqlOutput } from './SqlOutput.tsx';
 import { StatusDot, StatusFields, StatusFilter, matchesStatus } from './StatusFields.tsx';
 import { LayerHeading, listKeyDown, useFolded } from './LayerList.tsx';
+import { SideResizer } from './Resize.tsx';
 import { ViewBar } from './ViewBar.tsx';
 import type { ModelStore } from './useModelStore.ts';
 import { t } from '../core/i18n.ts';
@@ -64,6 +66,7 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
   }, [issues]);
   const issueCount = (id: string) => issueCounts.get(id) ?? 0;
   const [folded, toggleLayer] = useFolded('mappings');
+  const [hideSide, setHideSide] = useFlag('hideSidebar');
   const hidden = (layer: string) => folded.has(layer) && !query.trim();
   const shown = layers.reduce((n, l) => n + l.items.length, 0);
   const targets = useMemo(() => new Set(model.mappings.map((m) => m.target)), [model.mappings]);
@@ -84,6 +87,9 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
     if (newTarget) create();
     else document.querySelector<HTMLSelectElement>('.view-bar select')?.focus();
   });
+
+  // A new mapping starts with its target table: the command goes to the field that chooses it.
+  useCommands({ 'new-mapping': () => setTimeout(() => document.querySelector<HTMLSelectElement>('.view-bar .new-mapping select, .view-bar select')?.focus(), 0) });
 
   return (
     <div className="split">
@@ -122,6 +128,7 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
             </div>
           ))}
         </nav>
+        <SideResizer />
       </aside>
       <section className="content">
         {mapping ? (
@@ -137,6 +144,11 @@ export function MappingsView({ model, store, issues, selected, onSelect, onOpenT
         ) : (
           <div className="empty">
             <p>{t('Vyberte mapping vlevo nebo založte nový pro cílovou tabulku.')}</p>
+            {hideSide && (
+              <p>
+                <button onClick={() => setHideSide(false)}>{t('Zobrazit seznam vlevo (Alt+B)')}</button>
+              </p>
+            )}
             <p className="muted small">
               {t('Mapping popisuje, jak se tabulka plní: vzor plnění, Source SQL a výraz pro každý cílový sloupec.')}{' '}
               {t('{n} mappingů · výchozí dialekt {dialect}', { n: model.mappings.length, dialect: dialectLabel(model.manifest.sqlDialect) })}

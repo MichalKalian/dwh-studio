@@ -3,6 +3,15 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.46.0 – 2026-11-30
+
+- Sloupce z Excelu: blok buněk zkopírovaný v Excelu (název, kód, typ, PK, BK, Null, popis EN, popis CZ) vložený do pole pro nový sloupec přidá sloupce najednou. Blok vložený do buňky mřížky přepíše pole od této buňky doprava a dolů.
+- Šířka levého seznamu a sloupců v mřížce sloupců jde měnit tažením za okraj; dvojklik vrátí původní šířku. Prohlížeč si šířky pamatuje.
+- Oblíbené tabulky (hvězdička v záhlaví editoru tabulky) a pět naposledy otevřených jsou v seznamu tabulek nahoře nad vrstvami.
+- Hledání (Ctrl+K) spouští i příkazy: nová tabulka, import, nový mapping, přizpůsobení diagramu, uložení, zpět a znovu, skrytí lišt, tmavý režim.
+- Úvodní obrazovka nabízí až osm naposledy otevřených složek s modelem, ne jen poslední.
+- Když je levý seznam skrytý a nic není vybrané, prázdná plocha nabídne tlačítko, které ho vrátí.
+
 ## 0.45.0 – 2026-11-30
 
 - Víc místa na práci: levý seznam (tabulek, mappingů) jde skrýt tlačítkem ☰ vlevo nahoře nebo zkratkou Alt+B. Horní lištu sbalí tlačítko ▴ nebo Alt+H do tenkého proužku s názvem modelu; kliknutím na proužek se vrátí. Obojí si prohlížeč pamatuje.

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DELETE, ask } from './ask.tsx';
 import { groupByLayer } from '../core/layers.ts';
 import { createContext as createModelContext, createTable, findTableType, updateTableHeader } from '../core/tables.ts';
@@ -13,7 +13,11 @@ import { StatusDot, StatusFilter, matchesStatus } from './StatusFields.tsx';
 import { TableEditor } from './TableEditor.tsx';
 import { UnknownWords } from './UnknownWords.tsx';
 import type { ModelStore } from './useModelStore.ts';
+import { SideResizer } from './Resize.tsx';
 import { ViewBar } from './ViewBar.tsx';
+import { useFlag } from './prefs.ts';
+import { useQuickTables } from './quick.ts';
+import { useCommands } from './commands.ts';
 import { t, tp } from '../core/i18n.ts';
 
 interface Props {
@@ -47,6 +51,29 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
   }, [model, query, area, status]);
 
   const [folded, toggleLayer] = useFolded('tables');
+  const [hideSide, setHideSide] = useFlag('hideSidebar');
+  // Favourite and recently opened tables stand above the layers; a filter shows only what it found.
+  const quick = useQuickTables(store.session?.storage.label, model.manifest.name);
+  const { visit } = quick;
+  useEffect(() => {
+    if (selected) visit(selected);
+  }, [selected, visit]);
+  // The list must not move under the hands: while the user walks it (clicks, arrow keys), the recent tables
+  // stay as they were; they catch up when a table is opened from elsewhere or the view is opened again.
+  const list = useRef<HTMLElement>(null);
+  const [shownRecent, setShownRecent] = useState(quick.recent);
+  useEffect(() => {
+    if (!list.current?.contains(document.activeElement)) setShownRecent(quick.recent);
+  }, [quick.recent]);
+  const filtering = !!(query.trim() || area || status);
+  const quickGroups = filtering
+    ? []
+    : [
+        { code: '_favourites', name: t('Oblíbené'), uids: quick.favourites },
+        { code: '_recent', name: t('Naposledy otevřené'), uids: shownRecent },
+      ]
+        .map((g) => ({ ...g, items: g.uids.flatMap((uid) => model.tables.find((x) => x.uid === uid) ?? []) }))
+        .filter((g) => g.items.length > 0);
   // A search shows what it found, whatever is folded.
   const hidden = (layer: string) => folded.has(layer) && !query.trim();
   const shown = layers.reduce((n, l) => n + l.items.length, 0);
@@ -72,6 +99,33 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
       setImporting(true);
     }
   });
+
+  useCommands({ 'new-table': () => setCreating(true), 'import-tables': () => setImporting(true) });
+
+  /** A row of the list; the open table is filled only at its place in the layers, not in the groups above them. */
+  const row = (it: Model['tables'][number], inLayer = true) => (
+    <div key={it.uid} className="table-row">
+      {picked && (
+        <input
+          type="checkbox"
+          aria-label={t('Vybrat {code}', { code: it.code })}
+          checked={picked.has(it.uid!)}
+          onChange={(e) => {
+            const next = new Set(picked);
+            if (e.target.checked) next.add(it.uid!);
+            else next.delete(it.uid!);
+            setPicked(next);
+          }}
+        />
+      )}
+    <button className={`table-item ${inLayer && it.uid === selected ? 'active' : ''}`} onClick={() => onSelect(it.uid)}>
+      <span className="code">{it.code}</span>
+      <StatusDot status={it.status} />
+      <span className="name">{it.name}</span>
+      {issueCount(it.code) > 0 && <span className={`badge ${withError.has(it.code) ? 'err' : 'warn'}`}>{issueCount(it.code)}</span>}
+    </button>
+    </div>
+  );
 
   return (
     <div className="split">
@@ -135,37 +189,22 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
         </ViewBar>
       )}
       <aside className="sidebar">
-        <nav className="table-list" onKeyDown={listKeyDown}>
+        <nav className="table-list" ref={list} onKeyDown={listKeyDown}>
           {layers.length === 0 && <p className="muted small pad">{t('Žádné tabulky.')}</p>}
+          {quickGroups.map((g) => (
+            <div key={g.code} className="quick-group">
+              <LayerHeading layer={{ code: g.name, name: g.name }} count={g.items.length} folded={folded.has(g.code)} onToggle={() => toggleLayer(g.code)} />
+              {(folded.has(g.code) ? [] : g.items).map((it) => row(it, false))}
+            </div>
+          ))}
           {layers.map(({ layer, items }) => (
             <div key={layer.code}>
               <LayerHeading layer={layer} count={items.length} folded={hidden(layer.code)} onToggle={() => toggleLayer(layer.code)} />
-              {(hidden(layer.code) ? [] : items).map((it) => (
-                <div key={it.uid} className="table-row">
-                  {picked && (
-                    <input
-                      type="checkbox"
-                      aria-label={t('Vybrat {code}', { code: it.code })}
-                      checked={picked.has(it.uid!)}
-                      onChange={(e) => {
-                        const next = new Set(picked);
-                        if (e.target.checked) next.add(it.uid!);
-                        else next.delete(it.uid!);
-                        setPicked(next);
-                      }}
-                    />
-                  )}
-                <button className={`table-item ${it.uid === selected ? 'active' : ''}`} onClick={() => onSelect(it.uid)}>
-                  <span className="code">{it.code}</span>
-                  <StatusDot status={it.status} />
-                  <span className="name">{it.name}</span>
-                  {issueCount(it.code) > 0 && <span className={`badge ${withError.has(it.code) ? 'err' : 'warn'}`}>{issueCount(it.code)}</span>}
-                </button>
-                </div>
-              ))}
+              {(hidden(layer.code) ? [] : items).map((it) => row(it))}
             </div>
           ))}
         </nav>
+        <SideResizer />
       </aside>
       <section className="content">
         {table ? (
@@ -183,6 +222,11 @@ export function TablesView({ model, store, issues, selected, onSelect, onOpenMap
         ) : (
           <div className="empty">
             <p>{t('Vyberte tabulku vlevo nebo založte novou.')}</p>
+            {hideSide && (
+              <p>
+                <button onClick={() => setHideSide(false)}>{t('Zobrazit seznam vlevo (Alt+B)')}</button>
+              </p>
+            )}
             <p className="muted small">
               {t('{tables} tabulek · {areas} oblastí · {terms} pojmů v glosáři', { tables: model.tables.length, areas: model.areas.length, terms: model.glossary.terms.length })}
             </p>

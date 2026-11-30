@@ -43,6 +43,8 @@ Potřebujete tři věci:
    - **Otevřít složku s modelem…** otevře váš model. Prohlížeč se zeptá na povolení ke čtení a zápisu do
      složky; potvrďte ho.
    - Když vyberete prázdnou složku, aplikace nabídne založení nového modelu s výchozími standardy a glosářem.
+   - **Naposledy otevřené** nabídne složky, se kterými jste pracovali dřív (nejvýše osm). Křížkem složku ze
+     seznamu odeberete; na disku se nic nezmění.
 
 ![Úvodní obrazovka](img/uvod.png)
 
@@ -61,6 +63,12 @@ Když potřebujete víc místa, obojí jde schovat. Tlačítko **☰** vlevo nah
 panel. Tlačítko **▴** (nebo `Alt+H`) sbalí horní lištu do tenkého proužku s názvem modelu; kliknutím na proužek
 se lišta vrátí. Aplikace si nastavení pamatuje.
 
+Šířku levého panelu změníte tažením za jeho pravý okraj, šířku sloupce mřížky sloupců tažením za pravý okraj
+jeho záhlaví. Dvojklik na okraj vrátí původní šířku.
+
+Tabulku, ke které se často vracíte, označte hvězdičkou **☆** v záhlaví jejího editoru. Oblíbené tabulky a pět
+naposledy otevřených jsou pak v seznamu nahoře nad vrstvami. Platí pro tento prohlížeč, do modelu se neukládají.
+
 ### Ukládání
 
 Změny se neukládají samy. Dokud je neuložíte, tlačítko vpravo nahoře ukazuje **Uložit (n)** s počtem
@@ -76,7 +84,8 @@ obnovení.
 
 ### Hledání
 
-**Hledat** (`Ctrl+K`) najde tabulku, sloupec, mapping, pojem glosáře nebo záložku. **Najít a nahradit**
+**Hledat** (`Ctrl+K`) najde tabulku, sloupec, mapping, pojem glosáře nebo záložku. Umí i spustit příkaz:
+napište třeba „nová tab“ a Enter otevře formulář nové tabulky, ať jste na kterékoli záložce. **Najít a nahradit**
 (`Ctrl+H`) přepíše text v názvech, popisech nebo v SQL napříč modelem a předem ukáže, co změní.
 
 ## Základní pojmy
@@ -111,6 +120,10 @@ kliknutím. Kód lze také přepsat ručně; pak se už z názvu negeneruje.
 - Nový sloupec přidáte v řádku pod mřížkou (`Alt+C`): napište anglický název a potvrďte Enterem.
 - Datový typ je **logický**: `string(n)`, `text`, `integer`, `bigint`, `decimal(p,s)`, `date`, `timestamp`,
   `boolean`. Na typy konkrétní databáze se převede až při generování SQL.
+- **Více sloupců z Excelu najednou:** zkopírujte v Excelu buňky v pořadí název, kód, typ, PK, BK, Null, popis
+  EN, popis CZ (stačí první sloupce, kód může zůstat prázdný) a vložte je do pole pro nový sloupec. Blok
+  vložený do buňky mřížky přepíše pole od této buňky doprava a dolů; standardní sloupce přeskočí. Krok vrátíte
+  `Ctrl+Z`.
 - Kliknutím kamkoli do buňky ji začnete upravovat. `Enter` přejde na stejné pole o řádek níž.
 - Pořadí změníte přetažením za úchyt vlevo, tlačítky se šipkami nebo `Alt+↑` a `Alt+↓`.
 - Zaškrtnutím více řádků se objeví hromadné úpravy (typ, NULL, přesun, smazání).

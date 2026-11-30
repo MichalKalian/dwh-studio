@@ -1,7 +1,8 @@
 import { tj } from './rich.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { planReplace, type ReplacePlan, type ReplaceScope } from '../core/replace.ts';
-import { searchModel, type SearchHit, type SearchKind } from '../core/search.ts';
+import { normalizeText, searchModel, type SearchHit, type SearchKind } from '../core/search.ts';
+import type { Command } from './commands.ts';
 import { pendingSqlChanges, renameLabel, type Rename } from '../core/sqlrewrite.ts';
 import type { Model } from '../core/types.ts';
 import { fileChanges, type FileMap } from '../core/yamlio.ts';
@@ -110,19 +111,30 @@ export function RenamesDialog({ model, renames, onResolve, onClose }: { model: M
 const KIND_LABEL: Record<SearchKind, string> = { view: tx('Záložka'), table: tx('Tabulka'), column: tx('Sloupec'), mapping: tx('Mapping'), term: tx('Glosář'), area: tx('Oblast') };
 
 /** "Go to anything": tables, columns, mappings, areas, glossary terms and tabs. */
-export function SearchPalette({ model, views, onPick, onReplace, onClose }: { model: Model; views: { id: string; label: string }[]; onPick: (hit: SearchHit) => void; onReplace: () => void; onClose: () => void }) {
+export function SearchPalette({ model, views, commands, onPick, onReplace, onClose }: { model: Model; views: { id: string; label: string }[]; commands: Command[]; onPick: (hit: SearchHit) => void; onReplace: () => void; onClose: () => void }) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
-  const hits = useMemo(() => searchModel(model, query, views, 40), [model, query, views]);
+  const found = useMemo(() => searchModel(model, query, views, 40), [model, query, views]);
+  /** What the list shows: the hits in the model and the commands whose label has every word of the query. */
+  const hits = useMemo(() => {
+    const words = normalizeText(query).trim().split(/\s+/).filter(Boolean);
+    const matching = commands
+      .filter((c) => words.every((w) => normalizeText(t(c.label)).includes(w)))
+      .map((c) => ({ key: `command-${c.label}`, kind: t('Příkaz'), title: t(c.label), detail: c.keys ?? '', run: c.run }));
+    const objects = found.map((h, i) => ({ key: `${h.kind}-${h.title}-${i}`, kind: t(KIND_LABEL[h.kind]), title: h.title, detail: h.detail, run: () => onPick(h) }));
+    // Without a query the tabs come first; a query that names a command means the command.
+    return words.length ? [...matching, ...objects] : [...objects, ...matching];
+  }, [found, commands, query, onPick]);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => setActive(0), [query]);
   useEffect(() => {
     list.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
   }, [active]);
 
-  const pick = (hit?: SearchHit) => {
+  const pick = (hit?: { run: () => void }) => {
     if (!hit) return;
-    onPick(hit);
+    // A command may open another dialog; closing the search first would close that one instead.
+    hit.run();
     onClose();
   };
 
@@ -131,7 +143,7 @@ export function SearchPalette({ model, views, onPick, onReplace, onClose }: { mo
       <input
         className="search-input"
         autoFocus
-        placeholder={t('Hledat tabulku, sloupec, mapping, pojem nebo záložku…')}
+        placeholder={t('Hledat tabulku, sloupec, mapping, pojem, záložku nebo příkaz…')}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
@@ -149,8 +161,8 @@ export function SearchPalette({ model, views, onPick, onReplace, onClose }: { mo
       />
       <div className="search-results" ref={list}>
         {hits.map((h, i) => (
-          <button key={`${h.kind}-${h.title}-${i}`} className={`search-hit ${i === active ? 'active' : ''}`} onMouseEnter={() => setActive(i)} onClick={() => pick(h)}>
-            <span className="kind">{t(KIND_LABEL[h.kind])}</span>
+          <button key={h.key} className={`search-hit ${i === active ? 'active' : ''}`} onMouseEnter={() => setActive(i)} onClick={() => pick(h)}>
+            <span className="kind">{h.kind}</span>
             <span className="title">{h.title}</span>
             <span className="detail">{h.detail}</span>
           </button>

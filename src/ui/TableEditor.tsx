@@ -19,6 +19,9 @@ import { qualifiedName, tableScript, type CommentLanguage } from '../core/sqlgen
 import { WORK_STATUSES, type Cardinality, type Column, type Model, type Relation, type Table, type WorkStatus } from '../core/types.ts';
 import { cellFindings, cellKey, columnFindings, fieldFindings, relationFindings, type ColumnField, type Finding, type Issue, type TableField } from '../core/validate.ts';
 import { FlowGraph } from './FlowGraph.tsx';
+import { PASTE_FIELDS, isBlock, parseBlock, pasteColumns, type PasteField } from '../core/pastecolumns.ts';
+import { ColumnResizer, useColumnWidths } from './Resize.tsx';
+import { useQuickTables } from './quick.ts';
 import { useKeys } from './shortcuts.tsx';
 import { StandardRow } from './StandardRow.tsx';
 import { useFlag, usePref } from './prefs.ts';
@@ -116,6 +119,37 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
     });
     setColumns(cols);
   };
+  /** What the last paste of a block of cells did; shown under the grid until the next edit of the columns. */
+  const [pasted, setPasted] = useState<string>();
+  /** A block of cells from a spreadsheet goes into the grid from the field it was pasted in; a single value is left to the browser. */
+  const pasteBlock = (e: React.ClipboardEvent, row: number | undefined, field: PasteField | undefined) => {
+    const text = e.clipboardData.getData('text');
+    if (!field || !isBlock(text)) return;
+    e.preventDefault();
+    const result = pasteColumns(table, row, field, parseBlock(text), ctx);
+    if (result.changed || result.added) setColumns(result.columns);
+    setPasted(
+      result.skipped
+        ? t('Vloženo ze schránky: {changed} upraveno, {added} přidáno, {skipped} přeskočeno (nový sloupec potřebuje název).', { changed: result.changed, added: result.added, skipped: result.skipped })
+        : t('Vloženo ze schránky: {changed} upraveno, {added} přidáno.', { changed: result.changed, added: result.added }),
+    );
+  };
+  const gridPaste = (e: React.ClipboardEvent) => {
+    const td = (e.target as HTMLElement).closest('td');
+    const tr = td?.closest('tr');
+    if (!td || !tr || tr.dataset.index === undefined) return;
+    pasteBlock(e, Number(tr.dataset.index), PASTE_FIELDS[[...tr.children].indexOf(td) - 1]);
+  };
+  const quick = useQuickTables(store.session?.storage.label, model.manifest.name);
+  const favourite = quick.favourites.includes(table.uid!);
+  const [widths, setWidth] = useColumnWidths('columns');
+  /** A heading of the grid whose width can be dragged. */
+  const sized = (id: string, label: string) => (
+    <th style={widths[id] ? { width: widths[id] } : undefined}>
+      {label}
+      <ColumnResizer onResize={(w) => setWidth(id, w)} />
+    </th>
+  );
   /** Indices of the columns ticked for a bulk action. */
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [bulkType, setBulkType] = useState('');
@@ -273,6 +307,9 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
               {t('+ Historie')} {histCode}
             </button>
           )}
+          <button className={favourite ? 'favourite on' : 'favourite'} aria-pressed={favourite} title={favourite ? t('Odebrat z oblíbených') : t('Přidat mezi oblíbené: tabulka bude nahoře v seznamu vlevo')} onClick={() => quick.toggleFavourite(table.uid!)}>
+            {favourite ? '★' : '☆'}
+          </button>
           <button
             title={t('Vytvoří kopii tabulky se stejnými sloupci a vazbami pod novým názvem')}
             onClick={async () => {
@@ -483,21 +520,21 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
                 onChange={(e) => setPicked(new Set(e.target.checked ? allEditable : []))}
               />
             </th>
-            <th>{t('Název')}</th>
-            <th>{t('Kód')}</th>
-            <th>{t('Datový typ')}</th>
+            {sized('name', t('Název'))}
+            {sized('code', t('Kód'))}
+            {sized('type', t('Datový typ'))}
             <th title={t('Primární klíč')}>PK</th>
             <th title={t('Business klíč')}>BK</th>
             <th title={t('Povolit NULL')}>{t('Null')}</th>
-            <th>{t('Popis EN')}</th>
-            <th>{t('Popis CZ')}</th>
+            {sized('en', t('Popis EN'))}
+            {sized('cz', t('Popis CZ'))}
             <th className="usage" title={t('V kolika tabulkách modelu je sloupec se stejným kódem')}>
               {t('Užití')}
             </th>
             <th />
           </tr>
         </thead>
-        <tbody onKeyDown={gridKey}>
+        <tbody onKeyDown={gridKey} onPaste={gridPaste}>
           <StandardRow
             count={table.columns.filter((c) => c.origin === 'standard').length}
             hidden={hideStandard}
@@ -658,13 +695,20 @@ export function TableEditor({ table, model, store, issues, onSelect, onOpenMappi
           addColumn();
         }}
       >
-        <input placeholder={t('Nový sloupec – anglický název, např. Opening Date')} value={newColumn} onChange={(e) => setNewColumn(e.target.value)} />
+        <input
+          placeholder={t('Nový sloupec – anglický název, např. Opening Date')}
+          title={t('Více sloupců najednou: zkopírujte v Excelu buňky v pořadí název, kód, typ, PK, BK, Null, popis EN, popis CZ (stačí první sloupce) a vložte je sem.')}
+          value={newColumn}
+          onChange={(e) => setNewColumn(e.target.value)}
+          onPaste={(e) => pasteBlock(e, undefined, 'name')}
+        />
         {newColumn.trim() && <code className="small">{ctx.glossary.generate(newColumn, ctx.naming).code}</code>}
         <button type="submit" disabled={!newColumn.trim()}>
           {t('+ Přidat sloupec')}
         </button>
       </form>
       {newColumn.trim() && <UnknownWords words={ctx.glossary.generate(newColumn, ctx.naming).unknownWords} model={model} store={store} />}
+      {pasted && <p className="muted small paste-note">{pasted}</p>}
         </>
       )}
 

@@ -3,25 +3,28 @@ import { createExampleModel, createLargeExample } from '../core/example.ts';
 import { createNewModel } from '../core/newModel.ts';
 import { hasModel } from '../core/yamlio.ts';
 import { DEFAULT_TEXTS } from '../defaults/index.ts';
-import { FolderStorage, ensurePermission, isFolderAccessSupported, lastFolder, pickFolder, rememberFolder } from '../storage/folderStorage.ts';
+import { FolderStorage, ensurePermission, forgetRecent, isFolderAccessSupported, pickFolder, recentFolders, rememberFolder, rememberRecent, type RecentFolder } from '../storage/folderStorage.ts';
 import { MemoryStorage } from '../storage/memoryStorage.ts';
-import { t } from '../core/i18n.ts';
+import { locale, t } from '../core/i18n.ts';
 import type { ModelStore } from './useModelStore.ts';
 
 export function Welcome({ store, onError }: { store: ModelStore; onError: (e: unknown) => void }) {
   const supported = isFolderAccessSupported();
-  const [last, setLast] = useState<FileSystemDirectoryHandle>();
+  const [recent, setRecent] = useState<RecentFolder[]>([]);
   const [pending, setPending] = useState<FolderStorage>();
   const [newName, setNewName] = useState('');
 
   useEffect(() => {
-    if (supported) void lastFolder().then(setLast);
+    if (supported) void recentFolders().then(setRecent);
   }, [supported]);
 
   async function openHandle(handle: FileSystemDirectoryHandle) {
     if (!(await ensurePermission(handle))) throw new Error(t('Bez oprávnění k zápisu do složky nelze model otevřít.'));
     const storage = new FolderStorage(handle);
     await rememberFolder(handle);
+    // The name of the model tells apart folders of the same name; a new model gets on the list the next time it is opened.
+    const manifest = await storage.read('dwh-model.yaml');
+    await rememberRecent(handle, /^name:[ \t]*(.+?)[ \t]*$/m.exec(manifest ?? '')?.[1]?.replace(/^(['"])(.*)\1$/, '$2'));
     if (await hasModel(storage)) {
       await store.open(storage);
     } else {
@@ -69,8 +72,25 @@ export function Welcome({ store, onError }: { store: ModelStore; onError: (e: un
               <button className="primary" onClick={run(async () => openHandle(await pickFolder()))}>
                 {t('Otevřít složku s modelem…')}
               </button>
-              {last && <button onClick={run(() => openHandle(last))}>{t('Znovu otevřít „{folder}“', { folder: last.name })}</button>}
+              {recent[0] && <button onClick={run(() => openHandle(recent[0].handle))}>{t('Znovu otevřít „{folder}“', { folder: recent[0].handle.name })}</button>}
             </div>
+            {recent.length > 1 && (
+              <div className="recent-models">
+                <h3>{t('Naposledy otevřené')}</h3>
+                {recent.map((r, i) => (
+                  <div key={i} className="recent-model">
+                    <button className="link" onClick={run(() => openHandle(r.handle))} title={t('Otevřít složku „{folder}“', { folder: r.handle.name })}>
+                      <strong>{r.handle.name}</strong>
+                      {r.model && <span> · {r.model}</span>}
+                    </button>
+                    {r.opened > 0 && <span className="muted small">{new Date(r.opened).toLocaleDateString(locale())}</span>}
+                    <button className="link plain" title={t('Odebrat ze seznamu (složky se to nedotkne)')} onClick={run(async () => setRecent(await forgetRecent(r.handle)))}>
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             <p className="hint">{t('Vyberte složku v klonu repozitáře s modelem (nebo prázdnou složku pro nový model). Větev přepnete běžně v gitu a model pak znovu načtete.')}</p>
           </>
         ) : (

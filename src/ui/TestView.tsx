@@ -13,6 +13,7 @@ import { SqlEditor } from './SqlEditor.tsx';
 import { TestDataGrid } from './TestDataGrid.tsx';
 import { modelSqlSchema } from './sqlSchema.ts';
 import type { ModelStore } from './useModelStore.ts';
+import { SideResizer } from './Resize.tsx';
 import { ViewBar } from './ViewBar.tsx';
 import { t, tx } from '../core/i18n.ts';
 
@@ -320,6 +321,7 @@ export function TestView({ model, store, session, onSession }: Props) {
             </div>
           ))}
         </nav>
+        <SideResizer />
       </aside>
       <section className="content">
         {error && <p className="warn-text">{error}</p>}

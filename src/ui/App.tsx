@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AskHost, ask } from './ask.tsx';
 import { draftIsCurrent } from '../core/draft.ts';
 import type { SearchHit } from '../core/search.ts';
@@ -18,6 +18,8 @@ import { GlossaryView } from './GlossaryView.tsx';
 import { MappingsView } from './MappingsView.tsx';
 import { SettingsView, StandardsView } from './StandardsView.tsx';
 import { useFlag, useLanguage, useTheme } from './prefs.ts';
+import { useSidebarWidth } from './Resize.tsx';
+import { fireCommand, type Command } from './commands.ts';
 import { ShortcutsDialog, isTyping } from './shortcuts.tsx';
 import { SqlView } from './SqlView.tsx';
 import { EMPTY_TEST_SESSION, TestView } from './TestView.tsx';
@@ -104,6 +106,7 @@ export function App() {
   // More room for the work itself: the list on the left and the top bar can be put away.
   const [hideSide, setHideSide] = useFlag('hideSidebar');
   const [hideTop, setHideTop] = useFlag('hideTopbar');
+  const [sideWidth] = useSidebarWidth();
   // Reading the language here re-renders the whole application when it changes.
   const [language, setLanguage] = useLanguage();
   const isDemo = session?.storage instanceof MemoryStorage;
@@ -241,6 +244,26 @@ export function App() {
       setView('glossary');
     }
   };
+  /** Actions the search (Ctrl+K) offers next to the objects of the model. */
+  const viewCommand = (target: View, id: string) => () => {
+    setView(target);
+    fireCommand(id);
+  };
+  const commands: Command[] = [
+    { label: tx('Nová tabulka'), keys: 'Alt+N', run: viewCommand('tables', 'new-table') },
+    { label: tx('Import tabulek (Excel, DDL, seznam sloupců)'), keys: 'Alt+I', run: viewCommand('tables', 'import-tables') },
+    { label: tx('Nový mapping'), keys: 'Alt+N', run: viewCommand('mappings', 'new-mapping') },
+    { label: tx('Přizpůsobit diagram oknu'), keys: '0', run: viewCommand('diagram', 'fit-diagram') },
+    ...(dirty ? [{ label: tx('Uložit model'), keys: 'Ctrl+S', run: saveModel }] : []),
+    ...(dirtyFiles.length > 0 ? [{ label: tx('Zobrazit neuložené změny'), run: () => setDialog('changes') }] : []),
+    { label: tx('Najít a nahradit'), keys: 'Ctrl+H', run: () => setDialog('replace') },
+    ...(session?.past.length ? [{ label: tx('Vrátit poslední krok'), keys: 'Ctrl+Z', run: store.undo }] : []),
+    ...(session?.future.length ? [{ label: tx('Zopakovat vrácený krok'), keys: 'Ctrl+Shift+Z', run: store.redo }] : []),
+    { label: hideSide ? tx('Zobrazit seznam vlevo') : tx('Skrýt seznam vlevo'), keys: 'Alt+B', run: () => setHideSide(!hideSide) },
+    { label: hideTop ? tx('Zobrazit horní lištu') : tx('Skrýt horní lištu'), keys: 'Alt+H', run: () => setHideTop(!hideTop) },
+    { label: theme === 'dark' ? tx('Přepnout na světlý režim') : tx('Přepnout na tmavý režim'), run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
+    { label: tx('Klávesové zkratky'), keys: 'F1', run: () => setDialog('shortcuts') },
+  ];
   const themeButton = (
     <button className="theme-toggle" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? t('Přepnout na světlý režim') : t('Přepnout na tmavý režim')}>
       {theme === 'dark' ? '☀' : '☾'}
@@ -257,7 +280,7 @@ export function App() {
   );
 
   return (
-    <div className={`app${hideSide ? ' no-sidebar' : ''}`}>
+    <div className={`app${hideSide ? ' no-sidebar' : ''}`} style={{ '--side-w': `${sideWidth}px` } as CSSProperties}>
       <UpdateBanner />
       <AskHost />
       {error && (
@@ -448,7 +471,7 @@ export function App() {
             <ChangesDialog model={model} snapshot={session.snapshot} canSave={!isDemo} onSave={saveModel} onClose={() => setDialog(undefined)} />
           )}
           {dialog === 'renames' && <RenamesDialog model={model} renames={renames} onResolve={store.resolveRenames} onClose={() => setDialog(undefined)} />}
-          {dialog === 'search' && <SearchPalette model={model} views={VIEWS} onPick={openHit} onReplace={() => setDialog('replace')} onClose={() => setDialog((d) => (d === 'search' ? undefined : d))} />}
+          {dialog === 'search' && <SearchPalette model={model} views={VIEWS} commands={commands} onPick={openHit} onReplace={() => setDialog('replace')} onClose={() => setDialog((d) => (d === 'search' ? undefined : d))} />}
           {dialog === 'replace' && <ReplaceDialog model={model} onApply={(plan) => store.actions.updateTables(plan.tables, plan.mappings, plan.areas)} onClose={() => setDialog(undefined)} />}
           {/* The bar of the view: its sub-tabs and, behind them, the controls the view puts there. */}
           <div className="view-bar" ref={viewBar}>

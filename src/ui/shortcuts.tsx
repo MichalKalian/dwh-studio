@@ -27,7 +27,7 @@ export const SHORTCUTS: { group: string; items: [keys: string, label: string][] 
     group: tx('Všude'),
     items: [
       ['Ctrl+S', tx('Uložit model')],
-      ['Ctrl+K', tx('Hledat v modelu (tabulky, sloupce, mappingy, pohledy)')],
+      ['Ctrl+K', tx('Hledat v modelu (tabulky, sloupce, mappingy, pohledy) a spustit příkaz')],
       ['Ctrl+H', tx('Najít a nahradit')],
       ['Ctrl+Z · Ctrl+Shift+Z', tx('Zpět · znovu')],
       ['Alt+← · Alt+→', tx('Předchozí · další pohled')],

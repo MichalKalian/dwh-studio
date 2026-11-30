@@ -982,4 +982,105 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect(svg.split('fill="rgb(255, 255, 255)"').length - 1).toBeGreaterThanOrEqual(26);
     expect(await app.page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
   });
+
+  it('takes cells from a spreadsheet, keeps tables at hand, runs commands from the search and remembers widths', async () => {
+    await demo();
+    await app.openTable('CUST');
+    const paste = (selector: string, text: string) =>
+      app.page.evaluate(
+        (sel, value) => {
+          const data = new DataTransfer();
+          data.setData('text', value);
+          document.querySelector(sel)!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+        },
+        selector,
+        text,
+      );
+    const names = () => app.page.$$eval('.columns-grid tr[data-index] td:nth-child(2) input', (a) => a.map((x) => (x as HTMLInputElement).value));
+    const before = await names();
+
+    // A block pasted into the field for a new column adds columns; one pasted into a cell writes from that cell on.
+    await paste('.editor .add-row input', 'Opening Date\t\tdate\t\t\tNOT NULL\tDate the account was opened\tDatum otevření\nCredit Limit\tCRD_LMT\tdecimal(18,2)\n');
+    await sleep(300);
+    expect(await names()).toEqual([...before, 'Opening Date', 'Credit Limit']);
+    expect(await app.texts('.paste-note')).toEqual(['Vloženo ze schránky: 0 upraveno, 2 přidáno.']);
+    const cell = (n: number, field: string) => `.columns-grid tr[data-index]:nth-last-of-type(${n}) td:nth-child(${field})`;
+    const userRows = await app.page.$$eval('.columns-grid tr[data-index]', (a) => a.map((r) => r.querySelector('td:nth-child(2) input') !== null));
+    // Rows of the two new columns, counted from the end of the grid (audit columns follow them).
+    const fromEnd = userRows.length - userRows.lastIndexOf(true);
+    expect(await app.page.$eval(`${cell(fromEnd + 1, '4')} input`, (x) => (x as HTMLInputElement).value)).toBe('date');
+    expect(await app.page.$eval(`${cell(fromEnd + 1, '7')} input`, (x) => (x as HTMLInputElement).checked)).toBe(false);
+    expect(await app.page.$eval(`${cell(fromEnd + 1, '9')} textarea`, (x) => (x as HTMLTextAreaElement).value)).toBe('Datum otevření');
+    await paste(`${cell(fromEnd + 1, '8')} textarea`, 'Opened on\tOtevřeno dne\nLimit\tLimit úvěru');
+    await sleep(300);
+    expect(await app.page.$eval(`${cell(fromEnd + 1, '9')} textarea`, (x) => (x as HTMLTextAreaElement).value)).toBe('Otevřeno dne');
+    expect(await app.page.$eval(`${cell(fromEnd, '9')} textarea`, (x) => (x as HTMLTextAreaElement).value)).toBe('Limit úvěru');
+    await app.ctrl('z');
+    await app.ctrl('z');
+    expect(await names()).toEqual(before);
+
+    // A favourite table and the tables opened last stand above the layers; a filter hides the two groups.
+    await app.page.click('.editor-head button.favourite');
+    expect(await app.texts('.quick-group .layer')).toEqual(['▾Oblíbené1', '▾Naposledy otevřené1']);
+    await app.click('Diagram');
+    await app.click('Tabulky');
+    // A click as the user makes it: the item of the list takes the focus.
+    await app.page.evaluate(() => {
+      const item = [...document.querySelectorAll<HTMLElement>('.table-list > div:not(.quick-group) .table-item')].find((x) => x.querySelector('.code')!.textContent === 'ACC')!;
+      item.focus();
+      item.click();
+    });
+    await sleep(300);
+    // The list does not move while it is walked: ACC joins the recent ones when the view is opened again.
+    expect(await app.texts('.quick-group .code')).toEqual(['CUST', 'CUST']);
+    expect(await app.texts('.table-item.active .code')).toEqual(['ACC']);
+    await app.click('Diagram');
+    await app.click('Tabulky');
+    expect(await app.texts('.quick-group .layer')).toEqual(['▾Oblíbené1', '▾Naposledy otevřené2']);
+    expect(await app.texts('.quick-group .code')).toEqual(['CUST', 'ACC', 'CUST']);
+    if (process.env.SHOTS) await app.page.screenshot({ path: join(process.env.SHOTS, 'quick.png') });
+    await app.setValue('.view-bar input', 'acc');
+    expect(await app.texts('.quick-group .layer')).toEqual([]);
+    await app.setValue('.view-bar input', '');
+
+    // The width of the list and of a column of the grid follow the drag and stay after another table is opened.
+    const width = (selector: string) => app.page.$eval(selector, (x) => (x as HTMLElement).offsetWidth);
+    const dragBy = async (selector: string, dx: number) => {
+      const box = (await (await app.page.$(selector))!.boundingBox())!;
+      await app.page.mouse.move(box.x + box.width / 2, box.y + 10);
+      await app.page.mouse.down();
+      await app.page.mouse.move(box.x + box.width / 2 + dx, box.y + 10, { steps: 4 });
+      await app.page.mouse.up();
+      await sleep(200);
+    };
+    expect(await width('.sidebar')).toBe(300);
+    await dragBy('.side-resizer', 120);
+    expect(await width('.sidebar')).toBe(420);
+    const code = await width('.columns-grid th:nth-child(3)');
+    await dragBy('.columns-grid th:nth-child(3) .col-resizer', 80);
+    expect(await width('.columns-grid th:nth-child(3)')).toBe(code + 80);
+    await app.openTable('CUST');
+    expect(await width('.sidebar')).toBe(420);
+    expect(await width('.columns-grid th:nth-child(3)')).toBe(code + 80);
+
+    // The search runs commands as well: "nova tab" opens the form of a new table, from any tab.
+    await app.click('Diagram');
+    await app.ctrl('k');
+    await app.page.type('.search-input', 'nova tab');
+    expect((await app.texts('.search-hit.active'))[0]).toContain('Nová tabulka');
+    await app.page.keyboard.press('Enter');
+    await sleep(400);
+    expect(await app.texts('.tabs button.active')).toEqual(['Tabulky']);
+    expect((await app.page.$$('form.new-table')).length).toBe(1);
+
+    // With the list put away, the empty page offers the way back to it.
+    await app.ctrl('k');
+    await app.page.type('.search-input', 'skryt seznam');
+    await app.page.keyboard.press('Enter');
+    await sleep(300);
+    expect(await width('.sidebar')).toBe(0);
+    await app.click('Mappingy');
+    await app.click('Zobrazit seznam vlevo');
+    expect(await width('.sidebar')).toBe(420);
+  });
 });

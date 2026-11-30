@@ -36,6 +36,7 @@ import type { Area, DiagramNode, Model, Table } from '../core/types.ts';
 import { columnFindings, type Finding, type Issue } from '../core/validate.ts';
 import { useFlag, usePref, withLightTheme } from './prefs.ts';
 import { isTyping, useKeys } from './shortcuts.tsx';
+import { useCommands } from './commands.ts';
 import type { ModelStore } from './useModelStore.ts';
 import { BarMenu, ViewBar } from './ViewBar.tsx';
 import { t, tp } from '../core/i18n.ts';
@@ -346,6 +347,7 @@ export function DiagramView({ model, store, onOpenTable, onOpenMapping, issues }
     setMulti(new Set());
   };
 
+  useCommands({ 'fit-diagram': () => fit() });
   useKeys((e) => {
     if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === '+' || e.key === '=') zoomBy(1.2);

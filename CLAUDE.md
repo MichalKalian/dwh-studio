@@ -85,6 +85,20 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
 - **Skrytí levého panelu a horní lišty** (předvolby `hideSidebar`, `hideTopbar` v `App.tsx`, Alt+B a Alt+H): levý panel schová
   třída `.app.no-sidebar`, horní lištu nahradí tenký proužek `.topbar-min` (nese `ref` kvůli `--top-h`). Nový levý seznam
   piš jako `aside.sidebar`, aby se skrýval s ostatními.
+- **Vložení bloku z Excelu do mřížky sloupců** (`src/core/pastecolumns.ts`, `pasteBlock` v `TableEditor.tsx`): pořadí polí je
+  pořadí mřížky (`PASTE_FIELDS`), blok začíná v poli, kam se vložil; řádky za koncem tabulky jsou nové sloupce (jen když blok
+  začíná názvem). Jedna hodnota se nechává prohlížeči. Při změně pořadí sloupců mřížky uprav i `PASTE_FIELDS`.
+- **Šířky tažením** (`src/ui/Resize.tsx`): levý seznam (`SideResizer`, proměnná `--side-w` na `.app`) a sloupce mřížky sloupců
+  (`ColumnResizer`, `useColumnWidths`). Během tažení se šířka píše přímo do prvku, předvolba se uloží až po puštění.
+- **Oblíbené a naposledy otevřené tabulky** (`src/ui/quick.ts`, skupiny `.quick-group` v `TablesView.tsx`): předvolba prohlížeče
+  podle složky a názvu modelu, v modelu nejsou. Skupina naposledy otevřených se nemění, dokud je fokus v seznamu (seznam se
+  nesmí hýbat pod rukama při procházení šipkami); dožene to při otevření tabulky odjinud nebo při návratu do pohledu.
+- **Příkazy v hledání** (`src/ui/commands.ts`): seznam `commands` v `App.tsx` (text přes `tx`); příkaz patřící pohledu přepne
+  pohled a zavolá `fireCommand(id)`, pohled ho obslouží v `useCommands`. Novou akci pohledu přidej na obě místa.
+- **Naposledy otevřené složky** (`recentFolders`, `rememberRecent` ve `folderStorage.ts`, IndexedDB, nejvýše 8). Falešná složka
+  testů se do IndexedDB uložit nedá, takže tohle testy v prohlížeči nepokrývají.
+- **Výkon mřížky sloupců je změřený** (2026-11-30, velký demo model, tabulka s 314 sloupci): úhoz trvá asi 26 ms, se 14 sloupci
+  asi 15 ms. Vykreslování jen viditelných řádků se proto nedělalo; rozbilo by pohyb klávesnicí a přetahování řádků.
 - **Klávesové zkratky:** globální řeší `onKey` v `App.tsx`, zkratky pohledu hook `useKeys` ze `src/ui/shortcuts.tsx` (nespouští se,
   když je otevřený dialog; písmena a číslice bez modifikátoru jen mimo pole, viz `isTyping`). Každou novou zkratku zapiš do
   `SHORTCUTS` tamtéž, z toho se kreslí přehled (klávesa ? nebo F1). Používej `e.code` u kombinací s Alt (na Macu Alt mění znak).
@@ -339,6 +353,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.43 – dopad změny: co závisí na tabulce a sloupci, dotaz s výpisem před smazáním
    ✅ 0.44 – bezpečnostní prověrka: uzavřená DuckDB, ochrana generovaného SQL a dokumentace proti vloženému obsahu, CSP
    ✅ 0.45 – skrytí levého seznamu a sbalení horní lišty (Alt+B, Alt+H)
+   ✅ 0.46 – vložení sloupců z Excelu, šířky tažením, oblíbené a naposledy otevřené tabulky, příkazy v hledání, naposledy otevřené složky
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.
