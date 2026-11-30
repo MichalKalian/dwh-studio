@@ -2834,3 +2834,37 @@ table.impact-grid td:first-child {
   width: 220px;
   vertical-align: top;
 }
+
+/* Hidden list on the left and collapsed top bar (preferences of the browser, Alt+B and Alt+H) */
+.app.no-sidebar .sidebar {
+  display: none;
+}
+.topbar .side-toggle.off {
+  color: var(--accent);
+}
+.topbar-min {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bar);
+}
+.topbar-min button {
+  display: block;
+  width: 100%;
+  padding: 1px 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--bar-text);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.75;
+  cursor: pointer;
+}
+.topbar-min button:hover {
+  opacity: 1;
+}

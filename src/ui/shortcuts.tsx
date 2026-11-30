@@ -32,6 +32,7 @@ export const SHORTCUTS: { group: string; items: [keys: string, label: string][] 
       ['Ctrl+Z · Ctrl+Shift+Z', tx('Zpět · znovu')],
       ['Alt+← · Alt+→', tx('Předchozí · další pohled')],
       ['Alt+1 … Alt+7', tx('Záložky v horní liště (Diagram, Tabulky, Mappingy…)')],
+      ['Alt+B · Alt+H', tx('Skrýt nebo zobrazit seznam vlevo · horní lištu')],
       ['/', tx('Skočit do hledání nebo filtru v liště pohledu')],
       ['? · F1', tx('Tento přehled zkratek')],
       ['Esc', tx('Zavřít dialog')],

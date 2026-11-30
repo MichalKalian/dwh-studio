@@ -57,6 +57,10 @@ Vpravo nahoře přepnete **jazyk** (CZ, EN, ES, FR) a **tmavý režim**. Obojí 
 - **Lišta pod záložkami** patří právě otevřenému pohledu. Vlevo jsou filtry a volby, vpravo akce.
 - **Levý panel** je jen seznam (tabulek, mappingů). Kliknutím vyberete, co se zobrazí vpravo.
 
+Když potřebujete víc místa, obojí jde schovat. Tlačítko **☰** vlevo nahoře (nebo `Alt+B`) skryje a vrátí levý
+panel. Tlačítko **▴** (nebo `Alt+H`) sbalí horní lištu do tenkého proužku s názvem modelu; kliknutím na proužek
+se lišta vrátí. Aplikace si nastavení pamatuje.
+
 ### Ukládání
 
 Změny se neukládají samy. Dokud je neuložíte, tlačítko vpravo nahoře ukazuje **Uložit (n)** s počtem
@@ -357,6 +361,7 @@ Jak soubory vypadají a jak řešit konflikt při slučování, popisuje [Formá
 | Všude | `Ctrl+Z`, `Ctrl+Shift+Z` | zpět, znovu |
 | Všude | `Alt+←`, `Alt+→` | předchozí, další pohled |
 | Všude | `Alt+1` až `Alt+7` | záložky v horní liště |
+| Všude | `Alt+B`, `Alt+H` | skrýt nebo zobrazit seznam vlevo, horní lištu |
 | Všude | `/` | skočit do hledání v liště pohledu |
 | Tabulky, Mappingy | `Alt+N` | nová tabulka, nový mapping |
 | Tabulky | `Alt+I` | import |

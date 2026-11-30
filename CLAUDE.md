@@ -82,6 +82,9 @@ repozitáře. Autor (Michal) píše česky, takže odpovídej česky. Texty UI j
   volby, které se nastavují jen občas (jak pohled vypadá), dávej do nabídky `BarMenu` z `ViewBar.tsx` (v diagramu „Zobrazení“),
   ne jako další zaškrtávátka do lišty.
   Akce nad jedním otevřeným objektem (Duplikovat, Smazat) jsou v záhlaví jeho editoru vpravo nahoře.
+- **Skrytí levého panelu a horní lišty** (předvolby `hideSidebar`, `hideTopbar` v `App.tsx`, Alt+B a Alt+H): levý panel schová
+  třída `.app.no-sidebar`, horní lištu nahradí tenký proužek `.topbar-min` (nese `ref` kvůli `--top-h`). Nový levý seznam
+  piš jako `aside.sidebar`, aby se skrýval s ostatními.
 - **Klávesové zkratky:** globální řeší `onKey` v `App.tsx`, zkratky pohledu hook `useKeys` ze `src/ui/shortcuts.tsx` (nespouští se,
   když je otevřený dialog; písmena a číslice bez modifikátoru jen mimo pole, viz `isTyping`). Každou novou zkratku zapiš do
   `SHORTCUTS` tamtéž, z toho se kreslí přehled (klávesa ? nebo F1). Používej `e.code` u kombinací s Alt (na Macu Alt mění znak).
@@ -335,6 +338,7 @@ Před commitem: `npm test` a `npm run build` musí projít.
    ✅ 0.42 – lišty všech pohledů na jednom řádku (nabídka Možnosti), oddálení diagramu pro stovky tabulek, celé věty v překladech
    ✅ 0.43 – dopad změny: co závisí na tabulce a sloupci, dotaz s výpisem před smazáním
    ✅ 0.44 – bezpečnostní prověrka: uzavřená DuckDB, ochrana generovaného SQL a dokumentace proti vloženému obsahu, CSP
+   ✅ 0.45 – skrytí levého seznamu a sbalení horní lišty (Alt+B, Alt+H)
 6. Distribuce: první GitHub Release (tag `v<verze>`), aby fungovalo upozornění na novou verzi.
    U soukromého repa nefunguje kontrola verzí bez tokenu, proto zvaž veřejné repo aplikace.
 7. Později: napojení na vzdálené repo přes API.

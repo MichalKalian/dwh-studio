@@ -3,6 +3,10 @@
 Novinky DWH Studio. Sekce aktuální verze se po aktualizaci zobrazí v aplikaci v okně „Co je nového“.
 Formát: `## <verze> – <datum>` a odrážky.
 
+## 0.45.0 – 2026-11-30
+
+- Víc místa na práci: levý seznam (tabulek, mappingů) jde skrýt tlačítkem ☰ vlevo nahoře nebo zkratkou Alt+B. Horní lištu sbalí tlačítko ▴ nebo Alt+H do tenkého proužku s názvem modelu; kliknutím na proužek se vrátí. Obojí si prohlížeč pamatuje.
+
 ## 0.44.1 – 2026-11-29
 
 - Na úvodní obrazovce je odkaz „Podpořit vývoj“ (Ko-fi). Je to obyčejný odkaz; aplikace sama nic neodesílá.

@@ -101,6 +101,9 @@ export function App() {
   const [error, setError] = useState<string>();
   const [theme, setTheme] = useTheme();
   const [offerPullRequest] = useFlag('pullRequests');
+  // More room for the work itself: the list on the left and the top bar can be put away.
+  const [hideSide, setHideSide] = useFlag('hideSidebar');
+  const [hideTop, setHideTop] = useFlag('hideTopbar');
   // Reading the language here re-renders the whole application when it changes.
   const [language, setLanguage] = useLanguage();
   const isDemo = session?.storage instanceof MemoryStorage;
@@ -123,7 +126,7 @@ export function App() {
     const observer = new ResizeObserver(measure);
     for (const el of [topbar.current, viewBar.current]) if (el) observer.observe(el);
     return () => observer.disconnect();
-  }, [opened]);
+  }, [opened, hideTop]);
 
   // The browser tab names the model and shows that it has unsaved changes.
   const modelName = model?.manifest.name;
@@ -145,6 +148,12 @@ export function App() {
           e.preventDefault();
           const target = TABS[Number(digit) - 1];
           if (target !== tab) setView(lastView[target.label] ?? target.views[0]);
+          return;
+        }
+        if (e.altKey && (e.code === 'KeyB' || e.code === 'KeyH')) {
+          e.preventDefault();
+          if (e.code === 'KeyB') setHideSide(!hideSide);
+          else setHideTop(!hideTop);
           return;
         }
         if (!e.altKey && (e.key === 'F1' || (e.key === '?' && !isTyping(e)))) {
@@ -190,7 +199,7 @@ export function App() {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('beforeunload', onUnload);
     };
-  }, [dirty, store, session, goBack, goForward, tab, lastView]);
+  }, [dirty, store, session, goBack, goForward, tab, lastView, hideSide, hideTop, setHideSide, setHideTop]);
 
   /** Saves; when files changed on disk meanwhile, asks before overwriting them. */
   const saveModel = useCallback(() => {
@@ -248,7 +257,7 @@ export function App() {
   );
 
   return (
-    <div className="app">
+    <div className={`app${hideSide ? ' no-sidebar' : ''}`}>
       <UpdateBanner />
       <AskHost />
       {error && (
@@ -266,8 +275,19 @@ export function App() {
         </>
       ) : (
         <>
+          {hideTop ? (
+          <header className="topbar-min" ref={topbar}>
+            <button onClick={() => setHideTop(false)} title={t('Zobrazit horní lištu (Alt+H)')}>
+              ▾ {model.manifest.name} · {t(tab.label)}
+              {dirty && ` · ● ${t('Změny ({n})', { n: dirtyFiles.length })}`}
+            </button>
+          </header>
+          ) : (
           <header className="topbar" ref={topbar}>
             <span className="nav-buttons">
+              <button className={hideSide ? 'side-toggle off' : 'side-toggle'} onClick={() => setHideSide(!hideSide)} title={hideSide ? t('Zobrazit seznam vlevo (Alt+B)') : t('Skrýt seznam vlevo (Alt+B)')}>
+                ☰
+              </button>
               <button disabled={!nav.back.length} onClick={goBack} title={t('Zpět na předchozí pohled (Alt+←)')}>
                 ←
               </button>
@@ -329,6 +349,9 @@ export function App() {
             </button>
             {languageSelect}
             {themeButton}
+            <button className="top-toggle" onClick={() => setHideTop(true)} title={t('Skrýt horní lištu (Alt+H)')}>
+              ▴
+            </button>
             <span className="undo-buttons">
               <button disabled={!session.past.length} onClick={store.undo} title={t('Zpět (Ctrl+Z) · {n} kroků', { n: session.past.length })}>
                 ↶
@@ -371,6 +394,7 @@ export function App() {
               {t('Zavřít')}
             </button>
           </header>
+          )}
           {session.disk && (
             <div className="rename-banner">
               <span>

@@ -305,6 +305,21 @@ describe.skipIf(!CHROME)('DWH Studio in the browser', () => {
     expect((await app.texts('.shortcuts h3')).length).toBe(4);
     await shot('shortcuts');
     await key('Escape');
+
+    // Alt+B puts the list on the left away, Alt+H folds the top bar into a thin strip; a click on it brings the bar back.
+    const visible = (selector: string) => app.page.$$eval(selector, (a) => a.filter((x) => (x as HTMLElement).offsetHeight > 0).length);
+    expect(await visible('.sidebar')).toBe(1);
+    await key('b', 'Alt');
+    expect(await visible('.sidebar')).toBe(0);
+    await key('h', 'Alt');
+    expect(await visible('.topbar')).toBe(0);
+    expect((await app.texts('.topbar-min button'))[0]).toContain('Tabulky');
+    await shot('hidden-bars');
+    await app.page.click('.topbar-min button');
+    await app.page.click('.topbar .side-toggle');
+    await sleep(250);
+    expect(await visible('.topbar')).toBe(1);
+    expect(await visible('.sidebar')).toBe(1);
     await app.openTable('CUST');
 
     // An empty description says so in the field; a description ending with a period has the reason under it.
