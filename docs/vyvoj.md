@@ -1,5 +1,7 @@
 # Vývoj DWH Studia
 
+**[English](development.md)** · Česky
+
 Pro vývojáře aplikace. Uživatelé nic z toho nepotřebují; jim stačí soubor `dwh-studio.html`.
 
 ## Co potřebujete
@@ -14,7 +16,7 @@ npm test                 # jednotkové testy jádra
 npm run build            # kontrola typů, sestavení a kopie do dwh-studio.html
 npm run test:e2e         # testy sestaveného dwh-studio.html v prohlížeči (nejdřív build)
 npm run example-model    # přegeneruje example-model/
-npm run docs:screenshots # přegeneruje snímky v docs/img (nejdřív build)
+npm run docs:screenshots # přegeneruje snímky v docs/img (nejdřív build); s `-- en` anglické do docs/img/en
 ```
 
 ## Jak je aplikace postavená
@@ -75,6 +77,9 @@ a názvů souborů jen přes funkce v `src/core/safe.ts`; viz [SECURITY.cs.md](.
 `src/core/security.test.ts`.
 
 **Změna formátu modelu** znamená zvýšit `MODEL_FORMAT_VERSION` a přidat migraci do `yamlio.ts`.
+
+**Dokumentace je dvojjazyčná.** `README.md`, `SECURITY.md` a dokumenty v `docs/` existují anglicky a česky;
+měňte vždy obě verze.
 
 ## Testy
 

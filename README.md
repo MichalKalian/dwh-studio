@@ -46,13 +46,11 @@ The application is available in English, Czech, Spanish and French; the language
 
 ## Documentation
 
-The user guide is in English and Czech; the other documents are currently in Czech only.
-
 | Document | For whom |
 |---|---|
 | [User guide](docs/user-guide.md) | everyone who models in the application |
-| [Model format](docs/format-modelu.md) | those who read or edit the YAML files and resolve git conflicts |
-| [Development](docs/vyvoj.md) | developers of the application |
+| [Model format](docs/model-format.md) | those who read or edit the YAML files and resolve git conflicts |
+| [Development](docs/development.md) | developers of the application |
 | [Security](SECURITY.md) | what the application does with data and how to report a vulnerability |
 | [Changelog](CHANGELOG.md) | what is new in each version |
 

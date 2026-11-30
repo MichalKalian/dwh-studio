@@ -393,7 +393,7 @@ The application does not control git; it only works alongside it.
 The usual procedure: a new branch in git → edits in the application → Save → commit and push → pull request.
 
 What the files look like and how to resolve a merge conflict is described in
-[Model format](format-modelu.md) (in Czech).
+[Model format](model-format.md).
 
 ## Keyboard shortcuts
 

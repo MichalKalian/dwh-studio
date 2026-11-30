@@ -1,5 +1,7 @@
 # Formát modelu
 
+**[English](model-format.md)** · Česky
+
 Model je složka textových souborů. Tento dokument je pro ty, kdo soubory čtou v gitu, revidují pull requesty,
 řeší konflikty nebo je chtějí zpracovat vlastním nástrojem. Pro běžnou práci ho znát nemusíte; soubory píše
 aplikace.
